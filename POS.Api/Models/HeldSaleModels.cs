@@ -120,6 +120,8 @@ public partial class HeldSaleItemModifier
 
     public decimal AdditionalPrice { get; set; }
 
+    public int Quantity { get; set; } = 1;
+
     [ForeignKey("HeldSaleItemId")]
     public virtual HeldSaleItem? HeldSaleItem { get; set; }
 

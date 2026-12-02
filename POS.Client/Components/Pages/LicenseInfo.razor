@@ -10,70 +10,63 @@
 @inject IPosConnectivityService ConnectivityService
 @inject IClientLicenseService LicenseService
 @inject NavigationManager Navigation
-@inject CurrieTechnologies.Razor.SweetAlert2.SweetAlertService Swal
 
 <PageTitle>Terminal License &amp; Security Status - POS</PageTitle>
 
-<div class="w-100 py-3 px-2">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
-        <div>
-            <div class="d-flex align-items-center gap-2">
-                <h2 class="fw-bolder mb-0 text-light" style="letter-spacing: -0.5px;">
-                    <i class="bi bi-shield-lock-fill text-info me-2"></i>Terminal License &amp; Security Status
-                </h2>
-                @if (evaluation != null)
-                {
-                    <span class="badge @GetStatusBadgeClass(evaluation.EffectiveStatus) px-3 py-2 fs-6">
-                        @evaluation.EffectiveStatus
-                    </span>
-                }
-            </div>
-            <span class="text-secondary small">
-                Cryptographically Verified Terminal License • Offline-First Validation
-            </span>
-        </div>
-
-        <div class="d-flex flex-wrap gap-2">
-            <button type="button" class="btn btn-primary rounded-3 px-3 py-2 fw-semibold"
+<div class="w-100 pos-license-page">
+    <PosPageHeader Title="Terminal license &amp; security status"
+                   Subtitle="Cryptographically verified terminal license • Offline-first validation">
+        <BadgeContent>
+            @if (evaluation != null)
+            {
+                <span class="badge @GetStatusBadgeClass(evaluation.EffectiveStatus)">
+                    @evaluation.EffectiveStatus
+                </span>
+            }
+        </BadgeContent>
+        <Actions>
+            <button type="button" class="btn btn-primary btn-sm"
                     disabled="@isBusy"
                     @onclick="ValidateOnlineNowAsync">
-                <i class="bi bi-cloud-check-fill me-1 @(isBusy ? "spinner-border spinner-border-sm" : "")"></i>
-                @(isBusy ? "Validating..." : "Validate License Online")
+                @if (isBusy)
+                {
+                    <span class="spinner-border spinner-border-sm"></span>
+                    <span>Validating…</span>
+                }
+                else
+                {
+                    <i class="bi bi-cloud-check"></i>
+                    <span>Validate license online</span>
+                }
             </button>
-            <button type="button" class="btn btn-outline-info rounded-3 px-3 py-2 fw-semibold"
+            <button type="button" class="btn btn-outline-primary btn-sm"
                     disabled="@isBusy"
                     @onclick="ActivateOnlineNowAsync">
-                <i class="bi bi-key-fill me-1"></i> Activate / Refresh Binding
+                <i class="bi bi-key"></i>
+                <span>Activate / refresh binding</span>
             </button>
             @if (Session.IsAuthenticated)
             {
-                <button type="button" class="btn btn-outline-light rounded-3 px-3 py-2 fw-semibold"
+                <button type="button" class="btn btn-outline-secondary btn-sm"
                         @onclick='() => Navigation.NavigateTo("/")'>
-                    <i class="bi bi-arrow-left me-1"></i> Dashboard
+                    <i class="bi bi-arrow-left"></i>
+                    <span>Dashboard</span>
                 </button>
             }
-        </div>
-    </div>
-
-    @if (!string.IsNullOrWhiteSpace(feedbackMessage))
-    {
-        <div class="alert @(feedbackIsError ? "alert-danger" : "alert-success") rounded-3 shadow-sm mb-3">
-            <i class="bi @(feedbackIsError ? "bi-exclamation-octagon-fill" : "bi-check-circle-fill") me-2"></i>
-            @feedbackMessage
-        </div>
-    }
+        </Actions>
+    </PosPageHeader>
 
     @if (evaluation != null && !string.IsNullOrWhiteSpace(evaluation.BlockMessage))
     {
-        <div class="alert alert-danger rounded-4 shadow-sm p-3 mb-3 border border-danger">
+        <div class="alert alert-danger p-3 mb-3">
             <div class="d-flex align-items-start gap-3">
-                <i class="bi bi-shield-exclamation fs-3 text-danger"></i>
+                <i class="bi bi-shield-exclamation fs-4 text-danger flex-shrink-0"></i>
                 <div>
-                    <h5 class="fw-bold mb-1">Sales &amp; New Cashier Shifts Restricted (@evaluation.EffectiveStatus)</h5>
+                    <h6 class="fw-semibold mb-1">Sales &amp; new cashier shifts restricted (@evaluation.EffectiveStatus)</h6>
                     <p class="mb-1">@evaluation.BlockMessage</p>
-                    <small class="text-light opacity-75">
-                        Historical Transaction History, Receipt Reprinting, and X/Z-Reading Inquiries remain available while restricted.
-                        To renew or replace this device binding, open <strong>POS.Web &rarr; Licensing Management</strong> as an Administrator, then click <strong>Validate License Online</strong> above.
+                    <small class="text-secondary">
+                        Historical transaction history, receipt reprinting, and X/Z-reading inquiries remain available while restricted.
+                        To renew or replace this device binding, open <strong>POS.Web &rarr; Licensing Management</strong> as an Administrator, then select <strong>Validate license online</strong> above.
                     </small>
                 </div>
             </div>
@@ -81,160 +74,151 @@
     }
     else if (evaluation != null && !string.IsNullOrWhiteSpace(evaluation.WarningMessage))
     {
-        <div class="alert alert-warning rounded-4 shadow-sm p-3 mb-3 border border-warning">
+        <div class="alert alert-warning p-3 mb-3">
             <div class="d-flex align-items-start gap-3">
-                <i class="bi bi-exclamation-triangle-fill fs-3 text-warning"></i>
+                <i class="bi bi-exclamation-triangle fs-4 text-warning flex-shrink-0"></i>
                 <div>
-                    <h5 class="fw-bold mb-1">License Expiration Warning (@(evaluation.WarningThresholdDays ?? 90)-Day Notice)</h5>
+                    <h6 class="fw-semibold mb-1">License expiration warning (@(evaluation.WarningThresholdDays ?? 90)-day notice)</h6>
                     <p class="mb-1">@evaluation.WarningMessage</p>
-                    <small>Please contact your System Administrator to renew this terminal's license in POS.Web before the expiration date.</small>
+                    <small>Contact your System Administrator to renew this terminal's license in POS.Web before expiration.</small>
                 </div>
             </div>
         </div>
     }
 
     <div class="row g-3">
-        <!-- Terminal & Hierarchy Assignment Card -->
         <div class="col-12 col-lg-6">
-            <div class="p-4 rounded-4 h-100" style="background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(255,255,255,0.1);">
-                <h5 class="fw-bold text-info mb-3">
-                    <i class="bi bi-pc-display me-2"></i>Terminal &amp; Hierarchy Identity
-                </h5>
-                <div class="d-flex flex-column gap-2 text-light">
-                    <div class="d-flex justify-content-between border-bottom border-secondary border-opacity-25 pb-2">
-                        <span class="text-secondary">Branch:</span>
-                        <span class="fw-semibold">@(terminalConfig?.BranchName ?? Session.Terminal?.BranchName ?? $"Branch #{evaluation?.BranchId ?? 0}")</span>
+            <div class="pos-panel-card p-4 h-100">
+                <h5 class="mb-3">Terminal &amp; hierarchy identity</h5>
+                <dl class="license-kv-list mb-0">
+                    <div class="license-kv-row">
+                        <dt>Branch</dt>
+                        <dd>@(terminalConfig?.BranchName ?? Session.Terminal?.BranchName ?? $"Branch #{evaluation?.BranchId ?? 0}")</dd>
                     </div>
-                    <div class="d-flex justify-content-between border-bottom border-secondary border-opacity-25 pb-2">
-                        <span class="text-secondary">Outlet:</span>
-                        <span class="fw-semibold">@(terminalConfig?.OutletName ?? Session.Terminal?.OutletName ?? $"Outlet #{evaluation?.OutletId ?? 0}")</span>
+                    <div class="license-kv-row">
+                        <dt>Outlet</dt>
+                        <dd>@(terminalConfig?.OutletName ?? Session.Terminal?.OutletName ?? $"Outlet #{evaluation?.OutletId ?? 0}")</dd>
                     </div>
-                    <div class="d-flex justify-content-between border-bottom border-secondary border-opacity-25 pb-2">
-                        <span class="text-secondary">Terminal Name:</span>
-                        <span class="fw-semibold">@(terminalConfig?.TerminalName ?? Session.Terminal?.TerminalName ?? "Unprovisioned") (@(terminalConfig?.TerminalCode ?? Session.Terminal?.TerminalCode ?? $"#{evaluation?.TerminalId ?? 0}"))</span>
+                    <div class="license-kv-row">
+                        <dt>Terminal name</dt>
+                        <dd>@(terminalConfig?.TerminalName ?? Session.Terminal?.TerminalName ?? "Unprovisioned") <span class="font-monospace text-secondary">(@(terminalConfig?.TerminalCode ?? Session.Terminal?.TerminalCode ?? $"#{evaluation?.TerminalId ?? 0}"))</span></dd>
                     </div>
-                    <div class="d-flex justify-content-between border-bottom border-secondary border-opacity-25 pb-2">
-                        <span class="text-secondary">Hardware Device ID:</span>
-                        <span class="font-monospace small text-info">@liveDeviceId</span>
+                    <div class="license-kv-row">
+                        <dt>Hardware device ID</dt>
+                        <dd class="font-monospace small text-info">@liveDeviceId</dd>
                     </div>
-                    <div class="d-flex justify-content-between border-bottom border-secondary border-opacity-25 pb-2">
-                        <span class="text-secondary">License Key:</span>
-                        <span class="font-monospace fw-bold">@(localLicense?.LicenseKey ?? evaluation?.LicenseKey ?? "NOT INSTALLED")</span>
+                    <div class="license-kv-row">
+                        <dt>License key</dt>
+                        <dd class="font-monospace fw-semibold">@(localLicense?.LicenseKey ?? evaluation?.LicenseKey ?? "NOT INSTALLED")</dd>
                     </div>
-                    <div class="d-flex justify-content-between pt-1">
-                        <span class="text-secondary">Environment &amp; Version:</span>
-                        <span>
+                    <div class="license-kv-row border-0 pb-0">
+                        <dt>Environment &amp; version</dt>
+                        <dd>
                             <span class="badge bg-secondary me-1">@(evaluation?.EnvironmentType ?? "Production")</span>
-                            <span class="badge bg-dark border border-secondary">v@(evaluation?.LicenseVersion ?? 0)</span>
-                        </span>
+                            <span class="badge bg-secondary font-monospace">v@(evaluation?.LicenseVersion ?? 0)</span>
+                        </dd>
                     </div>
-                </div>
+                </dl>
             </div>
         </div>
 
-        <!-- License Validity, Duration & Offline Grace Card -->
         <div class="col-12 col-lg-6">
-            <div class="p-4 rounded-4 h-100" style="background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(255,255,255,0.1);">
-                <h5 class="fw-bold text-info mb-3">
-                    <i class="bi bi-calendar-check me-2"></i>Validity, Granted Duration &amp; Offline Grace Period
-                </h5>
-                <div class="d-flex flex-column gap-2 text-light">
-                    <div class="d-flex justify-content-between border-bottom border-secondary border-opacity-25 pb-2">
-                        <span class="text-secondary">License Status:</span>
-                        <span class="badge @GetStatusBadgeClass(evaluation?.EffectiveStatus)">@(evaluation?.EffectiveStatus ?? "UNKNOWN")</span>
+            <div class="pos-panel-card p-4 h-100">
+                <h5 class="mb-3">Validity, duration &amp; offline grace</h5>
+                <dl class="license-kv-list mb-0">
+                    <div class="license-kv-row">
+                        <dt>License status</dt>
+                        <dd><span class="badge @GetStatusBadgeClass(evaluation?.EffectiveStatus)">@(evaluation?.EffectiveStatus ?? "UNKNOWN")</span></dd>
                     </div>
-                    <div class="d-flex justify-content-between border-bottom border-secondary border-opacity-25 pb-2">
-                        <span class="text-secondary">Original Granted Duration:</span>
-                        <span class="fw-semibold">
+                    <div class="license-kv-row">
+                        <dt>Granted duration</dt>
+                        <dd>
                             @(evaluation != null && evaluation.OriginalDurationValue > 0 ? LicenseCryptoService.FormatDurationLabel(evaluation.OriginalDurationValue, evaluation.OriginalDurationUnit) : "—")
                             @if (evaluation != null && evaluation.RenewalCount > 0)
                             {
-                                <span class="badge bg-info text-dark ms-1">Latest: @LicenseCryptoService.FormatDurationLabel(evaluation.DurationValue, evaluation.DurationUnit) • Renewed @evaluation.RenewalCount time(s)</span>
+                                <span class="badge bg-primary ms-1">Latest: @LicenseCryptoService.FormatDurationLabel(evaluation.DurationValue, evaluation.DurationUnit) • Renewed @evaluation.RenewalCount×</span>
                             }
-                        </span>
+                        </dd>
                     </div>
-                    <div class="d-flex justify-content-between border-bottom border-secondary border-opacity-25 pb-2">
-                        <span class="text-secondary">Original Activation Date:</span>
-                        <span class="fw-semibold">@(evaluation?.ActivatedAtUtc.HasValue == true ? BusinessDayClock.FormatManila(evaluation.ActivatedAtUtc.Value, "yyyy-MM-dd hh:mm tt") : "Pending Activation")</span>
+                    <div class="license-kv-row">
+                        <dt>Activation date</dt>
+                        <dd class="font-monospace">@(evaluation?.ActivatedAtUtc.HasValue == true ? BusinessDayClock.FormatManila(evaluation.ActivatedAtUtc.Value, "yyyy-MM-dd hh:mm tt") : "Pending activation")</dd>
                     </div>
-                    <div class="d-flex justify-content-between border-bottom border-secondary border-opacity-25 pb-2">
-                        <span class="text-secondary">Expiration Date:</span>
-                        <span class="fw-bold @(evaluation?.RemainingDays <= 30 ? "text-warning" : "text-success")">
+                    <div class="license-kv-row">
+                        <dt>Expiration date</dt>
+                        <dd class="font-monospace fw-semibold @(evaluation?.RemainingDays <= 30 ? "text-warning" : "text-success")">
                             @(evaluation?.ExpiresAtUtc.HasValue == true ? BusinessDayClock.FormatManila(evaluation.ExpiresAtUtc.Value, "yyyy-MM-dd hh:mm tt") : "—")
-                        </span>
+                        </dd>
                     </div>
-                    <div class="d-flex justify-content-between border-bottom border-secondary border-opacity-25 pb-2">
-                        <span class="text-secondary">Remaining License Days:</span>
-                        <span class="fw-bold fs-5 @(evaluation?.RemainingDays <= 0 ? "text-danger" : evaluation?.RemainingDays <= 90 ? "text-warning" : "text-success")">
+                    <div class="license-kv-row">
+                        <dt>Remaining license days</dt>
+                        <dd class="font-monospace fw-semibold @(evaluation?.RemainingDays <= 0 ? "text-danger" : evaluation?.RemainingDays <= 90 ? "text-warning" : "text-success")">
                             @(evaluation?.RemainingDays.HasValue == true ? $"{evaluation.RemainingDays.Value:N0} day(s)" : "0 days")
-                        </span>
+                        </dd>
                     </div>
-                    <div class="d-flex justify-content-between border-bottom border-secondary border-opacity-25 pb-2">
-                        <span class="text-secondary">Last Successful Server Validation:</span>
-                        <span>@(evaluation?.LastValidatedAtUtc.HasValue == true ? BusinessDayClock.FormatManila(evaluation.LastValidatedAtUtc.Value, "yyyy-MM-dd hh:mm tt") : "Never")</span>
+                    <div class="license-kv-row">
+                        <dt>Last server validation</dt>
+                        <dd class="font-monospace">@(evaluation?.LastValidatedAtUtc.HasValue == true ? BusinessDayClock.FormatManila(evaluation.LastValidatedAtUtc.Value, "yyyy-MM-dd hh:mm tt") : "Never")</dd>
                     </div>
-                    <div class="d-flex justify-content-between pt-1">
-                        <span class="text-secondary">Offline Grace Period Status:</span>
-                        <span>
+                    <div class="license-kv-row border-0 pb-0">
+                        <dt>Offline grace period</dt>
+                        <dd>
                             @if (evaluation?.IsOfflineGraceExpired == true)
                             {
-                                <span class="badge bg-danger">EXPIRED (Online Revalidation Required)</span>
+                                <span class="badge bg-danger">Expired (online revalidation required)</span>
                             }
                             else if (evaluation?.RemainingOfflineGraceDays.HasValue == true)
                             {
-                                <span class="badge bg-success-subtle text-success border border-success-subtle">
+                                <span class="badge bg-success font-monospace">
                                     @evaluation.RemainingOfflineGraceDays.Value / @evaluation.OfflineGracePeriodDays days remaining
                                 </span>
                             }
                             else
                             {
-                                <span class="text-muted">Not Validated</span>
+                                <span class="text-muted">Not validated</span>
                             }
-                        </span>
+                        </dd>
                     </div>
-                </div>
+                </dl>
             </div>
         </div>
 
-        <!-- Cryptographic Security Verification Summary & Renewal Instructions -->
         <div class="col-12">
-            <div class="p-4 rounded-4" style="background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(255,255,255,0.1);">
-                <h5 class="fw-bold text-info mb-3">
-                    <i class="bi bi-shield-check me-2"></i>Security Integrity Checks &amp; Renewal Instructions
-                </h5>
+            <div class="pos-panel-card p-4">
+                <h5 class="mb-3">Security integrity checks &amp; renewal instructions</h5>
                 <div class="row g-3 mb-3">
                     <div class="col-6 col-md-3">
-                        <div class="p-3 rounded-3 bg-dark border border-secondary border-opacity-25">
-                            <div class="small text-secondary">Digital Signature</div>
-                            <div class="fw-bold @(evaluation?.IsSignatureValid == true ? "text-success" : "text-danger")">
-                                <i class="bi @(evaluation?.IsSignatureValid == true ? "bi-patch-check-fill" : "bi-x-octagon-fill") me-1"></i>
-                                @(evaluation?.IsSignatureValid == true ? "ECDSA P-256 Verified" : "Invalid / Unverified")
+                        <div class="pos-subpanel p-3 h-100">
+                            <div class="small text-secondary mb-1">Digital signature</div>
+                            <div class="fw-semibold small @(evaluation?.IsSignatureValid == true ? "text-success" : "text-danger")">
+                                <i class="bi @(evaluation?.IsSignatureValid == true ? "bi-patch-check" : "bi-x-octagon") me-1"></i>
+                                @(evaluation?.IsSignatureValid == true ? "ECDSA P-256 verified" : "Invalid / unverified")
                             </div>
                         </div>
                     </div>
                     <div class="col-6 col-md-3">
-                        <div class="p-3 rounded-3 bg-dark border border-secondary border-opacity-25">
-                            <div class="small text-secondary">Device Hardware Binding</div>
-                            <div class="fw-bold @(evaluation?.IsDeviceBoundValid == true ? "text-success" : "text-danger")">
-                                <i class="bi @(evaluation?.IsDeviceBoundValid == true ? "bi-hdd-network-fill" : "bi-exclamation-triangle-fill") me-1"></i>
-                                @(evaluation?.IsDeviceBoundValid == true ? "Matched to Device" : "Unbound / Mismatch")
+                        <div class="pos-subpanel p-3 h-100">
+                            <div class="small text-secondary mb-1">Device hardware binding</div>
+                            <div class="fw-semibold small @(evaluation?.IsDeviceBoundValid == true ? "text-success" : "text-danger")">
+                                <i class="bi @(evaluation?.IsDeviceBoundValid == true ? "bi-hdd-network" : "bi-exclamation-triangle") me-1"></i>
+                                @(evaluation?.IsDeviceBoundValid == true ? "Matched to device" : "Unbound / mismatch")
                             </div>
                         </div>
                     </div>
                     <div class="col-6 col-md-3">
-                        <div class="p-3 rounded-3 bg-dark border border-secondary border-opacity-25">
-                            <div class="small text-secondary">Clock Tamper Protection</div>
-                            <div class="fw-bold @(evaluation?.IsClockRollbackDetected == false ? "text-success" : "text-danger")">
-                                <i class="bi @(evaluation?.IsClockRollbackDetected == false ? "bi-clock-history" : "bi-alarm-fill") me-1"></i>
-                                @(evaluation?.IsClockRollbackDetected == false ? "Monotonic Clock OK" : "Rollback Detected")
+                        <div class="pos-subpanel p-3 h-100">
+                            <div class="small text-secondary mb-1">Clock tamper protection</div>
+                            <div class="fw-semibold small @(evaluation?.IsClockRollbackDetected == false ? "text-success" : "text-danger")">
+                                <i class="bi @(evaluation?.IsClockRollbackDetected == false ? "bi-clock-history" : "bi-alarm") me-1"></i>
+                                @(evaluation?.IsClockRollbackDetected == false ? "Monotonic clock OK" : "Rollback detected")
                             </div>
                         </div>
                     </div>
                     <div class="col-6 col-md-3">
-                        <div class="p-3 rounded-3 bg-dark border border-secondary border-opacity-25">
-                            <div class="small text-secondary">New Sales Eligibility</div>
-                            <div class="fw-bold @(evaluation?.IsValidForNewSales == true ? "text-success" : "text-danger")">
-                                <i class="bi @(evaluation?.IsValidForNewSales == true ? "bi-cart-check-fill" : "bi-cart-x-fill") me-1"></i>
+                        <div class="pos-subpanel p-3 h-100">
+                            <div class="small text-secondary mb-1">New sales eligibility</div>
+                            <div class="fw-semibold small @(evaluation?.IsValidForNewSales == true ? "text-success" : "text-danger")">
+                                <i class="bi @(evaluation?.IsValidForNewSales == true ? "bi-cart-check" : "bi-cart-x") me-1"></i>
                                 @(evaluation?.IsValidForNewSales == true ? "Authorized" : "Restricted")
                             </div>
                         </div>
@@ -242,8 +226,8 @@
                 </div>
 
                 <div class="small text-secondary">
-                    <strong>Renewal &amp; Device Replacement Instructions:</strong>
-                    To issue or renew an expiring or expired terminal license with a configured duration, or to authorize hardware replacement for this terminal, an Administrator must sign in to <strong>POS.Web &rarr; Licensing Management (`/licensing`)</strong>, select Terminal <strong>@(terminalConfig?.TerminalCode ?? Session.Terminal?.TerminalCode ?? $"#{evaluation?.TerminalId ?? 0}")</strong>, and execute <strong>Issue License</strong>, <strong>Renew License</strong>, or <strong>Replace Device</strong>. Once updated, reconnect to sync automatically or click <strong>Validate License Online</strong> on this screen.
+                    <strong>Renewal &amp; device replacement:</strong>
+                    To issue or renew an expiring or expired terminal license, or to authorize hardware replacement, an Administrator must sign in to <strong>POS.Web &rarr; Licensing Management (`/licensing`)</strong>, select Terminal <strong class="font-monospace">@(terminalConfig?.TerminalCode ?? Session.Terminal?.TerminalCode ?? $"#{evaluation?.TerminalId ?? 0}")</strong>, and run <strong>Issue License</strong>, <strong>Renew License</strong>, or <strong>Replace Device</strong>. Reconnect to sync automatically or select <strong>Validate license online</strong> above.
                 </div>
             </div>
         </div>
@@ -256,8 +240,6 @@
     private LicenseEvaluationResultDto? evaluation;
     private string liveDeviceId = string.Empty;
     private bool isBusy;
-    private string? feedbackMessage;
-    private bool feedbackIsError;
 
     protected override async Task OnInitializedAsync()
     {
@@ -289,20 +271,20 @@
     {
         if (isBusy) return;
         isBusy = true;
-        feedbackMessage = null;
         StateHasChanged();
         try
         {
             int termId = terminalConfig?.TerminalId ?? Session.Terminal?.TerminalId ?? 0;
             var res = await LicenseService.ValidateOnlineAsync(Http, termId, force: true);
             await ReloadLocalStateAsync();
-            feedbackIsError = !res.Success;
-            feedbackMessage = res.Message;
+            if (res.Success)
+                Toast.Success(res.Message, "License validated");
+            else
+                Toast.Error(res.Message, "Validation failed");
         }
         catch (Exception ex)
         {
-            feedbackIsError = true;
-            feedbackMessage = $"Validation failed: {ex.Message}";
+            Toast.ErrorFromException(ex, "License validation failed.", "Validation failed");
         }
         finally
         {
@@ -315,20 +297,20 @@
     {
         if (isBusy) return;
         isBusy = true;
-        feedbackMessage = null;
         StateHasChanged();
         try
         {
             int termId = terminalConfig?.TerminalId ?? Session.Terminal?.TerminalId ?? 0;
             var res = await LicenseService.ActivateOnlineAsync(Http, termId, localLicense?.LicenseKey);
             await ReloadLocalStateAsync();
-            feedbackIsError = !res.Success;
-            feedbackMessage = res.Message;
+            if (res.Success)
+                Toast.Success(res.Message, "License activated");
+            else
+                Toast.Error(res.Message, "Activation failed");
         }
         catch (Exception ex)
         {
-            feedbackIsError = true;
-            feedbackMessage = $"Activation failed: {ex.Message}";
+            Toast.ErrorFromException(ex, "License activation failed.", "Activation failed");
         }
         finally
         {
@@ -340,12 +322,12 @@
     private static string GetStatusBadgeClass(string? status) =>
         (status ?? string.Empty).ToUpperInvariant() switch
         {
-            LicenseStatusConstants.Active => "bg-success text-white",
-            LicenseStatusConstants.ExpiringSoon => "bg-warning text-dark",
-            LicenseStatusConstants.Expired => "bg-danger text-white",
-            LicenseStatusConstants.Revoked => "bg-danger text-white",
-            LicenseStatusConstants.Suspended => "bg-warning text-dark",
-            LicenseStatusConstants.PendingActivation => "bg-info text-dark",
-            _ => "bg-danger text-white"
+            LicenseStatusConstants.Active => "bg-success",
+            LicenseStatusConstants.ExpiringSoon => "bg-warning",
+            LicenseStatusConstants.Expired => "bg-danger",
+            LicenseStatusConstants.Revoked => "bg-danger",
+            LicenseStatusConstants.Suspended => "bg-warning",
+            LicenseStatusConstants.PendingActivation => "bg-info",
+            _ => "bg-danger"
         };
 }

@@ -1,0 +1,96 @@
+.pos-activation-card {
+    background-color: var(--pos-bg-card);
+    border: 1px solid var(--pos-border-light);
+    border-radius: var(--pos-radius-xl);
+    padding: 32px 24px 24px;
+    width: 100%;
+    max-width: 420px;
+    box-shadow: var(--pos-shadow-card);
+    color: var(--pos-text-primary);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.pos-header {
+    text-align: center;
+    margin-bottom: 20px;
+}
+
+.pos-logo-box {
+    width: 56px;
+    height: 56px;
+    border-radius: var(--pos-radius-lg);
+    background-color: var(--pos-bg-surface);
+    border: 1px solid var(--pos-border-color);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 12px;
+}
+
+.pos-title {
+    font-size: 1.375rem;
+    font-weight: 600;
+    margin: 0;
+    color: var(--pos-text-primary);
+}
+
+.pos-subtitle {
+    font-size: 0.8125rem;
+    color: var(--pos-text-secondary);
+    margin: 6px 0 0;
+    line-height: 1.45;
+}
+
+.activation-code-input {
+    height: 56px;
+    font-size: 1.625rem !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.32rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.pos-error-badge {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background-color: var(--pos-danger-bg);
+    border: 1px solid var(--pos-danger-border);
+    color: var(--pos-danger-text);
+    font-size: 0.8125rem;
+    padding: 10px 12px;
+    border-radius: var(--pos-radius-sm);
+    margin-bottom: 16px;
+    width: 100%;
+}
+
+.pos-footer {
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid var(--pos-border-subtle);
+    width: 100%;
+    text-align: center;
+}
+
+.pos-helper-note {
+    display: block;
+    font-size: 0.75rem;
+    line-height: 1.45;
+    color: var(--pos-text-muted);
+    margin-bottom: 8px;
+}
+
+.pos-dev-server-btn {
+    border: none;
+    background: transparent;
+    padding: 4px 8px;
+    font-family: var(--pos-font-mono);
+    font-size: 0.72rem;
+    color: var(--pos-text-muted);
+    cursor: pointer;
+}
+
+.pos-dev-server-btn:hover {
+    color: var(--pos-text-secondary);
+}

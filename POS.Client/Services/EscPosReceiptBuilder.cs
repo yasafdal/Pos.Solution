@@ -166,25 +166,30 @@ public static class EscPosReceiptBuilder
         var w = CreateWriter(config);
         w.WriteInitialize();
 
-        // Optional thermal logo raster (GS v 0)
+        // Optional thermal logo raster (GS v 0) — compact centered sizing preserving aspect ratio
         if (rasterizer != null && ReceiptLogoValidator.IsSafeDataUri(receipt.ReceiptLogoDataUri))
         {
-            var bmp = rasterizer.TryRasterizeDataUri(receipt.ReceiptLogoDataUri, w.MaxLogoDots, 180);
+            int maxLogoW = config.PaperWidthMm == EscPosCommands.PaperWidth58Mm ? 224 : 288;
+            int maxLogoH = config.PaperWidthMm == EscPosCommands.PaperWidth58Mm ? 112 : 128;
+            var bmp = rasterizer.TryRasterizeDataUri(receipt.ReceiptLogoDataUri, maxLogoW, maxLogoH);
             if (bmp != null)
             {
                 w.AlignCenter();
                 w.WriteRaw(EscPosCommands.BuildRasterBitImage(bmp));
-                w.WriteText("\n");
+                w.FeedDots(8); // 1mm gap below header logo instead of full blank line
             }
         }
 
-        // Branch header (BranchCode intentionally omitted on customer receipts per RCPT-01)
+        // Branch header (Font A normal bold for clear top hierarchy; body switches to compact Font B)
         w.AlignCenter();
+        w.UseFontA();
         w.Bold(true);
-        w.Size(config.PaperWidthMm >= 80 ? EscPosCommands.SizeDoubleHeight : EscPosCommands.SizeNormal);
-        w.WriteWrappedCenter(receipt.BranchName);
         w.Size(EscPosCommands.SizeNormal);
+        w.WriteWrappedCenter(receipt.BranchName);
         w.Bold(false);
+
+        // Compact readable thermal body font (ESC M 1 — Font B: 9x17 dots, 64 cols @ 80mm / 42 cols @ 58mm)
+        w.UseFontB();
 
         if (!string.IsNullOrWhiteSpace(receipt.BranchTagline))
             w.WriteWrappedCenter(receipt.BranchTagline.Trim());
@@ -192,7 +197,7 @@ public static class EscPosReceiptBuilder
         w.WriteOptionalCenter(receipt.BranchPhone);
 
         w.Bold(true);
-        w.WriteWrappedCenter("SALES RECEIPT");
+        w.WriteWrappedCenter("ACKNOWLEDGEMENT RECEIPT");
         w.Bold(false);
 
         if (receipt.IsReprint) w.WriteWrappedCenter("** REPRINT **");
@@ -210,88 +215,67 @@ public static class EscPosReceiptBuilder
         w.AlignLeft();
         w.WriteDash();
 
-        // Meta Info
-        w.WriteMeta("Order:", receipt.OrderNumber);
-        if (!string.IsNullOrWhiteSpace(receipt.InvoiceNumber))
-            w.WriteMeta("Invoice:", receipt.InvoiceNumber);
-
-        if (!string.IsNullOrWhiteSpace(receipt.OrderType))
-        {
-            var mode = receipt.OrderType.ToUpperInvariant();
-            if (!string.IsNullOrWhiteSpace(receipt.TableNumber)) mode += " | Table: " + receipt.TableNumber;
-            if (receipt.HeadCount.HasValue && receipt.HeadCount.Value > 0) mode += " | " + receipt.HeadCount.Value;
-            w.WriteMeta("Type:", mode);
-        }
-        else if (!string.IsNullOrWhiteSpace(receipt.TableNumber))
-        {
-            var table = receipt.TableNumber;
-            if (receipt.HeadCount.HasValue && receipt.HeadCount.Value > 0) table += " | " + receipt.HeadCount.Value;
-            w.WriteMeta("Table:", table);
-        }
-
-        w.WriteMeta("Terminal:", receipt.TerminalName);
-        w.WriteMeta("Cashier:", receipt.CashierId);
-        w.WriteMeta("Date:", FormatStamp(receipt.CreatedAt));
+        // Meta Info (Order on left, Date on right in a single two-column row)
+        w.WritePair($"Order: {receipt.OrderNumber?.Trim()}", $"Date: {FormatStamp(receipt.CreatedAt)}");
         w.WriteDash();
 
-        // Line items
+        // Line items (Item | Qty | Price | Amount)
+        w.Bold(true);
+        w.WriteItemTableHeader();
+        w.Bold(false);
+        w.WriteDash();
+
         foreach (var item in receipt.Items)
         {
-            var displayName = !string.IsNullOrWhiteSpace(item.ProductShortCode)
-                ? item.ProductShortCode
-                : item.ProductName;
-            if (item.IsComplimentary)
-                displayName = $"{displayName} [COMPLIMENTARY]";
+            var displayName = ReceiptHtmlFormatter.ResolveItemDisplayName(item);
+            var qtyText = ReceiptHtmlFormatter.FormatItemQuantity(item);
+            var priceText = ReceiptMoney(item.UnitPrice);
+            var amountText = ReceiptMoney(item.LineTotal);
 
-            w.Bold(true);
-            w.WritePair(displayName, Money(item.LineTotal));
-            w.Bold(false);
-            w.WriteLine("  " + ReceiptPresentationHelper.FormatItemSubline(item));
+            w.WriteItemTableRow(displayName, qtyText, priceText, amountText);
 
             foreach (var mod in item.Modifiers)
             {
-                string right = mod.AdditionalPrice > 0
-                    ? $"({Money(mod.AdditionalPrice)})"
-                    : (ReceiptPresentationHelper.ShouldShowFreeModifierLabel(item, mod) ? "(Free)" : string.Empty);
-                w.WritePair("  + " + mod.ModifierName, right);
+                var (modQty, modCleanName) = ReceiptPresentationHelper.ResolveModifierQuantityAndName(
+                    mod.ModifierName, mod.EffectiveQuantity);
+                string modUnitPrice = mod.AdditionalPrice > 0m
+                    ? ReceiptMoney(mod.AdditionalPrice)
+                    : (mod.AdditionalPrice < 0m ? "-" + ReceiptMoney(Math.Abs(mod.AdditionalPrice)) : string.Empty);
+                string right = mod.Subtotal > 0m
+                    ? $"({ReceiptMoney(mod.Subtotal)})"
+                    : (mod.Subtotal < 0m
+                        ? $"(-{ReceiptMoney(Math.Abs(mod.Subtotal))})"
+                        : (ReceiptPresentationHelper.ShouldShowFreeModifierLabel(item, mod) ? "(Free)" : string.Empty));
+                w.WriteModifierTableRow(modCleanName, modQty.ToString(CultureInfo.InvariantCulture), modUnitPrice, right);
             }
-        }
-
-        w.WriteDash();
-        w.WritePair("Subtotal", Money(receipt.Subtotal));
-
-        if (receipt.VatDisplay && (receipt.VatableSales > 0 || receipt.VatExemptSales > 0 || receipt.ZeroRatedSales > 0 || receipt.VatAmount > 0))
-        {
-            if (receipt.VatableSales > 0) w.WritePair("Vatable Sales", Money(receipt.VatableSales));
-            if (receipt.VatExemptSales > 0) w.WritePair("VAT-Exempt Sales", Money(receipt.VatExemptSales));
-            if (receipt.ZeroRatedSales > 0) w.WritePair("Zero-Rated Sales", Money(receipt.ZeroRatedSales));
-            w.WritePair("VAT (12%)", Money(receipt.VatAmount));
         }
 
         if (receipt.DiscountAmount > 0)
         {
+            w.WriteDash();
             var dLabel = string.IsNullOrWhiteSpace(receipt.DiscountCode) ? "Discount" : $"Discount ({receipt.DiscountCode})";
-            w.WritePair(dLabel, "-" + Money(receipt.DiscountAmount));
+            w.WritePair(dLabel, "-" + ReceiptMoney(receipt.DiscountAmount));
             if (!string.IsNullOrWhiteSpace(receipt.CustomerCardNumber))
                 w.WriteLine("SC/PWD ID: " + receipt.CustomerCardNumber);
         }
 
         w.WriteDoubleDash();
+        w.UseFontA();
         w.Bold(true);
-        w.WritePair("TOTAL", Money(receipt.TotalAmount));
+        w.WritePair("TOTAL", ReceiptMoney(receipt.TotalAmount));
         w.Bold(false);
-        w.WriteDoubleDash();
+        w.UseFontB();
+        w.WriteDash();
 
         if (receipt.Payments.Any())
         {
             foreach (var p in receipt.Payments)
             {
-                w.WritePair("Payment: " + p.PaymentMethod, Money(p.Amount));
-                w.WritePair("Change", Money(p.ChangeAmount));
+                w.WritePair("Payment: " + p.PaymentMethod, ReceiptMoney(ReceiptHtmlFormatter.ResolveDisplayedPaymentAmount(p)));
+                w.WritePair("Change", ReceiptMoney(p.ChangeAmount));
                 if (!string.IsNullOrWhiteSpace(p.ReferenceNumber))
                     w.WriteLine("Reference: " + p.ReferenceNumber);
             }
-            w.WriteDash();
         }
 
         var summary = ReceiptPresentationHelper.Summarize(receipt);
@@ -309,32 +293,11 @@ public static class EscPosReceiptBuilder
         }
         w.WriteDash();
 
-        // Customer information (controlled by Receipt Branding ShowCustomerDetailsOnReceipt toggle)
-        if (receipt.ShowCustomerDetailsOnReceipt)
-        {
-            w.AlignCenter();
-            w.WriteWrappedCenter("[CUSTOMER INFORMATION]");
-            w.AlignLeft();
-            w.WriteFillRow("Customer:", receipt.CustomerName);
-            w.WriteFillRow("Address:", receipt.CustomerAddress);
-            w.WriteFillRow("TIN:", receipt.CustomerTin);
-            w.WriteFillRow("Bus. Style:", receipt.CustomerBusinessStyle);
-            w.WriteText("\n");
-        }
-
-        // Footer (with AGRES company info per RCPT-01)
+        // Footer
         w.AlignCenter();
         w.WriteWrappedCenter("Thank you for your purchase!");
-        w.WriteWrappedCenter("NOT A BIR TAX INVOICE");
-        w.WriteWrappedCenter("For transaction reference only.");
-        w.WriteText("\n");
-        w.Bold(true);
-        w.WriteWrappedCenter(ReceiptCompanyInfo.CompanyName);
-        w.Bold(false);
-        w.WriteWrappedCenter(ReceiptCompanyInfo.Email);
-        w.WriteWrappedCenter(ReceiptCompanyInfo.Address);
 
-        w.FinishDocument();
+        w.FinishDocument(feedLinesBeforeCut: 1, feedLinesNoCut: 2);
         return w.ToArray();
     }
 
@@ -346,50 +309,98 @@ public static class EscPosReceiptBuilder
         var w = CreateWriter(config);
         w.WriteInitialize();
 
+        // Compact top (no logo or store name) with readable Font A (12x24 dots: 48 cols @ 80mm / 32 cols @ 58mm)
         var station = (ticket.Station ?? "KITCHEN").ToUpperInvariant();
+        w.UseFontA();
         w.AlignCenter();
         w.Bold(true);
+        w.Size(config.PaperWidthMm >= 80 ? EscPosCommands.SizeDoubleHeight : EscPosCommands.SizeNormal);
         w.WriteWrappedCenter($"*** {station} ORDER ***");
+        w.Size(EscPosCommands.SizeNormal);
 
         var mode = string.IsNullOrWhiteSpace(ticket.OrderType) ? "DINING" : ticket.OrderType.ToUpperInvariant();
         var callout = !string.IsNullOrWhiteSpace(ticket.TableNumber)
             ? $"TABLE: {ticket.TableNumber}{(ticket.HeadCount is > 0 ? $" ({ticket.HeadCount} Guests)" : "")} | {mode}"
             : mode;
-        w.WriteDash();
-        w.WriteWrappedCenter(callout);
-        w.WriteDash();
         w.Bold(false);
         w.AlignLeft();
-
-        w.WriteMeta("Order #:", ticket.OrderNumber);
-        if (!string.IsNullOrWhiteSpace(ticket.InvoiceNumber))
-            w.WriteMeta("Invoice #:", ticket.InvoiceNumber);
-        w.WriteMeta("Terminal:", ticket.TerminalName);
-        w.WriteMeta("Server:", ticket.CashierId);
-        w.WriteMeta("Time:", FormatStamp(ticket.CreatedAt));
+        w.WriteDash();
+        w.AlignCenter();
+        w.Bold(true);
+        w.WriteWrappedCenter(callout);
+        w.Bold(false);
+        w.AlignLeft();
         w.WriteDash();
 
-        foreach (var item in ticket.Items)
+        // Order (left) and Date (right) side by side — no Cashier displayed
+        w.WritePair($"Order: {ticket.OrderNumber?.Trim()}", $"Date: {FormatStamp(ticket.CreatedAt)}");
+        if (!string.IsNullOrWhiteSpace(ticket.Notes))
         {
-            var name = !string.IsNullOrWhiteSpace(item.ProductShortCode) ? item.ProductShortCode : item.ProductName;
             w.Bold(true);
-            w.WriteLine($"{item.Quantity.ToString("0.###", CultureInfo.InvariantCulture)}x {name}");
+            w.WriteLine("Notes: " + ticket.Notes.Trim());
             w.Bold(false);
+        }
+        w.WriteDash();
+
+        bool isKitchen = string.Equals(station, "KITCHEN", StringComparison.OrdinalIgnoreCase);
+        if (isKitchen)
+        {
+            w.Bold(true);
+            w.WriteKitchenTableHeader();
+            w.Bold(false);
+            w.WriteDash();
+        }
+        else
+        {
+            w.Bold(true);
+            w.WritePrepTwoColumnHeader();
+            w.Bold(false);
+            w.WriteDash();
+        }
+
+        for (int idx = 0; idx < ticket.Items.Count; idx++)
+        {
+            var item = ticket.Items[idx];
+            var name = !string.IsNullOrWhiteSpace(item.ProductShortCode) ? item.ProductShortCode : item.ProductName;
+
+            if (isKitchen)
+            {
+                w.Bold(true);
+                w.WriteKitchenTableRow(item.FormatKitchenQuantity(), name, item.FormatKitchenDetails());
+                w.Bold(false);
+            }
+            else
+            {
+                var qtyLabel = item.Quantity.ToString("0.###", CultureInfo.InvariantCulture) + "x";
+                w.Bold(true);
+                w.WritePrepTwoColumnRow(qtyLabel, name);
+                w.Bold(false);
+            }
+
             if (item.Modifiers != null)
             {
                 foreach (var mod in item.Modifiers.Where(m => !string.IsNullOrWhiteSpace(m)))
-                    w.WriteLine("  + " + mod);
+                {
+                    var (modQty, modCleanName) = ReceiptPresentationHelper.ResolveModifierQuantityAndName(mod);
+                    string qtyCol = isKitchen
+                        ? modQty.ToString(CultureInfo.InvariantCulture)
+                        : $"{modQty.ToString(CultureInfo.InvariantCulture)}x";
+                    w.WritePrepModifierRow(qtyCol, modCleanName);
+                }
             }
             if (!string.IsNullOrWhiteSpace(item.SpecialInstructions))
             {
+                w.Bold(true);
                 foreach (var note in item.SpecialInstructions.Split(['\r', '\n', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-                    w.WriteLine("  - " + note);
+                    w.WritePrepNoteRow(note);
+                w.Bold(false);
             }
         }
 
         w.WriteDash();
+        w.UseFontB();
         w.AlignCenter();
-        w.WriteWrappedCenter("PREPARATION TICKET - NOT A BIR TAX INVOICE");
+        w.WriteWrappedCenter("PREPARATION TICKET");
         w.WriteWrappedCenter("Station: " + station);
         w.FinishDocument();
         return w.ToArray();
@@ -740,6 +751,9 @@ public static class EscPosReceiptBuilder
             EscPosCommands.NormalizeDensity(config.PrintDensity),
             config.AutoCutEnabled);
 
+    private static string ReceiptMoney(decimal value) =>
+        ReceiptPresentationHelper.FormatMoney(Math.Abs(value), value < 0m ? "-Php" : "Php");
+
     private static string Money(decimal value) =>
         ReceiptPresentationHelper.FormatMoney(Math.Abs(value), value < 0m ? "-PHP " : "PHP ");
 
@@ -754,17 +768,19 @@ public static class EscPosReceiptBuilder
     private sealed class EscPosLineWriter
     {
         private readonly MemoryStream _ms = new();
+        private readonly int _paperWidthMm;
         private readonly string _encoding;
         private readonly string _density;
         private readonly bool _autoCut;
 
-        public int Columns { get; }
+        public int Columns { get; private set; }
         public int MaxLogoDots { get; }
 
         public EscPosLineWriter(int paperWidthMm, string encoding, string density, bool autoCut)
         {
-            Columns = EscPosCommands.GetColumnsPerLine(paperWidthMm);
-            MaxLogoDots = EscPosCommands.GetMaxLogoWidthDots(paperWidthMm);
+            _paperWidthMm = EscPosCommands.NormalizePaperWidthMm(paperWidthMm);
+            Columns = EscPosCommands.GetColumnsPerLine(_paperWidthMm);
+            MaxLogoDots = EscPosCommands.GetMaxLogoWidthDots(_paperWidthMm);
             _encoding = encoding;
             _density = density;
             _autoCut = autoCut;
@@ -783,6 +799,19 @@ public static class EscPosReceiptBuilder
         public void AlignCenter() => _ms.Write(EscPosCommands.AlignCenter);
         public void Bold(bool on) => _ms.Write(on ? EscPosCommands.BoldOn : EscPosCommands.BoldOff);
         public void Size(byte[] sizeCmd) => _ms.Write(sizeCmd);
+        public void FeedDots(int dots) => _ms.Write(EscPosCommands.BuildFeedDots(dots));
+
+        public void UseFontA()
+        {
+            _ms.Write(EscPosCommands.FontA);
+            Columns = EscPosCommands.GetColumnsPerLine(_paperWidthMm);
+        }
+
+        public void UseFontB()
+        {
+            _ms.Write(EscPosCommands.FontB);
+            Columns = EscPosCommands.GetFontBColumnsPerLine(_paperWidthMm);
+        }
 
         public void WriteText(string text) => _ms.Write(EscPosCommands.EncodeText(text, _encoding));
 
@@ -812,6 +841,264 @@ public static class EscPosReceiptBuilder
             string l = label.Trim();
             string v = value?.Trim() ?? string.Empty;
             WriteLine(string.IsNullOrEmpty(v) ? l : $"{l} {v}");
+        }
+
+        public void WriteKitchenTableHeader()
+        {
+            int qtyWidth = Columns >= 48 ? 5 : 3;
+            int detailsWidth = Columns >= 48 ? 12 : 10;
+            int itemWidth = Columns - qtyWidth - detailsWidth - 2;
+            WriteText(
+                "Qty".PadRight(qtyWidth) + " " +
+                "Item".PadRight(itemWidth) + " " +
+                "Details".PadLeft(detailsWidth) + "\n");
+        }
+
+        public void WriteKitchenTableRow(string qty, string? name, string? details)
+        {
+            string q = qty.Trim();
+            string n = name?.Trim() ?? string.Empty;
+            string d = details?.Trim() ?? string.Empty;
+
+            int baseQtyWidth = Columns >= 48 ? 5 : 3;
+            int baseDetailsWidth = Columns >= 48 ? 12 : 10;
+            int qtyWidth = Math.Max(baseQtyWidth, q.Length);
+
+            if (string.IsNullOrEmpty(d))
+            {
+                int itemWidthNoDetails = Math.Max(8, Columns - qtyWidth - 1);
+                var nameLinesNoDetails = Wrap(n, itemWidthNoDetails);
+                WriteText(q.PadRight(qtyWidth) + " " + nameLinesNoDetails[0] + "\n");
+                string indentNoDetails = new(' ', qtyWidth + 1);
+                for (int i = 1; i < nameLinesNoDetails.Count; i++)
+                    WriteText(indentNoDetails + nameLinesNoDetails[i] + "\n");
+                return;
+            }
+
+            int detailsWidth = Math.Max(baseDetailsWidth, d.Length);
+            int itemWidth = Columns - qtyWidth - detailsWidth - 2;
+            if (itemWidth < 8)
+            {
+                int fullItemWidth = Math.Max(8, Columns - qtyWidth - 1);
+                var fullLines = Wrap(n, fullItemWidth);
+                WriteText(q.PadRight(qtyWidth) + " " + fullLines[0] + "\n");
+                string fullIndent = new(' ', qtyWidth + 1);
+                for (int i = 1; i < fullLines.Count; i++)
+                    WriteText(fullIndent + fullLines[i] + "\n");
+                WriteText(d.PadLeft(Columns) + "\n");
+                return;
+            }
+
+            var nameLines = Wrap(n, itemWidth);
+            WriteText(
+                q.PadRight(qtyWidth) + " " +
+                nameLines[0].PadRight(itemWidth) + " " +
+                d.PadLeft(detailsWidth) + "\n");
+
+            string indent = new(' ', qtyWidth + 1);
+            for (int i = 1; i < nameLines.Count; i++)
+                WriteText(indent + nameLines[i] + "\n");
+        }
+
+        public void WritePrepTwoColumnHeader()
+        {
+            int qtyWidth = Columns >= 48 ? 5 : 3;
+            WriteText("Qty".PadRight(qtyWidth) + " Item\n");
+        }
+
+        public void WritePrepTwoColumnRow(string qty, string? name)
+        {
+            string q = qty.Trim();
+            string n = name?.Trim() ?? string.Empty;
+            int baseQtyWidth = Columns >= 48 ? 5 : 3;
+            int qtyWidth = Math.Max(baseQtyWidth, q.Length);
+            int itemWidth = Math.Max(8, Columns - qtyWidth - 1);
+            var lines = Wrap(n, itemWidth);
+            WriteText(q.PadRight(qtyWidth) + " " + lines[0] + "\n");
+            string indent = new(' ', qtyWidth + 1);
+            for (int i = 1; i < lines.Count; i++)
+                WriteText(indent + lines[i] + "\n");
+        }
+
+        public void WritePrepModifierRow(string qty, string? modName)
+        {
+            string q = qty.Trim();
+            string m = modName?.Trim() ?? string.Empty;
+            int baseQtyWidth = Columns >= 48 ? 5 : 3;
+            int qtyWidth = Math.Max(baseQtyWidth, q.Length);
+            int nameWidth = Math.Max(6, Columns - qtyWidth - 3);
+            var lines = Wrap(m, nameWidth);
+            WriteText(q.PadRight(qtyWidth) + " + " + lines[0] + "\n");
+            string indent = new(' ', qtyWidth + 3);
+            for (int i = 1; i < lines.Count; i++)
+                WriteText(indent + lines[i] + "\n");
+        }
+
+        public void WritePrepNoteRow(string? note)
+        {
+            string n = note?.Trim() ?? string.Empty;
+            int baseQtyWidth = Columns >= 48 ? 5 : 3;
+            int noteWidth = Math.Max(6, Columns - baseQtyWidth - 3);
+            var lines = Wrap(n, noteWidth);
+            WriteText(new string(' ', baseQtyWidth + 1) + "- " + lines[0] + "\n");
+            string indent = new(' ', baseQtyWidth + 3);
+            for (int i = 1; i < lines.Count; i++)
+                WriteText(indent + lines[i] + "\n");
+        }
+
+        public void WriteModifierTableRow(string? name, string qty, string unitPrice, string amount)
+        {
+            string n = name?.Trim() ?? string.Empty;
+            string q = qty.Trim();
+            string p = unitPrice.Trim();
+            string a = amount.Trim();
+
+            var (itemWidth, qtyWidth, priceWidth, amountWidth) = Columns switch
+            {
+                >= 64 => (28, 7, 13, 13),
+                >= 48 => (16, 5, 12, 12),
+                >= 42 => (12, 5, 11, 11),
+                _ => (8, 5, 8, 8)
+            };
+
+            string prefixed = "  + " + n;
+            if (prefixed.Length <= itemWidth && q.Length <= qtyWidth && p.Length <= priceWidth && a.Length <= amountWidth)
+            {
+                string row = prefixed.PadRight(itemWidth) + " " + q.PadLeft(qtyWidth) + " " + p.PadLeft(priceWidth) + " " + a.PadLeft(amountWidth);
+                WriteText(row.TrimEnd() + "\n");
+                return;
+            }
+
+            var fullLines = Wrap(n, Math.Max(8, Columns - 4));
+            WriteText("  + " + fullLines[0] + "\n");
+            for (int i = 1; i < fullLines.Count; i++)
+                WriteText("    " + fullLines[i] + "\n");
+
+            if (q.Length <= qtyWidth && p.Length <= priceWidth && a.Length <= amountWidth)
+            {
+                string alignedNums = new string(' ', itemWidth) + " " + q.PadLeft(qtyWidth) + " " + p.PadLeft(priceWidth) + " " + a.PadLeft(amountWidth);
+                WriteText(alignedNums.TrimEnd() + "\n");
+                return;
+            }
+
+            WritePair(new string(' ', itemWidth + 1) + q + (string.IsNullOrEmpty(p) ? string.Empty : " x " + p), a);
+        }
+
+        public void WriteItemTableHeader()
+        {
+            if (Columns >= 64)
+            {
+                // 80mm Font B (64 cols): 28 + 1 + 7 + 1 + 13 + 1 + 13 = 64
+                WriteText(
+                    "Item".PadRight(28) + " " +
+                    "Qty".PadLeft(7) + " " +
+                    "Price".PadLeft(13) + " " +
+                    "Amount".PadLeft(13) + "\n");
+            }
+            else if (Columns >= 48)
+            {
+                // 80mm Font A (48 cols): 16 + 1 + 5 + 1 + 12 + 1 + 12 = 48
+                WriteText(
+                    "Item".PadRight(16) + " " +
+                    "Qty".PadLeft(5) + " " +
+                    "Price".PadLeft(12) + " " +
+                    "Amount".PadLeft(12) + "\n");
+            }
+            else if (Columns >= 42)
+            {
+                // 58mm Font B (42 cols): 12 + 1 + 5 + 1 + 11 + 1 + 11 = 42
+                WriteText(
+                    "Item".PadRight(12) + " " +
+                    "Qty".PadLeft(5) + " " +
+                    "Price".PadLeft(11) + " " +
+                    "Amount".PadLeft(11) + "\n");
+            }
+            else
+            {
+                // 58mm Font A (32 cols): 8 + 1 + 5 + 1 + 8 + 1 + 8 = 32
+                WriteText(
+                    "Item".PadRight(8) + " " +
+                    "Qty".PadLeft(5) + " " +
+                    "Price".PadLeft(8) + " " +
+                    "Amount".PadLeft(8) + "\n");
+            }
+        }
+
+        public void WriteItemTableRow(string? name, string qty, string price, string amount)
+        {
+            string n = name?.Trim() ?? string.Empty;
+            string q = qty.Trim();
+            string p = price.Trim();
+            string a = amount.Trim();
+
+            if (Columns >= 42)
+            {
+                var (itemWidth, qtyWidth, priceWidth, amountWidth) = Columns switch
+                {
+                    >= 64 => (28, 7, 13, 13),
+                    >= 48 => (16, 5, 12, 12),
+                    _ => (12, 5, 11, 11)
+                };
+
+                if (n.Length <= itemWidth && q.Length <= qtyWidth && p.Length <= priceWidth && a.Length <= amountWidth)
+                {
+                    WriteText(
+                        n.PadRight(itemWidth) + " " +
+                        q.PadLeft(qtyWidth) + " " +
+                        p.PadLeft(priceWidth) + " " +
+                        a.PadLeft(amountWidth) + "\n");
+                    return;
+                }
+
+                Bold(true);
+                WriteLine(n);
+                Bold(false);
+
+                int aCol = Math.Max(amountWidth, a.Length);
+                int pCol = Math.Max(priceWidth, p.Length);
+                int qZone = Columns - aCol - pCol - 2;
+                if (qZone >= q.Length)
+                {
+                    WriteText(q.PadLeft(qZone) + " " + p.PadLeft(pCol) + " " + a.PadLeft(aCol) + "\n");
+                    return;
+                }
+
+                WritePair($"  {q} x {p}", a);
+                return;
+            }
+
+            // 58mm Font A (32-col): item name on its own wrapped line, then aligned Qty / Price / Amount row.
+            Bold(true);
+            WriteLine(n);
+            Bold(false);
+
+            int minTotal = q.Length + 1 + p.Length + 1 + a.Length;
+            if (minTotal <= Columns)
+            {
+                int aWidth = Math.Max(10, a.Length);
+                int pWidth = Math.Max(10, p.Length);
+                int qZone = Columns - aWidth - pWidth - 2;
+
+                if (qZone >= q.Length + 2)
+                {
+                    WriteText(("  " + q).PadRight(qZone) + " " + p.PadLeft(pWidth) + " " + a.PadLeft(aWidth) + "\n");
+                    return;
+                }
+
+                if (qZone >= q.Length)
+                {
+                    WriteText(q.PadRight(qZone) + " " + p.PadLeft(pWidth) + " " + a.PadLeft(aWidth) + "\n");
+                    return;
+                }
+
+                int remainingGap = Columns - (q.Length + p.Length + a.Length);
+                int gap1 = Math.Max(1, remainingGap / 2);
+                int gap2 = Math.Max(1, remainingGap - gap1);
+                WriteText(q + new string(' ', gap1) + p + new string(' ', gap2) + a + "\n");
+                return;
+            }
+
+            WritePair($"  {q} x {p}", a);
         }
 
         public void WritePair(string? left, string? right)
@@ -867,13 +1154,13 @@ public static class EscPosReceiptBuilder
             WriteText(l + " " + new string('_', underlineCount) + "\n");
         }
 
-        public void FinishDocument(bool? overrideCut = null)
+        public void FinishDocument(bool? overrideCut = null, int feedLinesBeforeCut = 3, int feedLinesNoCut = 4)
         {
             bool cut = overrideCut ?? _autoCut;
             if (cut)
-                _ms.Write(EscPosCommands.BuildPaperCut(feedBeforeCut: true));
+                _ms.Write(EscPosCommands.BuildPaperCut(feedBeforeCut: feedLinesBeforeCut > 0, feedLines: feedLinesBeforeCut));
             else
-                _ms.Write(EscPosCommands.BuildFeedLines(4));
+                _ms.Write(EscPosCommands.BuildFeedLines(feedLinesNoCut));
         }
 
         public byte[] ToArray() => _ms.ToArray();

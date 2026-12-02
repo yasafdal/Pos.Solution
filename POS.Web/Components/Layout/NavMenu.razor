@@ -3,16 +3,16 @@
 @using Microsoft.AspNetCore.Components.Authorization
 @using POS.Shared.Constants
 
-<nav class="mt-2" aria-label="Main navigation">
+<nav class="agres-nav" aria-label="Main navigation">
     <ul class="nav sidebar-menu flex-column" data-lte-toggle="treeview" role="menu" data-accordion="false">
 
         <!-- AGRES System Admin Platform Navigation (STRICTLY isolated from client users) -->
         <AuthorizeView Policy="@PosPermissions.AgresSystemAdminPolicy">
             <Authorized>
-                <li class="nav-header text-uppercase text-warning fw-bold small px-3 mb-1">AGRES Platform</li>
+                <li class="nav-header nav-header-platform">AGRES Platform</li>
                 <li class="nav-item">
                     <NavLink class="nav-link" href="licensing" Match="NavLinkMatch.Prefix" title="Terminal Licensing" @onclick="HandleNavClick">
-                        <i class="nav-icon bi bi-shield-lock-fill"></i>
+                        <i class="nav-icon bi bi-shield-lock"></i>
                         <p>Terminal Licensing</p>
                     </NavLink>
                 </li>
@@ -23,14 +23,14 @@
                     </NavLink>
                 </li>
                 <li class="nav-item">
-                    <NavLink class="nav-link" href="agres/organizations" Match="NavLinkMatch.Prefix" title="Client Organizations" @onclick="HandleNavClick">
-                        <i class="nav-icon bi bi-buildings-fill"></i>
+                    <NavLink class="nav-link" href="agres/organizations" Match="NavLinkMatch.Prefix" title="Organizations" @onclick="HandleNavClick">
+                        <i class="nav-icon bi bi-buildings"></i>
                         <p>Organizations</p>
                     </NavLink>
                 </li>
                 <li class="nav-item">
-                    <NavLink class="nav-link" href="agres/admins" Match="NavLinkMatch.Prefix" title="AGRES System Admins" @onclick="HandleNavClick">
-                        <i class="nav-icon bi bi-person-badge-fill"></i>
+                    <NavLink class="nav-link" href="agres/admins" Match="NavLinkMatch.Prefix" title="System Admins" @onclick="HandleNavClick">
+                        <i class="nav-icon bi bi-person-badge"></i>
                         <p>System Admins</p>
                     </NavLink>
                 </li>
@@ -46,22 +46,22 @@
         <!-- Client Organization Navigation (AGRES Platform links NEVER rendered here) -->
         <AuthorizeView Policy="@PosPermissions.ClientOperationsPolicy">
             <Authorized>
-                <li class="nav-header text-uppercase text-secondary fw-bold small px-3 mb-1">Navigation</li>
+                <li class="nav-header">Overview</li>
                 <li class="nav-item">
                     <NavLink class="nav-link" href="" Match="NavLinkMatch.All" title="Dashboard" @onclick="HandleNavClick">
-                        <i class="nav-icon bi bi-house-door-fill"></i>
+                        <i class="nav-icon bi bi-grid"></i>
                         <p>Dashboard</p>
                     </NavLink>
                 </li>
 
+                <li class="nav-header">Catalog &amp; Setup</li>
                 <li class="nav-item">
                     <NavLink class="nav-link" href="manage-categories" Match="NavLinkMatch.Prefix" title="Categories" @onclick="HandleNavClick">
-                        <i class="nav-icon bi bi-tags-fill"></i>
+                        <i class="nav-icon bi bi-tags"></i>
                         <p>Categories</p>
                     </NavLink>
                 </li>
 
-                <!-- Product Management (Collapsible Parent Menu) -->
                 <li class="nav-item @(isProductMenuOpen ? "menu-open" : "")">
                     <button type="button"
                             class="parent-menu-btn @(IsProductActive() ? "parent-active" : "")"
@@ -71,15 +71,15 @@
                             title="Product Management">
                         <span class="d-flex align-items-center text-truncate">
                             <i class="nav-icon bi bi-boxes"></i>
-                            <p class="mb-0">Product Management</p>
+                            <p class="mb-0">Products</p>
                         </span>
                         <i class="bi @(isProductMenuOpen ? "bi-chevron-down" : "bi-chevron-right") menu-arrow ms-auto" aria-hidden="true"></i>
                     </button>
                     <ul id="product-submenu" class="nav nav-treeview flex-column submenu-list @(isProductMenuOpen ? "d-block" : "d-none")" role="group" aria-label="Product Management Submenu">
                         <li class="nav-item">
-                            <NavLink class="nav-link submenu-link" href="manage-products" Match="NavLinkMatch.Prefix" title="Products" @onclick="HandleNavClick">
+                            <NavLink class="nav-link submenu-link" href="manage-products" Match="NavLinkMatch.Prefix" title="Product Catalog" @onclick="HandleNavClick">
                                 <i class="nav-icon bi bi-box-seam"></i>
-                                <p class="mb-0">Products</p>
+                                <p class="mb-0">Product Catalog</p>
                             </NavLink>
                         </li>
                         <li class="nav-item">
@@ -91,17 +91,16 @@
                     </ul>
                 </li>
 
-                <!-- Branch Management (Collapsible Parent Menu — NO AGRES Licensing link) -->
                 <li class="nav-item @(isBranchMenuOpen ? "menu-open" : "")">
                     <button type="button"
                             class="parent-menu-btn @(IsBranchActive() ? "parent-active" : "")"
                             @onclick="ToggleBranchMenu"
                             aria-expanded="@(isBranchMenuOpen ? "true" : "false")"
                             aria-controls="branch-submenu"
-                            title="Branch Management">
+                            title="Branch Setup">
                         <span class="d-flex align-items-center text-truncate">
-                            <i class="nav-icon bi bi-diagram-3-fill"></i>
-                            <p class="mb-0">Branch Management</p>
+                            <i class="nav-icon bi bi-diagram-3"></i>
+                            <p class="mb-0">Branches &amp; Terminals</p>
                         </span>
                         <i class="bi @(isBranchMenuOpen ? "bi-chevron-down" : "bi-chevron-right") menu-arrow ms-auto" aria-hidden="true"></i>
                     </button>
@@ -113,97 +112,42 @@
                             </NavLink>
                         </li>
                         <li class="nav-item">
-                            <NavLink class="nav-link submenu-link" href="outlets" Match="NavLinkMatch.Prefix" title="Outlet Management" @onclick="HandleNavClick">
+                            <NavLink class="nav-link submenu-link" href="outlets" Match="NavLinkMatch.Prefix" title="Outlets" @onclick="HandleNavClick">
                                 <i class="nav-icon bi bi-shop"></i>
-                                <p class="mb-0">Outlet Management</p>
+                                <p class="mb-0">Outlets</p>
                             </NavLink>
                         </li>
                         <li class="nav-item">
-                            <NavLink class="nav-link submenu-link" href="terminals" Match="NavLinkMatch.Prefix" title="Terminal Management" @onclick="HandleNavClick">
+                            <NavLink class="nav-link submenu-link" href="terminals" Match="NavLinkMatch.Prefix" title="Terminals" @onclick="HandleNavClick">
                                 <i class="nav-icon bi bi-display"></i>
-                                <p class="mb-0">Terminal Management</p>
+                                <p class="mb-0">Terminals</p>
                             </NavLink>
                         </li>
                     </ul>
                 </li>
 
                 <li class="nav-item">
-                    <NavLink class="nav-link" href="inventory" Match="NavLinkMatch.Prefix" title="Inventory & Stock" @onclick="HandleNavClick">
-                        <i class="nav-icon bi bi-box-seam"></i>
-                        <p>Inventory & Stock</p>
-                    </NavLink>
-                </li>
-
-                <li class="nav-header text-uppercase text-secondary fw-bold small px-3 mb-1 mt-2">Manage &amp; Settings</li>
-                <AuthorizeView Policy="@PosPermissions.TransactionHistoryPolicy" Context="txCtx">
-                    <Authorized>
-                        <li class="nav-item">
-                            <NavLink class="nav-link" href="sales-history" Match="NavLinkMatch.Prefix" title="Sales History" @onclick="HandleNavClick">
-                                <i class="nav-icon bi bi-receipt-cutoff"></i>
-                                <p>Transaction History</p>
-                            </NavLink>
-                        </li>
-                        <li class="nav-item">
-                            <NavLink class="nav-link" href="sales-reports" Match="NavLinkMatch.Prefix" title="Sales Reports" @onclick="HandleNavClick">
-                                <i class="nav-icon bi bi-bar-chart-fill"></i>
-                                <p>Sales Reports</p>
-                            </NavLink>
-                        </li>
-                        <li class="nav-item">
-                            <NavLink class="nav-link" href="z-reading-audit" Match="NavLinkMatch.Prefix" title="Z-Reading Archive" @onclick="HandleNavClick">
-                                <i class="nav-icon bi bi-file-earmark-lock-fill"></i>
-                                <p>Z-Reading Archive</p>
-                            </NavLink>
-                        </li>
-                    </Authorized>
-                </AuthorizeView>
-                <li class="nav-item">
-                    <NavLink class="nav-link" href="held-sales" Match="NavLinkMatch.Prefix" title="Held Sales" @onclick="HandleNavClick">
-                        <i class="nav-icon bi bi-pause-circle-fill"></i>
-                        <p>Held Sales</p>
-                    </NavLink>
-                </li>
-                <AuthorizeView Policy="@PosPermissions.TransactionHistoryPolicy" Context="rvCtx">
-                    <Authorized>
-                        <li class="nav-item">
-                            <NavLink class="nav-link" href="returns-management" Match="NavLinkMatch.Prefix" title="Returns & Voids" @onclick="HandleNavClick">
-                                <i class="nav-icon bi bi-arrow-counterclockwise"></i>
-                                <p>Returns & Voids</p>
-                            </NavLink>
-                        </li>
-                        <li class="nav-item">
-                            <NavLink class="nav-link" href="cash-movements" Match="NavLinkMatch.Prefix" title="Petty Cash & Cash Movements" @onclick="HandleNavClick">
-                                <i class="nav-icon bi bi-cash-stack"></i>
-                                <p>Petty Cash & Drawer</p>
-                            </NavLink>
-                        </li>
-                    </Authorized>
-                </AuthorizeView>
-                <li class="nav-item">
                     <NavLink class="nav-link" href="manage-discounts" Match="NavLinkMatch.Prefix" title="Discounts" @onclick="HandleNavClick">
                         <i class="nav-icon bi bi-percent"></i>
                         <p>Discounts</p>
                     </NavLink>
                 </li>
-
                 <li class="nav-item">
-                    <NavLink class="nav-link" href="uom" Match="NavLinkMatch.Prefix" title="UOM" @onclick="HandleNavClick">
+                    <NavLink class="nav-link" href="uom" Match="NavLinkMatch.Prefix" title="Units of Measure" @onclick="HandleNavClick">
                         <i class="nav-icon bi bi-rulers"></i>
-                        <p>UOM</p>
+                        <p>Units of Measure</p>
                     </NavLink>
                 </li>
-
                 <li class="nav-item">
-                    <NavLink class="nav-link" href="business-type" Match="NavLinkMatch.Prefix" title="Business Type" @onclick="HandleNavClick">
+                    <NavLink class="nav-link" href="business-type" Match="NavLinkMatch.Prefix" title="Business Types" @onclick="HandleNavClick">
                         <i class="nav-icon bi bi-briefcase"></i>
-                        <p>Business Type</p>
+                        <p>Business Types</p>
                     </NavLink>
                 </li>
-
                 <li class="nav-item">
-                    <NavLink class="nav-link" href="business-mode" Match="NavLinkMatch.Prefix" title="Business Mode" @onclick="HandleNavClick">
-                        <i class="nav-icon bi bi-gear"></i>
-                        <p>Service Mode</p>
+                    <NavLink class="nav-link" href="business-mode" Match="NavLinkMatch.Prefix" title="Service Modes" @onclick="HandleNavClick">
+                        <i class="nav-icon bi bi-sliders"></i>
+                        <p>Service Modes</p>
                     </NavLink>
                 </li>
 
@@ -211,8 +155,62 @@
                     <Authorized>
                         <li class="nav-item">
                             <NavLink class="nav-link" href="receipt-branding" Match="NavLinkMatch.Prefix" title="Receipt Branding" @onclick="HandleNavClick">
-                                <i class="nav-icon bi bi-printer-fill"></i>
+                                <i class="nav-icon bi bi-printer"></i>
                                 <p>Receipt Branding</p>
+                            </NavLink>
+                        </li>
+                    </Authorized>
+                </AuthorizeView>
+
+                <li class="nav-header">Operations</li>
+                <li class="nav-item">
+                    <NavLink class="nav-link" href="inventory" Match="NavLinkMatch.Prefix" title="Inventory & Stock" @onclick="HandleNavClick">
+                        <i class="nav-icon bi bi-clipboard-data"></i>
+                        <p>Inventory &amp; Stock</p>
+                    </NavLink>
+                </li>
+                <li class="nav-item">
+                    <NavLink class="nav-link" href="held-sales" Match="NavLinkMatch.Prefix" title="Held Sales" @onclick="HandleNavClick">
+                        <i class="nav-icon bi bi-pause-circle"></i>
+                        <p>Held Sales</p>
+                    </NavLink>
+                </li>
+                <AuthorizeView Policy="@PosPermissions.TransactionHistoryPolicy" Context="txCtx">
+                    <Authorized>
+                        <li class="nav-item">
+                            <NavLink class="nav-link" href="sales-history" Match="NavLinkMatch.Prefix" title="Transaction History" @onclick="HandleNavClick">
+                                <i class="nav-icon bi bi-receipt"></i>
+                                <p>Transaction History</p>
+                            </NavLink>
+                        </li>
+                        <li class="nav-item">
+                            <NavLink class="nav-link" href="returns-management" Match="NavLinkMatch.Prefix" title="Returns & Voids" @onclick="HandleNavClick">
+                                <i class="nav-icon bi bi-arrow-counterclockwise"></i>
+                                <p>Returns &amp; Voids</p>
+                            </NavLink>
+                        </li>
+                        <li class="nav-item">
+                            <NavLink class="nav-link" href="cash-movements" Match="NavLinkMatch.Prefix" title="Cash Movements & Drawer" @onclick="HandleNavClick">
+                                <i class="nav-icon bi bi-cash-stack"></i>
+                                <p>Cash Movements</p>
+                            </NavLink>
+                        </li>
+                    </Authorized>
+                </AuthorizeView>
+
+                <AuthorizeView Policy="@PosPermissions.TransactionHistoryPolicy" Context="rptCtx">
+                    <Authorized>
+                        <li class="nav-header">Reports &amp; Audit</li>
+                        <li class="nav-item">
+                            <NavLink class="nav-link" href="sales-reports" Match="NavLinkMatch.Prefix" title="Sales Reports" @onclick="HandleNavClick">
+                                <i class="nav-icon bi bi-bar-chart"></i>
+                                <p>Sales Reports</p>
+                            </NavLink>
+                        </li>
+                        <li class="nav-item">
+                            <NavLink class="nav-link" href="z-reading-audit" Match="NavLinkMatch.Prefix" title="Z-Reading Archive" @onclick="HandleNavClick">
+                                <i class="nav-icon bi bi-file-earmark-lock"></i>
+                                <p>Z-Reading Archive</p>
                             </NavLink>
                         </li>
                     </Authorized>
@@ -220,7 +218,7 @@
 
                 <AuthorizeView Policy="@PosPermissions.ClientUserManagementPolicy" Context="usrCtx">
                     <Authorized>
-                        <li class="nav-header text-uppercase text-secondary fw-bold small px-3 mb-1 mt-2">Admin</li>
+                        <li class="nav-header">Administration</li>
                         <li class="nav-item">
                             <NavLink class="nav-link" href="users" Match="NavLinkMatch.Prefix" title="Users" @onclick="HandleNavClick">
                                 <i class="nav-icon bi bi-people"></i>

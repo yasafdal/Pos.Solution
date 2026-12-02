@@ -10,65 +10,66 @@
 
 <PageTitle>POS Readings — X-Reading &amp; Z-Reading</PageTitle>
 
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 px-4 pt-3 pb-2 border-bottom" style="border-color: rgba(255,255,255,0.1) !important;">
-    <div class="d-flex align-items-center gap-2">
-        <i class="bi bi-file-earmark-bar-graph-fill text-info fs-4"></i>
-        <div>
-            <h5 class="fw-bold text-light mb-0">POS Readings &amp; Fiscal Reports</h5>
-            <small class="text-secondary">Anytime Read-Only X-Reading, Cashier Access Controls, and End-of-Day Z-Reading</small>
+<PosPageHeader Title="Readings &amp; fiscal reports"
+               Subtitle="Read-only X-reading audit snapshots, cashier access controls, and end-of-day Z-reading">
+    <Actions>
+        <div class="pos-segmented" role="group" aria-label="Reading report mode">
+            <button type="button"
+                    class="pos-segmented-btn @(activeTab == "x" ? "active" : "")"
+                    @onclick='() => SwitchTabAsync("x")'>
+                <i class="bi bi-file-earmark-text"></i>
+                <span>X-reading (anytime)</span>
+            </button>
+            <button type="button"
+                    class="pos-segmented-btn @(activeTab == "z" ? "active" : "")"
+                    @onclick='() => SwitchTabAsync("z")'>
+                <i class="bi bi-file-earmark-lock"></i>
+                <span>Z-reading (end of day)</span>
+            </button>
         </div>
-    </div>
-    <div class="d-flex flex-wrap gap-2">
-        <button type="button" class="btn btn-sm @(activeTab == "x" ? "btn-info text-dark fw-bold" : "btn-outline-info fw-semibold") rounded-3 px-3" @onclick='() => SwitchTabAsync("x")'>
-            <i class="bi bi-file-earmark-text me-1"></i> X-Reading (Anytime Audit)
+        <button type="button" class="btn btn-sm btn-outline-secondary" @onclick='() => Navigation.NavigateTo("/cash-drawer")'>
+            <i class="bi bi-cash-stack"></i>
+            <span>Close cashier / shift</span>
         </button>
-        <button type="button" class="btn btn-sm @(activeTab == "z" ? "btn-primary fw-bold" : "btn-outline-primary fw-semibold") rounded-3 px-3" @onclick='() => SwitchTabAsync("z")'>
-            <i class="bi bi-file-earmark-lock me-1"></i> Z-Reading (End of Day)
-        </button>
-        <button type="button" class="btn btn-sm btn-outline-secondary rounded-3 px-3 fw-semibold" @onclick='() => Navigation.NavigateTo("/cash-drawer")'>
-            <i class="bi bi-cash-stack me-1"></i> Close Cashier / Shift
-        </button>
-    </div>
-</div>
+    </Actions>
+</PosPageHeader>
 
 @if (!Session.IsAuthenticated)
 {
-    <div class="p-4">
-        <div class="alert alert-warning rounded-4 p-4" role="alert">Please sign in to access POS Readings.</div>
-    </div>
+    <div class="alert alert-warning" role="alert">Please sign in to access POS readings.</div>
 }
 else if (activeTab == "x")
 {
     <section class="z-reading-page" aria-labelledby="x-title">
-        <h3 id="x-title">X-Reading — Anytime Audit Snapshot</h3>
+        <h3 id="x-title">X-reading — Anytime audit snapshot</h3>
         <p class="text-secondary">@Session.Terminal?.BranchName / @Session.Terminal?.OutletName — @Session.Terminal?.TerminalName</p>
         <div class="z-reading-notice">
-            <strong>Strictly Read-Only Audit Report.</strong>
-            Generates live accumulated figures for the Business Date (04:00–04:00 PHT) even while cashiers are actively working.
-            Can be run repeatedly online or offline. Never closes shifts, locks cashiers/terminals, or resets counters.
+            <strong>Read-only audit report.</strong>
+            Generates live accumulated figures for the business date (04:00–04:00 PHT) while cashiers are working.
+            Can be run repeatedly online or offline. Never closes shifts, locks cashiers or terminals, or resets counters.
         </div>
-        @if (xError != null) { <div class="alert alert-danger" role="alert">@xError</div> }
-        @if (xNotice != null) { <div class="alert alert-info" role="status">@xNotice</div> }
 
         <div class="z-reading-controls">
             <div>
-                <label for="x-date">Business date</label>
+                <label for="x-date" class="form-label">Business date</label>
                 <input id="x-date" class="form-control" type="date" value="@xBusinessDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" @onchange="ChangeXDate" disabled="@xBusy" />
             </div>
             @if (!Authorized)
             {
                 <div>
-                    <label for="x-sup-pin">Supervisor PIN</label>
+                    <label for="x-sup-pin" class="form-label">Supervisor PIN</label>
                     <input id="x-sup-pin" class="form-control" type="password" inputmode="numeric" @bind="xSupervisorPin" @bind:event="oninput" placeholder="Enter supervisor PIN" disabled="@xBusy" />
                 </div>
             }
-            <button type="button" class="btn btn-info text-dark fw-bold" disabled="@xBusy" @onclick="GenerateXReadingAsync">
-                <i class="bi bi-arrow-repeat me-1"></i> @(xBusy ? "Generating..." : "Generate X-Reading")
+            <button type="button" class="btn btn-primary" disabled="@xBusy" @onclick="GenerateXReadingAsync">
+                <i class="bi bi-arrow-repeat"></i>
+                <span>@(xBusy ? "Generating…" : "Generate X-reading")</span>
             </button>
             @if (xReport != null)
             {
-                <button type="button" class="btn btn-outline-primary fw-semibold" disabled="@xBusy" @onclick="PrintXReadingAsync">
-                    <i class="bi bi-printer me-1"></i> Print X-Reading
+                <button type="button" class="btn btn-outline-primary" disabled="@xBusy" @onclick="PrintXReadingAsync">
+                    <i class="bi bi-printer"></i>
+                    <span>Print X-reading</span>
                 </button>
             }
         </div>
@@ -77,26 +78,26 @@ else if (activeTab == "x")
         {
             <div class="z-reading-checks" role="status">
                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-                    <h5 class="mb-0">X-Reading Snapshot — Business Date @xReport.BusinessDate</h5>
+                    <h5 class="mb-0">X-reading snapshot — Business date @xReport.BusinessDate</h5>
                     <span class="badge @(xReport.ActiveShiftCount > 0 ? "bg-success" : "bg-secondary")">
-                        @xReport.ActiveShiftCount Open Shift(s) / @xReport.ClosedShiftCount Closed Shift(s)
+                        @xReport.ActiveShiftCount open / @xReport.ClosedShiftCount closed shift(s)
                     </span>
                 </div>
-                <div class="row g-2 small mb-2">
-                    <div class="col-6 col-md-3"><strong>Gross Sales:</strong> ₱@xReport.GrossSales.ToString("N2")</div>
-                    <div class="col-6 col-md-3"><strong>Discounts:</strong> ₱@xReport.TotalDiscounts.ToString("N2")</div>
-                    <div class="col-6 col-md-3"><strong>Voids / Refunds:</strong> ₱@xReport.TotalRefundsAndVoids.ToString("N2")</div>
-                    <div class="col-6 col-md-3"><strong>Net Sales:</strong> ₱@xReport.NetSales.ToString("N2")</div>
+                <div class="row g-2 small mb-2 font-monospace">
+                    <div class="col-6 col-md-3"><span class="text-secondary font-sans">Gross sales:</span> ₱@xReport.GrossSales.ToString("N2")</div>
+                    <div class="col-6 col-md-3"><span class="text-secondary font-sans">Discounts:</span> ₱@xReport.TotalDiscounts.ToString("N2")</div>
+                    <div class="col-6 col-md-3"><span class="text-secondary font-sans">Voids / refunds:</span> ₱@xReport.TotalRefundsAndVoids.ToString("N2")</div>
+                    <div class="col-6 col-md-3"><span class="text-secondary font-sans">Net sales:</span> <strong>₱@xReport.NetSales.ToString("N2")</strong></div>
                 </div>
-                <div class="small text-secondary">Generated At: @POS.Shared.Services.BusinessDayClock.FormatManila(xReport.GeneratedAt, "yyyy-MM-dd HH:mm:ss") PHT</div>
+                <div class="small text-secondary">Generated at: <span class="font-monospace">@POS.Shared.Services.BusinessDayClock.FormatManila(xReport.GeneratedAt, "yyyy-MM-dd HH:mm:ss")</span> PHT</div>
                 @if (xReport.CashierSummaries.Count > 0)
                 {
                     <div class="mt-2 small">
-                        <strong>Per-Cashier Breakdown:</strong>
+                        <strong>Per-cashier breakdown:</strong>
                         <ul class="mb-0 mt-1">
                             @foreach (var cs in xReport.CashierSummaries)
                             {
-                                <li>@cs.CashierId — @(cs.OpenShifts > 0 ? "OPEN" : "CLOSED") (@cs.ShiftCount shift(s), @cs.TransactionCount tx) — Gross ₱@cs.GrossSales.ToString("N2") / Net ₱@cs.NetSales.ToString("N2")</li>
+                                <li>@cs.CashierId — @(cs.OpenShifts > 0 ? "Open" : "Closed") (@cs.ShiftCount shift(s), @cs.TransactionCount tx) — Gross <span class="font-monospace">₱@cs.GrossSales.ToString("N2")</span> / Net <span class="font-monospace">₱@cs.NetSales.ToString("N2")</span></li>
                             }
                         </ul>
                     </div>
@@ -108,14 +109,15 @@ else if (activeTab == "x")
 }
 else if (!Authorized)
 {
-    <div class="p-4">
-        <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-3 rounded-4 p-4" role="alert">
+    <div class="pos-panel-card p-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3" role="alert">
             <div>
-                <h6 class="fw-bold mb-1"><i class="bi bi-shield-lock-fill me-2"></i>Senior Cashier or Supervisor Authorization Required for Z-Reading</h6>
-                <div class="small">End-of-Day Z-Reading finalization requires a Senior Cashier, Manager, or Admin session. Use the Anytime X-Reading tab (with Supervisor PIN) for mid-day audit readings.</div>
+                <h6 class="mb-1"><i class="bi bi-shield-lock me-2 text-warning"></i>Supervisor authorization required for Z-reading</h6>
+                <div class="small text-secondary">End-of-day Z-reading finalization requires a Senior Cashier, Manager, or Admin session. Use the Anytime X-reading tab (with supervisor PIN) for mid-day audit readings.</div>
             </div>
-            <button type="button" class="btn btn-dark fw-bold rounded-3 px-4 py-2" @onclick='() => SwitchTabAsync("x")'>
-                <i class="bi bi-file-earmark-text me-1"></i> Open Anytime X-Reading
+            <button type="button" class="btn btn-primary" @onclick='() => SwitchTabAsync("x")'>
+                <i class="bi bi-file-earmark-text"></i>
+                <span>Open anytime X-reading</span>
             </button>
         </div>
     </div>
@@ -123,25 +125,23 @@ else if (!Authorized)
 else
 {
     <section class="z-reading-page" aria-labelledby="z-title">
-        <h3 id="z-title">Z-Reading — End of Day</h3>
+        <h3 id="z-title">Z-reading — End of day</h3>
         <p class="text-secondary">@Session.Terminal?.BranchName / @Session.Terminal?.OutletName — @Session.Terminal?.TerminalName</p>
         <div class="z-reading-notice">
             <strong>Finalize on the original terminal only.</strong>
-            Business dates run from 04:00 to next 04:00, Philippine time. X-Reading printing is not a prerequisite.
-            Finalizing Z-Reading permanently saves an immutable report and <strong>locks this terminal until 4:00 AM</strong> for the finalized Business Date.
+            Business dates run from 04:00 to next 04:00, Philippine time. X-reading printing is not a prerequisite.
+            Finalizing Z-reading permanently saves an immutable report and <strong>locks this terminal until 4:00 AM</strong> for the finalized business date.
         </div>
-        @if (error != null) { <div class="alert alert-danger" role="alert">@error</div> }
-        @if (notice != null) { <div class="alert alert-info" role="status">@notice</div> }
         <div class="z-reading-controls">
             <div>
-                <label for="z-terminal">Terminal</label>
-                <input id="z-terminal" class="form-control" readonly value="@($"{Session.Terminal?.TerminalCode} — {Session.Terminal?.TerminalName}")" />
+                <label for="z-terminal" class="form-label">Terminal</label>
+                <input id="z-terminal" class="form-control font-monospace" readonly value="@($"{Session.Terminal?.TerminalCode} — {Session.Terminal?.TerminalName}")" />
             </div>
             <div>
-                <label for="z-date">Business date</label>
+                <label for="z-date" class="form-label">Business date</label>
                 <input id="z-date" class="form-control" type="date" value="@businessDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" @onchange="ChangeDate" disabled="@busy" />
             </div>
-            <button type="button" class="btn btn-outline-primary" disabled="@busy" @onclick="RefreshAsync">@(busy ? "Checking..." : "Check readiness / Load saved")</button>
+            <button type="button" class="btn btn-outline-primary" disabled="@busy" @onclick="RefreshAsync">@(busy ? "Checking…" : "Check readiness / Load saved")</button>
         </div>
         @if (readiness != null && report == null)
         {
@@ -156,22 +156,22 @@ else
                     <p class="mb-0">All available checks passed. Complete the confirmation below before finalizing.</p>
                 }
                 @foreach (var warning in readiness.Warnings) { <p class="text-warning mt-2 mb-0">@warning</p> }
-                @if (readiness.NextBusinessDate.HasValue) { <p class="mt-2 mb-0">Next date to finalize: @readiness.NextBusinessDate.Value.ToString("yyyy-MM-dd")</p> }
+                @if (readiness.NextBusinessDate.HasValue) { <p class="mt-2 mb-0">Next date to finalize: <span class="font-monospace">@readiness.NextBusinessDate.Value.ToString("yyyy-MM-dd")</span></p> }
             </div>
             <label class="z-reading-confirm">
                 <input type="checkbox" @bind="confirmed" disabled="@busy" />
-                <span>I have closed all cashier shifts, verified cash accountability, resolved pending payments/orders, and synchronized every device using this terminal identity. Finalizing this Z-Reading will lock this terminal until 4:00 AM and cannot be undone.</span>
+                <span>I have closed all cashier shifts, verified cash accountability, resolved pending payments/orders, and synchronized every device using this terminal identity. Finalizing this Z-reading will lock this terminal until 4:00 AM and cannot be undone.</span>
             </label>
             <div class="z-reading-actions">
                 <button type="button" class="btn btn-primary" disabled="@(busy || !confirmed || blockers.Count > 0 || !readiness.CanGenerate)" @onclick="GenerateAsync">
-                    @(busy ? "Working..." : "Generate & Finalize Z-Reading")
+                    @(busy ? "Working…" : "Generate & finalize Z-reading")
                 </button>
             </div>
         }
         @if (report != null)
         {
             <div class="z-reading-notice" role="status">
-                <strong>Finalized report — Z @report.ZNumber</strong>. Terminal is locked for Business Date @report.BusinessDate.ToString("yyyy-MM-dd") until 4:00 AM. Printing does not create another report.
+                <strong>Finalized report — Z @report.ZNumber</strong>. Terminal is locked for business date <span class="font-monospace">@report.BusinessDate.ToString("yyyy-MM-dd")</span> until 4:00 AM. Printing does not create another report.
                 @if (unknownPrint) { <span class="text-warning">A previous print outcome is unknown. Check the printer before requesting another copy.</span> }
             </div>
             @if (unknownPrint)
@@ -180,16 +180,17 @@ else
             }
             <div class="z-reading-actions">
                 <div class="print-reason">
-                    <label for="z-print-reason">Print / reprint reason</label>
+                    <label for="z-print-reason" class="form-label">Print / reprint reason</label>
                     <input id="z-print-reason" class="form-control" @bind="printReason" @bind:event="oninput" maxlength="255" disabled="@busy" placeholder="e.g. Original copy, paper jam, supervisor copy" />
                 </div>
-                <button type="button" class="btn btn-primary" disabled="@(busy || string.IsNullOrWhiteSpace(printReason) || (unknownPrint && !pendingPrintAcknowledged))" @onclick="PrintAsync">@(busy ? "Working..." : "Print saved report / Reprint")</button>
-                <button type="button" class="btn btn-danger fw-bold" disabled="@busy" @onclick="LockAndSignOut">
-                    <i class="bi bi-shield-lock-fill me-1"></i> Lock Terminal &amp; Sign Out
+                <button type="button" class="btn btn-primary" disabled="@(busy || string.IsNullOrWhiteSpace(printReason) || (unknownPrint && !pendingPrintAcknowledged))" @onclick="PrintAsync">@(busy ? "Working…" : "Print saved report / Reprint")</button>
+                <button type="button" class="btn btn-danger" disabled="@busy" @onclick="LockAndSignOut">
+                    <i class="bi bi-shield-lock"></i>
+                    <span>Lock terminal &amp; sign out</span>
                 </button>
             </div>
             <details class="z-reading-audit"><summary>Print audit (@printAudit.Count attempts)</summary>
-                <ul>@foreach (var a in printAudit) { <li>@POS.Shared.Services.BusinessDayClock.FormatManila(a.StartedAt, "yyyy-MM-dd HH:mm:ss") PHT — @a.RequestedBy — @a.Status — @(a.IsReprint ? "REPRINT" : "Original attempt") — @a.Reason @a.ErrorMessage</li> }</ul>
+                <ul>@foreach (var a in printAudit) { <li class="font-monospace small">@POS.Shared.Services.BusinessDayClock.FormatManila(a.StartedAt, "yyyy-MM-dd HH:mm:ss") PHT — @a.RequestedBy — @a.Status — @(a.IsReprint ? "Reprint" : "Original attempt") — @a.Reason @a.ErrorMessage</li> }</ul>
             </details>
             <iframe class="z-reading-preview" title="Saved Z-Reading report preview" sandbox="" srcdoc="@ZReadingHtmlFormatter.Format(report)"></iframe>
         }
@@ -197,25 +198,24 @@ else
         @if (activeRestrictions.Count > 0)
         {
             <div class="z-reading-checks mt-3">
-                <h5>Closed Cashiers Today (Supervisor Reopen)</h5>
-                <p class="small text-secondary mb-2">These cashiers have completed Close Cashier on this terminal for the current Business Date. Historical closed shift records are preserved immutably when reopening access.</p>
-                @if (reopenNotice != null) { <div class="alert alert-success py-2 small">@reopenNotice</div> }
-                @if (reopenError != null) { <div class="alert alert-danger py-2 small">@reopenError</div> }
+                <h5>Closed cashiers today (supervisor reopen)</h5>
+                <p class="small text-secondary mb-2">These cashiers completed Close Cashier on this terminal for the current business date. Historical closed shift records remain immutable when reopening access.</p>
                 <div class="mb-2">
-                    <label for="reopen-reason" class="small">Reopen Reason (Required)</label>
-                    <input id="reopen-reason" class="form-control form-control-sm" @bind="reopenReason" @bind:event="oninput" maxlength="500" placeholder="e.g. Cashier closed early by mistake — resuming evening shift" disabled="@reopenBusy" />
+                    <label for="reopen-reason" class="form-label">Reopen reason (required)</label>
+                    <input id="reopen-reason" class="form-control" @bind="reopenReason" @bind:event="oninput" maxlength="500" placeholder="e.g. Cashier closed early by mistake — resuming evening shift" disabled="@reopenBusy" />
                 </div>
                 <ul class="list-unstyled mb-0">
                     @foreach (var r in activeRestrictions)
                     {
-                        <li class="d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 border-top border-secondary border-opacity-25">
+                        <li class="d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 border-top" style="border-color: var(--pos-border-color) !important;">
                             <div class="small">
-                                <strong>@r.CashierId</strong> — Closed @POS.Shared.Services.BusinessDayClock.FormatManila(r.ClosedAtUtc, "HH:mm") PHT (Business Date @r.BusinessDate)
+                                <strong>@r.CashierId</strong> — Closed <span class="font-monospace">@POS.Shared.Services.BusinessDayClock.FormatManila(r.ClosedAtUtc, "HH:mm")</span> PHT (Business date <span class="font-monospace">@r.BusinessDate</span>)
                             </div>
-                            <button type="button" class="btn btn-sm btn-outline-warning fw-semibold"
+                            <button type="button" class="btn btn-sm btn-outline-warning"
                                     disabled="@(reopenBusy || string.IsNullOrWhiteSpace(reopenReason))"
                                     @onclick="() => ReopenCashierAsync(r)">
-                                <i class="bi bi-unlock me-1"></i> Reopen Access
+                                <i class="bi bi-unlock"></i>
+                                <span>Reopen access</span>
                             </button>
                         </li>
                     }
@@ -299,10 +299,15 @@ else
                 isSupervisorCaller: Authorized,
                 reprint: false);
             xNotice = offline
-                ? "Read-only X-Reading generated from local SQLite (offline mode). No shifts or counters were modified."
-                : "Read-only X-Reading snapshot generated. No shifts, locks, or counters were modified.";
+                ? "Read-only X-Reading generated from local SQLite (offline mode)."
+                : "Read-only X-Reading snapshot generated.";
+            Toast.Info(xNotice, "X-Reading generated");
         }
-        catch (Exception ex) { xError = ex.Message; }
+        catch (Exception ex)
+        {
+            xError = ex.Message;
+            Toast.ErrorFromException(ex, "Unable to generate X-Reading.", "X-Reading failed");
+        }
         finally { xBusy = false; }
     }
 
@@ -313,9 +318,14 @@ else
         try
         {
             await Printer.PrintXReadingAsync(xReport, Session.Terminal?.ReceiptPrinterName);
-            xNotice = "X-Reading sent to receipt printer (read-only snapshot).";
+            xNotice = "X-Reading sent to receipt printer.";
+            Toast.Success(xNotice, "X-Reading printed");
         }
-        catch (Exception ex) { xError = $"Printing X-Reading failed: {ex.Message}"; }
+        catch (Exception ex)
+        {
+            xError = ex.Message;
+            Toast.ErrorFromException(ex, "Printing X-Reading failed. Check printer connection.", "Print failed");
+        }
         finally { xBusy = false; }
     }
 
@@ -353,10 +363,18 @@ else
                 Session.Role,
                 offline);
             reopenReason = string.Empty;
-            reopenNotice = $"Reopened access for cashier '{restriction.CashierId}' on {restriction.BusinessDate}. Historical closed shift records remain preserved.";
+            reopenNotice = $"Reopened access for cashier '{restriction.CashierId}' on {restriction.BusinessDate}.";
+            if (offline)
+                Toast.Info($"{reopenNotice} Queued for server sync.", "Reopened locally");
+            else
+                Toast.Success(reopenNotice, "Cashier reopened");
             await LoadActiveCashierRestrictionsAsync();
         }
-        catch (Exception ex) { reopenError = ex.Message; }
+        catch (Exception ex)
+        {
+            reopenError = ex.Message;
+            Toast.ErrorFromException(ex, "Unable to reopen cashier access.", "Reopen failed");
+        }
         finally { reopenBusy = false; }
     }
 
@@ -422,7 +440,11 @@ else
         busy = true; error = null; notice = null; report = null; readiness = null; blockers.Clear(); confirmed = false;
         printAudit.Clear(); unknownPrint = false; pendingPrintAcknowledged = false;
         try { await RefreshCoreAsync(); }
-        catch (Exception ex) { error = ex.Message; }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+            Toast.ErrorFromException(ex, "Unable to check Z-Reading readiness.", "Z-Reading");
+        }
         finally { busy = false; }
     }
 
@@ -455,7 +477,8 @@ else
                 await CheckResponseAsync(response);
                 report = await response.Content.ReadFromJsonAsync<ZReadingReportDto>() ?? throw new InvalidOperationException("Empty response. Load the saved report before retrying; the operation ID has been retained.");
                 confirmed = false;
-                notice = $"Z-Reading #{report.ZNumber} finalized and saved. Terminal is now locked for Business Date {businessDate:yyyy-MM-dd} until 4:00 AM. You may print the saved report before signing out.";
+                notice = $"Z-Reading #{report.ZNumber} finalized. Terminal locked for {businessDate:yyyy-MM-dd} until 4:00 AM.";
+                Toast.Success(notice, "Z-Reading finalized");
             }
             finally { LocalPosDbContext.WriteLock.Release(); }
             if (report != null && Session.Terminal != null)
@@ -468,7 +491,11 @@ else
             }
             await LoadPrintAuditAsync();
         }
-        catch (Exception ex) { error = ex.Message + " If the request timed out, load the saved report before retrying. The same operation ID will be reused."; }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+            Toast.ErrorFromException(ex, "Z-Reading finalization failed. Load saved report before retrying.", "Z-Reading failed");
+        }
         finally { busy = false; }
     }
 
@@ -519,9 +546,17 @@ else
             Preferences.Default.Remove(PrintKey);
             unknownPrint = printAudit.Any(x => x.Status is "STARTED" or "UNKNOWN");
             printReason = string.Empty;
-            notice = $"{outcome}: {detail} The finalized report is unchanged.";
+            notice = $"{outcome}: {detail}";
+            if (outcome == "ACCEPTED")
+                Toast.Success(detail, "Z-Reading sent to printer");
+            else
+                Toast.Warning(detail, "Print status unverified");
         }
-        catch (Exception ex) { unknownPrint = true; pendingPrintAcknowledged = false; error = ex.Message + " Check the printer and saved print audit before retrying; report generation is not repeated."; }
+        catch (Exception ex)
+        {
+            unknownPrint = true; pendingPrintAcknowledged = false; error = ex.Message;
+            Toast.ErrorFromException(ex, "Z-Reading print failed. Check printer and saved print audit before retrying.", "Print failed");
+        }
         finally { busy = false; }
     }
 }

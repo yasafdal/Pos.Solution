@@ -7,64 +7,51 @@
 
 <PageTitle>Printer &amp; Cash Drawer Setup - POS</PageTitle>
 
-<div class="w-100 py-1 px-1 pos-hw-page">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
-        <div>
-            <h2 class="fw-bolder mb-0 text-light" style="letter-spacing: -0.5px;">
-                <i class="bi bi-printer me-2 text-info"></i>Unified ESC/POS Printer &amp; Cash Drawer Setup
-            </h2>
-            <span class="text-secondary small">
-                Terminal #@(Session.Terminal?.TerminalId ?? 1) (@(Session.Terminal?.TerminalName ?? "Terminal")) •
-                USB &amp; Ethernet ESC/POS + RJ11/RJ12 DK Port
-            </span>
-        </div>
-        <button type="button" class="btn btn-outline-light rounded-3 px-3 py-2 fw-semibold" @onclick='() => Navigation.NavigateTo("/cash-drawer")'>
-            <i class="bi bi-arrow-left me-1"></i> Back to Cash Drawer
-        </button>
-    </div>
+<div class="w-100 pos-hw-page">
+    <PosPageHeader Title="Printer &amp; cash drawer setup"
+                   Subtitle="@($"Terminal #{Session.Terminal?.TerminalId ?? 1} ({Session.Terminal?.TerminalName ?? "Terminal"}) • USB & Ethernet ESC/POS + RJ11/RJ12 DK port")">
+        <Actions>
+            <button type="button" class="btn btn-outline-secondary btn-sm" @onclick='() => Navigation.NavigateTo("/cash-drawer")'>
+                <i class="bi bi-arrow-left"></i>
+                <span>Back to cash drawer</span>
+            </button>
+        </Actions>
+    </PosPageHeader>
 
     @if (!Session.IsAuthenticated || Session.Terminal == null)
     {
-        <div class="alert alert-warning rounded-3">Please sign in to an active terminal to configure printer and cash drawer hardware.</div>
+        <div class="alert alert-warning">Please sign in to an active terminal to configure printer and cash drawer hardware.</div>
     }
     else
     {
-        @if (!string.IsNullOrWhiteSpace(statusMessage))
-        {
-            <div class="alert @(statusIsError ? "alert-danger" : "alert-success") alert-dismissible fade show rounded-3 mb-3" role="alert">
-                <i class="bi @(statusIsError ? "bi-exclamation-octagon-fill" : "bi-check-circle-fill") me-2"></i>
-                @statusMessage
-                <button type="button" class="btn-close" @onclick="() => statusMessage = null"></button>
-            </div>
-        }
-
         <div class="row g-3">
             <div class="col-12 col-lg-7">
-                <div class="hw-card rounded-4 p-4 h-100">
+                <div class="pos-panel-card p-4 h-100">
                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                        <h5 class="fw-bold text-light mb-0"><i class="bi bi-sliders me-2 text-warning"></i>Connection, Receipt &amp; Drawer Settings</h5>
+                        <h5 class="mb-0">Connection, receipt &amp; drawer settings</h5>
                         @if (connectionStatus != null)
                         {
-                            <span class="badge @(connectionStatus.IsConnected ? "bg-success" : "bg-secondary") px-2 py-1">
-                                <i class="bi @(connectionStatus.IsConnected ? "bi-plug-fill" : "bi-exclamation-circle") me-1"></i>
+                            <span class="badge @(connectionStatus.IsConnected ? "bg-success" : "bg-secondary")">
+                                <i class="bi @(connectionStatus.IsConnected ? "bi-plug" : "bi-exclamation-circle") me-1"></i>
                                 @connectionStatus.StatusMessage
                             </span>
                         }
                     </div>
 
-                    <!-- Connection Type Selector -->
                     <div class="mb-3">
-                        <label class="form-label fw-semibold small text-secondary d-block">Connection Type</label>
-                        <div class="btn-group w-100" role="group" aria-label="Printer Connection Type">
+                        <label class="form-label d-block">Connection type</label>
+                        <div class="pos-segmented w-100" role="group" aria-label="Printer connection type">
                             <button type="button"
-                                    class="btn @(IsUsbMode ? "btn-outline-secondary text-light" : "btn-info fw-bold")"
+                                    class="pos-segmented-btn flex-fill @(!IsUsbMode ? "active" : "")"
                                     @onclick='() => SelectConnectionModeAsync(PrinterConnectionModes.Ethernet)'>
-                                <i class="bi bi-hdd-network me-1"></i> Ethernet / LAN (TCP/IP)
+                                <i class="bi bi-hdd-network"></i>
+                                <span>Ethernet / LAN (TCP/IP)</span>
                             </button>
                             <button type="button"
-                                    class="btn @(IsUsbMode ? "btn-info fw-bold" : "btn-outline-secondary text-light")"
+                                    class="pos-segmented-btn flex-fill @(IsUsbMode ? "active" : "")"
                                     @onclick='() => SelectConnectionModeAsync(PrinterConnectionModes.Usb)'>
-                                <i class="bi bi-usb-plug me-1"></i> USB / OTG Printer
+                                <i class="bi bi-usb-plug"></i>
+                                <span>USB / OTG printer</span>
                             </button>
                         </div>
                     </div>
@@ -73,13 +60,13 @@
                     {
                         <div class="row g-3 mb-3">
                             <div class="col-12 col-sm-8">
-                                <label class="form-label fw-semibold small text-secondary" for="printerIp">Ethernet Printer IP / Hostname</label>
+                                <label class="form-label" for="printerIp">Ethernet printer IP / hostname</label>
                                 <input id="printerIp" type="text" maxlength="64" class="form-control font-monospace"
                                        @bind="printerIpAddress" placeholder="e.g. 192.168.1.100" />
-                                <small class="text-muted">Static LAN IP of the Xprinter/ESC-POS thermal printer connected on Wi-Fi/Router.</small>
+                                <small class="text-muted">Static LAN IP of the ESC/POS thermal printer on the network.</small>
                             </div>
                             <div class="col-12 col-sm-4">
-                                <label class="form-label fw-semibold small text-secondary" for="printerPort">TCP Port</label>
+                                <label class="form-label" for="printerPort">TCP port</label>
                                 <input id="printerPort" type="number" min="1" max="65535" class="form-control font-monospace"
                                        @bind="printerPort" />
                                 <small class="text-muted">Default: 9100</small>
@@ -88,72 +75,73 @@
                     }
                     else
                     {
-                        <div class="mb-3 p-3 rounded-3 bg-dark border border-secondary border-opacity-50">
+                        <div class="mb-3 p-3 pos-subpanel">
                             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-                                <label class="form-label fw-semibold small text-secondary mb-0" for="usbSelect">USB Printer Device</label>
+                                <label class="form-label mb-0" for="usbSelect">USB printer device</label>
                                 <div class="d-flex gap-2">
-                                    <button type="button" class="btn btn-sm btn-outline-info" @onclick="DiscoverUsbAsync" disabled="@isBusy">
-                                        <i class="bi bi-search me-1"></i> Discover USB Printers
+                                    <button type="button" class="btn btn-sm btn-outline-primary" @onclick="DiscoverUsbAsync" disabled="@isBusy">
+                                        <i class="bi bi-search"></i>
+                                        <span>Discover USB</span>
                                     </button>
                                     @if (SelectedUsbNeedsPermission)
                                     {
-                                        <button type="button" class="btn btn-sm btn-warning text-dark fw-semibold" @onclick="GrantUsbPermissionAsync" disabled="@isBusy">
-                                            <i class="bi bi-shield-check me-1"></i> Grant USB Permission
+                                        <button type="button" class="btn btn-sm btn-warning" @onclick="GrantUsbPermissionAsync" disabled="@isBusy">
+                                            <i class="bi bi-shield-check"></i>
+                                            <span>Grant USB permission</span>
                                         </button>
                                     }
                                 </div>
                             </div>
 
                             <select id="usbSelect" class="form-select font-monospace" value="@usbDeviceId" @onchange="OnUsbSelectionChanged">
-                                <option value="">-- Select Connected USB Thermal Printer --</option>
+                                <option value="">-- Select connected USB thermal printer --</option>
                                 @foreach (var dev in discoveredUsbPrinters)
                                 {
                                     <option value="@dev.DeviceId">
-                                        @dev.DisplayName (@dev.TransportKind@(dev.RequiresPermission && !dev.HasPermission ? " - Permission Needed" : ""))
+                                        @dev.DisplayName (@dev.TransportKind@(dev.RequiresPermission && !dev.HasPermission ? " - Permission needed" : ""))
                                     </option>
                                 }
                                 @if (!string.IsNullOrWhiteSpace(usbDeviceId) &&
                                      !discoveredUsbPrinters.Any(d => string.Equals(d.DeviceId, usbDeviceId, StringComparison.OrdinalIgnoreCase)))
                                 {
                                     <option value="@usbDeviceId">
-                                        @(string.IsNullOrWhiteSpace(usbDeviceName) ? usbDeviceId : usbDeviceName) (Saved - Currently Disconnected)
+                                        @(string.IsNullOrWhiteSpace(usbDeviceName) ? usbDeviceId : usbDeviceName) (Saved - Disconnected)
                                     </option>
                                 }
                             </select>
                             <small class="text-muted d-block mt-1">
-                                Uses direct platform raw USB (Windows <code>usbprint.sys</code> / Android USB Host). Avoids non-RAW print drivers.
+                                Uses direct platform raw USB (Windows <code>usbprint.sys</code> / Android USB Host).
                             </small>
                         </div>
                     }
 
-                    <!-- Receipt & ESC/POS Capability Settings -->
-                    <hr class="border-secondary border-opacity-25 my-3" />
+                    <hr class="my-3" style="border-color: var(--pos-border-color); opacity: 1;" />
                     <div class="form-check form-switch mb-3">
                         <input id="chkEnablePrinter" class="form-check-input" type="checkbox" @bind="printerEnabled" />
-                        <label class="form-check-label fw-semibold text-light" for="chkEnablePrinter">
-                            Enable Direct ESC/POS Receipt Printing (Off = OS WebView2 / PrintManager Fallback)
+                        <label class="form-check-label text-light" for="chkEnablePrinter">
+                            Enable direct ESC/POS receipt printing (off = OS WebView2 / PrintManager fallback)
                         </label>
                     </div>
 
                     <div class="row g-3 mb-3">
                         <div class="col-6 col-sm-3">
-                            <label class="form-label fw-semibold small text-secondary" for="paperWidth">Paper Width</label>
+                            <label class="form-label" for="paperWidth">Paper width</label>
                             <select id="paperWidth" class="form-select" @bind="paperWidthMm">
                                 <option value="80">80mm (48 cols)</option>
                                 <option value="58">58mm (32 cols)</option>
                             </select>
                         </div>
                         <div class="col-6 col-sm-3">
-                            <label class="form-label fw-semibold small text-secondary" for="printDensity">Print Density</label>
+                            <label class="form-label" for="printDensity">Print density</label>
                             <select id="printDensity" class="form-select" @bind="printDensity">
-                                <option value="Normal">Normal (Default)</option>
+                                <option value="Normal">Normal (default)</option>
                                 <option value="Light">Light</option>
                                 <option value="Dark">Dark</option>
                             </select>
-                            <small class="text-muted" style="font-size:0.7rem;">Firmware GS ( K</small>
+                            <small class="text-muted" style="font-size: 0.72rem;">Firmware GS ( K</small>
                         </div>
                         <div class="col-12 col-sm-4">
-                            <label class="form-label fw-semibold small text-secondary" for="charEncoding">Character Encoding</label>
+                            <label class="form-label" for="charEncoding">Character encoding</label>
                             <select id="charEncoding" class="form-select" @bind="characterEncoding">
                                 <option value="PC437">PC437 (USA Standard)</option>
                                 <option value="PC850">PC850 (Multilingual)</option>
@@ -164,35 +152,34 @@
                         <div class="col-12 col-sm-2 d-flex align-items-center pt-sm-4">
                             <div class="form-check form-switch">
                                 <input id="chkAutoCut" class="form-check-input" type="checkbox" @bind="autoCutEnabled" />
-                                <label class="form-check-label small fw-semibold text-light" for="chkAutoCut">Auto Cut</label>
+                                <label class="form-check-label small text-light" for="chkAutoCut">Auto cut</label>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Cash Drawer RJ11/RJ12 DK Port Settings -->
-                    <hr class="border-secondary border-opacity-25 my-3" />
+                    <hr class="my-3" style="border-color: var(--pos-border-color); opacity: 1;" />
                     <div class="form-check form-switch mb-3">
                         <input id="chkEnableDrawer" class="form-check-input" type="checkbox" @bind="cashDrawerEnabled" />
-                        <label class="form-check-label fw-semibold text-light" for="chkEnableDrawer">
-                            Enable Automatic Cash Drawer Opening (Finalized Cash &amp; Cash-Split Sales)
+                        <label class="form-check-label text-light" for="chkEnableDrawer">
+                            Enable automatic cash drawer opening (finalized cash &amp; cash-split sales)
                         </label>
                     </div>
 
                     <div class="row g-3 mb-3">
                         <div class="col-12 col-sm-4">
-                            <label class="form-label fw-semibold small text-secondary" for="kickPin">Drawer Kick Pin</label>
+                            <label class="form-label" for="kickPin">Drawer kick pin</label>
                             <select id="kickPin" class="form-select" @bind="kickPin">
                                 <option value="0">Pin 2 (0x00 - Default)</option>
                                 <option value="1">Pin 5 (0x01)</option>
                             </select>
                         </div>
                         <div class="col-6 col-sm-4">
-                            <label class="form-label fw-semibold small text-secondary" for="pulseOn">Pulse ON (t1 × 2ms)</label>
+                            <label class="form-label" for="pulseOn">Pulse ON (t1 × 2ms)</label>
                             <input id="pulseOn" type="number" min="1" max="255" class="form-control font-monospace" @bind="pulseOnUnits" />
                             <small class="text-muted">Default: 25 (50ms)</small>
                         </div>
                         <div class="col-6 col-sm-4">
-                            <label class="form-label fw-semibold small text-secondary" for="pulseOff">Pulse OFF (t2 × 2ms)</label>
+                            <label class="form-label" for="pulseOff">Pulse OFF (t2 × 2ms)</label>
                             <input id="pulseOff" type="number" min="1" max="255" class="form-control font-monospace" @bind="pulseOffUnits" />
                             <small class="text-muted">Default: 250 (500ms)</small>
                         </div>
@@ -200,13 +187,13 @@
 
                     <div class="row g-3 mb-3">
                         <div class="col-12 col-sm-5">
-                            <label class="form-label fw-semibold small text-secondary" for="timeoutMs">I/O Timeout (ms)</label>
+                            <label class="form-label" for="timeoutMs">I/O timeout (ms)</label>
                             <input id="timeoutMs" type="number" min="500" max="10000" step="100" class="form-control font-monospace" @bind="connectTimeoutMs" />
                         </div>
                         <div class="col-12 col-sm-7 d-flex flex-column justify-content-end">
-                            <div class="p-2 rounded-3 bg-dark border border-secondary border-opacity-50 small">
-                                <span class="text-secondary">Drawer Command:</span>
-                                <code class="text-info ms-1 fw-bold">@PreviewCommandHex</code>
+                            <div class="pos-subpanel px-3 py-2 small d-flex align-items-center justify-content-between gap-2" style="min-height: 40px;">
+                                <span class="text-secondary">Drawer command</span>
+                                <code class="text-info fw-semibold">@PreviewCommandHex</code>
                             </div>
                         </div>
                     </div>
@@ -214,8 +201,8 @@
                     @if (!ShiftSession.IsSupervisorRole(Session.Role))
                     {
                         <div class="mb-3">
-                            <label class="form-label fw-semibold small text-warning" for="hwSupervisorPin">
-                                Supervisor / Manager PIN (Required to Save or Test Cash Drawer) *
+                            <label class="form-label" for="hwSupervisorPin">
+                                Supervisor / manager PIN (required to save or test cash drawer) <span class="text-danger">*</span>
                             </label>
                             <input id="hwSupervisorPin" type="password" maxlength="20" class="form-control"
                                    @bind="supervisorPin" placeholder="Enter Admin / Manager / Senior Cashier PIN" />
@@ -223,28 +210,44 @@
                     }
 
                     <div class="d-flex flex-wrap gap-2 pt-2">
-                        <button type="button" class="btn btn-primary fw-bold px-3 rounded-3" @onclick="SaveSettingsAsync" disabled="@isBusy">
-                            <i class="bi bi-save me-1"></i> Save Settings
+                        <button type="button" class="btn btn-primary" @onclick="SaveSettingsAsync" disabled="@isBusy">
+                            <i class="bi bi-save"></i>
+                            <span>Save settings</span>
                         </button>
-                        <button type="button" class="btn btn-outline-light fw-semibold px-3 rounded-3" @onclick="TestConnectionAsync" disabled="@isBusy">
-                            <i class="bi bi-activity me-1"></i> Test Connection
+                        <button type="button" class="btn btn-outline-secondary" @onclick="TestConnectionAsync" disabled="@isBusy">
+                            <i class="bi bi-activity"></i>
+                            <span>Test connection</span>
                         </button>
-                        <button type="button" class="btn btn-outline-info fw-semibold px-3 rounded-3" @onclick="TestPrinterAsync" disabled="@isBusy">
-                            <i class="bi bi-receipt me-1"></i> Print Test Receipt
+                        <button type="button" class="btn btn-outline-primary" @onclick="TestPrinterAsync" disabled="@isBusy">
+                            <i class="bi bi-receipt"></i>
+                            <span>Print test receipt</span>
                         </button>
-                        <button type="button" class="btn btn-outline-warning fw-semibold px-3 rounded-3" @onclick="TestCashDrawerAsync" disabled="@isBusy">
-                            <i class="bi bi-safe2 me-1"></i> Test Cash Drawer
+                        <button type="button" class="btn btn-outline-warning" @onclick="TestCashDrawerAsync" disabled="@isBusy">
+                            <i class="bi bi-safe2"></i>
+                            <span>Test cash drawer</span>
                         </button>
                     </div>
                 </div>
             </div>
 
-            <div class="col-12 col-lg-5">
-                <div class="hw-card rounded-4 p-4 h-100">
+            <div class="col-12 col-lg-5 d-flex flex-column gap-3">
+                <div class="pos-panel-card p-4">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h5 class="mb-0">Display &amp; appearance</h5>
+                        <span class="badge bg-secondary">Terminal preference</span>
+                    </div>
+                    <p class="text-secondary small mb-3">
+                        Switch between Daylight Counter, Night Register, or follow this device's system theme. Printed receipts remain unchanged.
+                    </p>
+                    <PosThemeSelector />
+                </div>
+
+                <div class="pos-panel-card p-4 flex-grow-1">
                     <div class="d-flex justify-content-between align-items-center mb-3">
-                        <h5 class="fw-bold text-light mb-0"><i class="bi bi-journal-check me-2 text-info"></i>Terminal Hardware Audit Log</h5>
-                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-3" @onclick="LoadDataAsync" disabled="@isBusy">
-                            <i class="bi bi-arrow-clockwise"></i> Refresh
+                        <h5 class="mb-0">Terminal hardware audit log</h5>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="LoadDataAsync" disabled="@isBusy">
+                            <i class="bi bi-arrow-clockwise"></i>
+                            <span>Refresh</span>
                         </button>
                     </div>
 
@@ -254,8 +257,8 @@
                     }
                     else
                     {
-                        <div class="table-responsive" style="max-height: 460px;">
-                            <table class="table table-sm table-dark align-middle mb-0" style="font-size: 0.78rem;">
+                        <div class="table-responsive" style="max-height: 480px;">
+                            <table class="table table-sm align-middle mb-0">
                                 <thead>
                                     <tr>
                                         <th>Time (PHT)</th>
@@ -269,19 +272,19 @@
                                     @foreach (var ev in recentEvents)
                                     {
                                         <tr>
-                                            <td class="text-nowrap font-monospace">@POS.Shared.Services.BusinessDayClock.FormatManila(ev.CreatedAtUtc, "MM-dd HH:mm:ss")</td>
-                                            <td class="fw-semibold">@ev.ActionType</td>
-                                            <td>@(ev.AuthorizedBy ?? ev.RequestedBy)</td>
+                                            <td class="text-nowrap font-monospace small">@POS.Shared.Services.BusinessDayClock.FormatManila(ev.CreatedAtUtc, "MM-dd HH:mm:ss")</td>
+                                            <td class="fw-medium small">@ev.ActionType</td>
+                                            <td class="small">@(ev.AuthorizedBy ?? ev.RequestedBy)</td>
                                             <td>
-                                                <span class="badge @(ev.Status == "OPENED" ? "bg-success" : ev.Status == "UNAUTHORIZED" ? "bg-warning text-dark" : "bg-danger")">
+                                                <span class="badge @(ev.Status == "OPENED" ? "bg-success" : ev.Status == "UNAUTHORIZED" ? "bg-warning" : "bg-danger")">
                                                     @ev.Status
                                                 </span>
                                             </td>
-                                            <td class="text-break">
-                                                @(ev.Reason ?? "-")
+                                            <td class="text-break small">
+                                                @(ev.Reason ?? "—")
                                                 @if (!string.IsNullOrWhiteSpace(ev.TargetEndpoint))
                                                 {
-                                                    <div class="text-secondary" style="font-size:0.7rem;">@ev.TargetEndpoint</div>
+                                                    <div class="text-secondary font-monospace" style="font-size: 0.72rem;">@ev.TargetEndpoint</div>
                                                 }
                                                 @if (!string.IsNullOrWhiteSpace(ev.ErrorMessage))
                                                 {
@@ -299,17 +302,6 @@
         </div>
     }
 </div>
-
-<style>
-    .pos-hw-page {
-        color: var(--pos-text-primary, #f8fafc);
-    }
-    .hw-card {
-        background-color: var(--pos-bg-card, #1e293b);
-        border: 1px solid var(--pos-border-color, #334155);
-        box-shadow: var(--pos-shadow-sm, 0 4px 12px rgba(0, 0, 0, 0.25));
-    }
-</style>
 
 @code {
     private bool printerEnabled;
@@ -410,7 +402,7 @@
             discoveredUsbPrinters = (await PrinterService.DiscoverUsbPrintersAsync()).ToList();
             if (discoveredUsbPrinters.Count == 0)
             {
-                SetStatus("No USB printers detected. Check USB/OTG cable and printer power.", isError: true);
+                Toast.Warning("No USB printers detected. Check USB/OTG cable and printer power.", "USB printer");
             }
             else
             {
@@ -419,9 +411,13 @@
                     usbDeviceId = discoveredUsbPrinters[0].DeviceId;
                     usbDeviceName = discoveredUsbPrinters[0].DisplayName;
                 }
-                SetStatus($"Detected {discoveredUsbPrinters.Count} USB printer(s).", isError: false);
+                Toast.Success($"Detected {discoveredUsbPrinters.Count} USB printer(s).", "USB discovery");
             }
             connectionStatus = await PrinterService.GetConnectionStatusAsync(BuildConfigModel());
+        }
+        catch (Exception ex)
+        {
+            Toast.ErrorFromException(ex, "USB printer discovery failed.", "USB printer");
         }
         finally { isBusy = false; }
     }
@@ -436,6 +432,10 @@
             SetStatus(res.Message, isError: !res.Success);
             discoveredUsbPrinters = (await PrinterService.DiscoverUsbPrintersAsync()).ToList();
             connectionStatus = await PrinterService.GetConnectionStatusAsync(BuildConfigModel());
+        }
+        catch (Exception ex)
+        {
+            Toast.ErrorFromException(ex, "Unable to request USB permission.", "USB permission");
         }
         finally { isBusy = false; }
     }
@@ -473,6 +473,10 @@
                 await LoadDataAsync();
             }
         }
+        catch (Exception ex)
+        {
+            Toast.ErrorFromException(ex, "Failed to save printer settings.", "Printer setup");
+        }
         finally { isBusy = false; }
     }
 
@@ -491,6 +495,10 @@
             connectionStatus = await PrinterService.GetConnectionStatusAsync();
             await LoadDataAsync();
         }
+        catch (Exception ex)
+        {
+            Toast.ErrorFromException(ex, "Printer connection test failed.", "Printer connection");
+        }
         finally { isBusy = false; }
     }
 
@@ -508,6 +516,10 @@
             SetStatus(res.Message, isError: !res.Success);
             await LoadDataAsync();
         }
+        catch (Exception ex)
+        {
+            Toast.ErrorFromException(ex, "Failed to print test receipt.", "Test print");
+        }
         finally { isBusy = false; }
     }
 
@@ -522,6 +534,10 @@
             SetStatus(res.Message, isError: !res.Success);
             if (res.Success) supervisorPin = string.Empty;
             await LoadDataAsync();
+        }
+        catch (Exception ex)
+        {
+            Toast.ErrorFromException(ex, "Cash drawer test failed.", "Cash drawer");
         }
         finally { isBusy = false; }
     }
@@ -550,5 +566,11 @@
     {
         statusMessage = message;
         statusIsError = isError;
+
+        if (string.IsNullOrWhiteSpace(message)) return;
+        if (isError)
+            Toast.Error(message, "Printer & drawer");
+        else
+            Toast.Success(message, "Printer & drawer");
     }
 }

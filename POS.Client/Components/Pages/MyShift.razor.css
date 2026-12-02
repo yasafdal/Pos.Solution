@@ -1,0 +1,61 @@
+.pos-myshift-page {
+    color: var(--pos-text-primary);
+    min-width: 0;
+    overflow-x: hidden;
+}
+
+.myshift-icon-box {
+    width: 40px;
+    height: 40px;
+    border-radius: var(--pos-radius-sm);
+    background-color: var(--pos-bg-surface);
+    border: 1px solid var(--pos-border-color);
+    color: var(--pos-primary-light);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.125rem;
+    flex-shrink: 0;
+}
+
+.myshift-metrics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+}
+
+.myshift-metric {
+    text-align: right;
+}
+
+.myshift-metric-label {
+    display: block;
+    font-size: 0.75rem;
+    color: var(--pos-text-secondary);
+}
+
+.myshift-metric-value {
+    display: block;
+    font-size: 1.0625rem;
+    font-weight: 600;
+    color: var(--pos-text-primary);
+    font-variant-numeric: tabular-nums;
+}
+
+.myshift-metric-sub {
+    display: block;
+    font-size: 0.72rem;
+    color: var(--pos-text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 767.98px) {
+    .myshift-metrics {
+        width: 100%;
+        justify-content: space-between;
+    }
+
+    .myshift-metric {
+        text-align: left;
+    }
+}

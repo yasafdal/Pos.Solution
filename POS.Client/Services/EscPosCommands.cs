@@ -26,6 +26,8 @@ public static partial class EscPosCommands
     public static readonly byte[] AlignRight = [0x1B, 0x61, 0x02];
     public static readonly byte[] BoldOn = [0x1B, 0x45, 0x01];
     public static readonly byte[] BoldOff = [0x1B, 0x45, 0x00];
+    public static readonly byte[] FontA = [0x1B, 0x4D, 0x00]; // 12x24 dots (48 cols @ 80mm, 32 cols @ 58mm)
+    public static readonly byte[] FontB = [0x1B, 0x4D, 0x01]; // 9x17 dots  (64 cols @ 80mm, 42 cols @ 58mm)
     public static readonly byte[] SizeNormal = [0x1D, 0x21, 0x00];
     public static readonly byte[] SizeDoubleHeight = [0x1D, 0x21, 0x01];
     public static readonly byte[] SizeDoubleBoth = [0x1D, 0x21, 0x11];
@@ -40,6 +42,9 @@ public static partial class EscPosCommands
 
     public static int GetColumnsPerLine(int paperWidthMm) =>
         NormalizePaperWidthMm(paperWidthMm) == PaperWidth58Mm ? 32 : 48;
+
+    public static int GetFontBColumnsPerLine(int paperWidthMm) =>
+        NormalizePaperWidthMm(paperWidthMm) == PaperWidth58Mm ? 42 : 64;
 
     public static int GetMaxLogoWidthDots(int paperWidthMm) =>
         NormalizePaperWidthMm(paperWidthMm) == PaperWidth58Mm ? 384 : 512;
@@ -86,11 +91,16 @@ public static partial class EscPosCommands
 
     public static byte[] BuildInitialize() => [0x1B, 0x40];
 
+    public static byte[] BuildFeedDots(int dots) =>
+        [0x1B, 0x4A, (byte)Math.Clamp(dots, 0, 255)];
+
     public static byte[] BuildFeedLines(int lines = 3) =>
         [0x1B, 0x64, (byte)Math.Clamp(lines, 1, 15)];
 
-    public static byte[] BuildPaperCut(bool feedBeforeCut = true) =>
-        feedBeforeCut ? [0x1B, 0x64, 0x03, 0x1D, 0x56, 0x42, 0x00] : [0x1D, 0x56, 0x42, 0x00];
+    public static byte[] BuildPaperCut(bool feedBeforeCut = true, int feedLines = 3) =>
+        feedBeforeCut && feedLines > 0
+            ? [0x1B, 0x64, (byte)Math.Clamp(feedLines, 1, 15), 0x1D, 0x56, 0x42, 0x00]
+            : [0x1D, 0x56, 0x42, 0x00];
 
     public static byte[] BuildSelectCodePage(string? encodingName) => NormalizeEncoding(encodingName) switch
     {

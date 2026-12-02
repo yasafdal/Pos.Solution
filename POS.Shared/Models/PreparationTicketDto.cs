@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using POS.Shared.Constants;
+using POS.Shared.Services;
 
 namespace POS.Shared.Models;
 
@@ -27,6 +29,37 @@ public class PreparationTicketItemDto
     public string ProductName { get; set; } = string.Empty;
     public string? ProductShortCode { get; set; }
     public decimal Quantity { get; set; }
+    public decimal LineTotal { get; set; }
+    public string? PricingMethod { get; set; }
+    public string? UnitOfMeasure { get; set; }
+    public decimal? TargetAmount { get; set; }
+    public bool IsComplimentary { get; set; }
     public string? SpecialInstructions { get; set; }
     public List<string> Modifiers { get; set; } = new();
+
+    public bool IsWeightBased =>
+        !IsComplimentary && (
+            PricingMethods.IsWeightBased(PricingMethod) ||
+            (string.IsNullOrWhiteSpace(PricingMethod) && (TargetAmount is > 0m || Quantity != decimal.Truncate(Quantity))));
+
+    public bool IsByAmount => IsWeightBased && TargetAmount is > 0m;
+
+    public string FormatKitchenQuantity() =>
+        IsWeightBased ? "1" : CartItem.FormatQuantity(Quantity);
+
+    public string FormatKitchenDetails()
+    {
+        if (IsWeightBased)
+        {
+            if (IsByAmount)
+                return ReceiptPresentationHelper.FormatMoney(TargetAmount!.Value, "Php");
+
+            var unit = string.IsNullOrWhiteSpace(UnitOfMeasure) ? "kg" : UnitOfMeasure.Trim();
+            return $"{CartItem.FormatQuantity(Quantity)}{unit}";
+        }
+
+        return !IsComplimentary && LineTotal > 0m
+            ? ReceiptPresentationHelper.FormatMoney(LineTotal, "Php")
+            : string.Empty;
+    }
 }

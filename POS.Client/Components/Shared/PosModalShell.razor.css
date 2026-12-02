@@ -1,0 +1,175 @@
+.pos-modal-shell {
+    position: fixed;
+    inset: 0;
+    z-index: 1075;
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    padding:
+        max(16px, env(safe-area-inset-top))
+        max(16px, env(safe-area-inset-right))
+        max(16px, env(safe-area-inset-bottom))
+        max(16px, env(safe-area-inset-left));
+    background-color: var(--pos-backdrop);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    overflow: hidden;
+}
+
+.pos-modal-dialog {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    max-height: 100%;
+    margin: 0 auto;
+}
+
+.pos-modal-size-sm { max-width: 460px; }
+.pos-modal-size-md { max-width: 600px; }
+.pos-modal-size-lg { max-width: 800px; }
+.pos-modal-size-xl { max-width: 960px; }
+
+.pos-modal-card {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    max-height: 100%;
+    background-color: var(--pos-bg-card);
+    border: 1px solid var(--pos-border-light);
+    border-radius: var(--pos-radius-xl);
+    box-shadow: var(--pos-shadow-card);
+    color: var(--pos-text-primary);
+    overflow: hidden;
+    animation: posModalEnter 160ms var(--pos-ease);
+}
+
+.pos-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 20px !important;
+    border-bottom: 1px solid var(--pos-border-color);
+    flex-shrink: 0;
+}
+
+.pos-modal-heading {
+    min-width: 0;
+    flex: 1;
+}
+
+.pos-modal-title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.pos-modal-title {
+    margin: 0;
+    font-size: 1.0625rem;
+    font-weight: 500 !important;
+    color: var(--pos-text-primary) !important;
+}
+
+.pos-modal-subtitle {
+    margin-top: 2px;
+    font-size: 0.8125rem;
+    color: var(--pos-text-secondary);
+}
+
+.pos-modal-header-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.pos-modal-close {
+    width: 40px;
+    height: 40px;
+    flex: 0 0 40px;
+    border-radius: var(--pos-radius-sm);
+    border: 1px solid var(--pos-border-color);
+    background-color: var(--pos-bg-surface);
+    color: var(--pos-text-secondary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background-color 140ms var(--pos-ease), color 140ms var(--pos-ease), border-color 140ms var(--pos-ease);
+}
+
+.pos-modal-close:hover:not(:disabled) {
+    background-color: var(--pos-bg-surface-hover);
+    border-color: var(--pos-border-light);
+    color: var(--pos-text-primary);
+}
+
+.pos-modal-close:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.pos-modal-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 20px !important;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+}
+
+.pos-modal-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 14px 20px !important;
+    border-top: 1px solid var(--pos-border-color);
+    background-color: var(--pos-bg-card);
+    flex-shrink: 0;
+}
+
+@keyframes posModalEnter {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@media (max-width: 768px) {
+    .pos-modal-shell {
+        padding:
+            env(safe-area-inset-top)
+            env(safe-area-inset-right)
+            env(safe-area-inset-bottom)
+            env(safe-area-inset-left);
+    }
+
+    .pos-modal-dialog {
+        max-width: none !important;
+        height: 100%;
+    }
+
+    .pos-modal-card {
+        height: 100%;
+        border-radius: 0 !important;
+        border: none !important;
+    }
+
+    .pos-modal-header,
+    .pos-modal-body,
+    .pos-modal-footer {
+        padding-inline: 16px !important;
+    }
+}

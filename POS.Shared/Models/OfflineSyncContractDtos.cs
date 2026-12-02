@@ -54,6 +54,7 @@ public class OfflineTransactionItemDto
     public decimal UnitPrice { get; set; }
     public decimal LineTotal { get; set; }
     public string? PricingMethod { get; set; }
+    public decimal? TargetAmount { get; set; }
     public bool IsComplimentary { get; set; } = false;
     public int? ParentProductId { get; set; }
     public string TaxName { get; set; } = "VATable";
@@ -67,6 +68,13 @@ public class OfflineModifierDto
     public int? ProductId { get; set; }
     public string Name { get; set; } = null!;
     public decimal AdditionalPrice { get; set; }
+    public int Quantity { get; set; } = 1;
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public int EffectiveQuantity => Quantity > 0 ? Quantity : 1;
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public decimal Subtotal => AdditionalPrice * EffectiveQuantity;
 }
 
 public class OfflinePaymentDto

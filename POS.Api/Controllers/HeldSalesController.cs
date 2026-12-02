@@ -245,14 +245,32 @@ public class HeldSalesController(PosDbContext context) : ControllerBase
 
             if (itemDto.Modifiers != null)
             {
+                var byOptId = new Dictionary<int, HeldSaleItemModifier>();
                 foreach (var mod in itemDto.Modifiers)
                 {
-                    item.HeldSaleItemModifiers.Add(new HeldSaleItemModifier
+                    if (mod == null) continue;
+                    int qty = mod.EffectiveQuantity;
+                    if (mod.ModifierOptionId > 0 && byOptId.TryGetValue(mod.ModifierOptionId, out var existing))
                     {
-                        ModifierOptionId = mod.ModifierOptionId,
-                        ModifierName = mod.ModifierName,
-                        AdditionalPrice = mod.AdditionalPrice
-                    });
+                        existing.Quantity += qty;
+                        existing.ProductId ??= mod.ProductId;
+                    }
+                    else
+                    {
+                        var entity = new HeldSaleItemModifier
+                        {
+                            ModifierOptionId = mod.ModifierOptionId,
+                            ProductId = mod.ProductId,
+                            ModifierName = mod.ModifierName,
+                            AdditionalPrice = mod.AdditionalPrice,
+                            Quantity = qty
+                        };
+                        item.HeldSaleItemModifiers.Add(entity);
+                        if (entity.ModifierOptionId > 0)
+                        {
+                            byOptId[entity.ModifierOptionId] = entity;
+                        }
+                    }
                 }
             }
 
@@ -437,8 +455,10 @@ public class HeldSalesController(PosDbContext context) : ControllerBase
             {
                 HeldSaleItemModifierId = m.HeldSaleItemModifierId,
                 ModifierOptionId = m.ModifierOptionId,
+                ProductId = m.ProductId,
                 ModifierName = m.ModifierName,
-                AdditionalPrice = m.AdditionalPrice
+                AdditionalPrice = m.AdditionalPrice,
+                Quantity = m.Quantity > 0 ? m.Quantity : 1
             }).ToList()
         }).ToList()
     };

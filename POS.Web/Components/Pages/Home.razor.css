@@ -1,0 +1,139 @@
+.dash-chart-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--agres-border-subtle);
+}
+
+.dash-chart-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.dash-chart-stat-label {
+    font-size: 0.75rem;
+    color: var(--agres-text-muted);
+}
+
+.dash-chart-stat-val {
+    font-size: 0.9375rem;
+    font-weight: 500;
+    color: var(--agres-text-primary);
+}
+
+.dash-chart-stat-sub {
+    font-size: 0.75rem;
+    font-weight: 400;
+    color: var(--agres-text-muted);
+    margin-left: 0.25rem;
+}
+
+.dash-chart-wrap {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.dash-chart-svg {
+    width: 100%;
+    min-width: 440px;
+    height: auto;
+    display: block;
+}
+
+.dash-chart-svg ::deep .dash-axis-label,
+.dash-axis-label {
+    font-family: var(--agres-font-mono);
+    font-size: 11px;
+    fill: #6b7280;
+}
+
+.dash-axis-label.is-active {
+    fill: #111827;
+    font-weight: 600;
+}
+
+.dash-bar-group {
+    cursor: pointer;
+}
+
+.dash-bar {
+    transition: fill 140ms var(--agres-ease);
+}
+
+.dash-bar-group:hover .dash-bar {
+    fill: #2563eb;
+}
+
+.dash-rail-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.dash-rail-item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 1.25rem;
+    text-decoration: none;
+    color: var(--agres-text-primary);
+    border-bottom: 1px solid var(--agres-border-subtle);
+    transition: background-color 140ms var(--agres-ease);
+}
+
+.dash-rail-item:last-child {
+    border-bottom: none;
+}
+
+.dash-rail-item:hover {
+    background-color: var(--agres-bg-hover);
+    color: var(--agres-text-primary);
+}
+
+.dash-rail-icon {
+    width: 18px;
+    font-size: 1rem;
+    color: var(--agres-text-muted);
+    flex-shrink: 0;
+    text-align: center;
+}
+
+.dash-rail-item:hover .dash-rail-icon {
+    color: var(--agres-accent);
+}
+
+.dash-rail-copy {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1;
+}
+
+.dash-rail-title {
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.3;
+    color: var(--agres-text-primary);
+}
+
+.dash-rail-sub {
+    font-size: 0.75rem;
+    color: var(--agres-text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.dash-rail-arrow {
+    font-size: 0.75rem;
+    color: var(--agres-text-muted);
+    flex-shrink: 0;
+}
+
+.dash-cat-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}

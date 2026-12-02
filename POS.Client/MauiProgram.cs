@@ -43,6 +43,8 @@ namespace POS.Client
 
             // Configure the HttpClient to point to API (configurable via Preferences in DEBUG, centralized via PosApiBaseUrl in RELEASE)
             builder.Services.AddSingleton<PosSessionService>();
+            builder.Services.AddSingleton<PosThemeService>();
+            builder.Services.AddSingleton<IToastService, ToastService>();
             builder.Services.AddScoped(sp =>
             {
 #if DEBUG

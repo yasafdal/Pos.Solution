@@ -12,60 +12,61 @@
 @inject AuthenticationStateProvider AuthStateProvider
 @inject SweetAlertService Swal
 
-<PageTitle>Receipt Branding - POS Admin</PageTitle>
+<PageTitle>Receipt Branding — AGRES</PageTitle>
 
-<div class="w-100 py-2">
-    <!-- Page Header -->
-    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-3 mb-4">
+<div>
+    <div class="agres-page-header">
         <div>
-            <h2 class="fw-bolder mb-1 text-dark" style="letter-spacing: -0.5px;">Receipt Branding &amp; Logo Settings</h2>
-            <span class="text-secondary" style="font-size: 0.95rem;">Configure the business logo printed at the top of 80mm POS thermal receipts</span>
+            <h1 class="agres-page-title">Receipt Branding &amp; Logo</h1>
+            <p class="agres-page-subtitle">Configure the logo and customer details printed on 80mm POS thermal receipts</p>
         </div>
         @if (currentBranding != null)
         {
-            <div>
-                @if (currentBranding.HasLogo)
-                {
-                    <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 rounded-pill fw-bold">
-                        <i class="bi bi-check-circle-fill me-1"></i> Logo Configured
-                    </span>
-                }
-                else
-                {
-                    <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle px-3 py-2 rounded-pill fw-bold">
-                        <i class="bi bi-dash-circle me-1"></i> No Logo Configured (Text Header Only)
-                    </span>
-                }
+            <div class="agres-page-actions">
+                <span class="agres-status @(currentBranding.HasLogo ? "is-success" : "is-neutral")">
+                    @(currentBranding.HasLogo ? "Logo configured" : "Text header only")
+                </span>
             </div>
         }
     </div>
 
+    @if (!string.IsNullOrWhiteSpace(validationError))
+    {
+        <div class="alert alert-danger py-2 px-3 small mb-3" role="alert">@validationError</div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(statusMessage))
+    {
+        <div class="alert alert-success py-2 px-3 small mb-3" role="status">@statusMessage</div>
+    }
+
     @if (isLoading)
     {
-        <div class="text-center py-5 text-muted">
+        <div class="agres-loading-state">
             <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
             Loading receipt branding configuration...
         </div>
     }
     else if (branches == null || branches.Count == 0)
     {
-        <div class="alert alert-warning rounded-3">
-            <i class="bi bi-exclamation-triangle-fill me-2"></i>No branches found. Please create a branch first before configuring receipt branding.
+        <div class="agres-empty-state">
+            <i class="bi bi-building"></i>
+            <h5>No branches found</h5>
+            <p>Create a branch first before configuring receipt branding.</p>
         </div>
     }
     else
     {
         <div class="row g-4 align-items-start">
-            <!-- Left Column: Configuration & Upload Controls -->
             <div class="col-12 col-lg-7">
-                <div class="card border-0 shadow-sm rounded-4 p-4 bg-white mb-4">
-                    <h5 class="fw-bold text-dark mb-3">
-                        <i class="bi bi-Sliders me-2 text-primary"></i>1. Target Branch / Business Scope
-                    </h5>
+                <div class="card p-4 mb-4">
+                    <h2 class="agres-table-card-title mb-3">
+                        <i class="bi bi-sliders me-2" style="color: var(--agres-text-muted);"></i>Target Branch Scope
+                    </h2>
 
                     <div class="mb-3">
-                        <label class="form-label fw-semibold text-dark small">Select Branch</label>
-                        <select class="form-select rounded-3" value="@selectedBranchId" @onchange="OnBranchChanged" disabled="@isSaving">
+                        <label class="form-label">Select Branch</label>
+                        <select class="form-select" value="@selectedBranchId" @onchange="OnBranchChanged" disabled="@isSaving">
                             @foreach (var b in branches)
                             {
                                 <option value="@b.BranchId">
@@ -77,142 +78,109 @@
 
                     @if (isAdmin && branches.Count > 1)
                     {
-                        <div class="form-check form-switch bg-light rounded-3 p-3 ps-5 border">
+                        <div class="form-check form-switch bg-light rounded p-3 ps-5 border">
                             <input class="form-check-input" type="checkbox" role="switch" id="applyAllBranchesSwitch" @bind="applyToAllBranches" disabled="@isSaving" />
-                            <label class="form-check-label fw-semibold text-dark small" for="applyAllBranchesSwitch">
-                                Apply logo changes to all @branches.Count branches (Global Business Logo)
+                            <label class="form-check-label fw-medium small" for="applyAllBranchesSwitch">
+                                Apply logo changes to all @branches.Count branches
                             </label>
-                            <div class="text-secondary" style="font-size: 0.78rem;">
-                                When enabled, uploading or removing the logo updates every branch across the business in one action.
+                            <div class="small mt-1" style="color: var(--agres-text-muted);">
+                                Updates every branch across the business in one action.
                             </div>
                         </div>
                     }
                 </div>
 
-                <div class="card border-0 shadow-sm rounded-4 p-4 bg-white">
-                    <h5 class="fw-bold text-dark mb-3">
-                        <i class="bi bi-image me-2 text-primary"></i>2. Receipt Logo Upload &amp; Management
-                    </h5>
+                <div class="card p-4 mb-4">
+                    <h2 class="agres-table-card-title mb-3">
+                        <i class="bi bi-image me-2" style="color: var(--agres-text-muted);"></i>Receipt Logo
+                    </h2>
 
-                    @if (!string.IsNullOrWhiteSpace(validationError))
-                    {
-                        <div class="alert alert-danger d-flex align-items-center gap-2 rounded-3 py-2 px-3 small mb-3">
-                            <i class="bi bi-exclamation-octagon-fill fs-6"></i>
-                            <span>@validationError</span>
-                        </div>
-                    }
-
-                    @if (!string.IsNullOrWhiteSpace(statusMessage))
-                    {
-                        <div class="alert alert-success d-flex align-items-center gap-2 rounded-3 py-2 px-3 small mb-3">
-                            <i class="bi bi-check-circle-fill fs-6"></i>
-                            <span>@statusMessage</span>
-                        </div>
-                    }
-
-                    <!-- Current Saved Logo Status -->
-                    <div class="p-3 rounded-3 border bg-light mb-3">
+                    <div class="p-3 rounded border bg-light mb-3">
                         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
                             <div>
-                                <div class="text-uppercase text-secondary fw-bold" style="font-size: 0.72rem; letter-spacing: 0.04em;">Current Saved Configuration</div>
+                                <div class="small" style="color: var(--agres-text-muted);">Saved configuration</div>
                                 @if (currentBranding?.HasLogo == true)
                                 {
-                                    <div class="fw-bold text-success mt-1">
-                                        <i class="bi bi-check-circle-fill me-1"></i>Active Receipt Logo Configured
-                                    </div>
+                                    <div class="fw-medium mt-1" style="color: var(--agres-success);">Active receipt logo configured</div>
                                     @if (currentBranding.ReceiptLogoUpdatedAt.HasValue)
                                     {
-                                        <div class="text-secondary small">
-                                            Last updated: @currentBranding.ReceiptLogoUpdatedAt.Value.ToLocalTime().ToString("yyyy-MM-dd hh:mm tt")
+                                        <div class="small agres-mono" style="color: var(--agres-text-muted);">
+                                            Updated @currentBranding.ReceiptLogoUpdatedAt.Value.ToLocalTime().ToString("yyyy-MM-dd hh:mm tt")
                                         </div>
                                     }
                                 }
                                 else
                                 {
-                                    <div class="fw-semibold text-secondary mt-1">
-                                        No logo configured for @(currentBranding?.BranchName ?? "this branch"). Receipts print text header only.
+                                    <div class="small mt-1" style="color: var(--agres-text-secondary);">
+                                        No logo configured for @(currentBranding?.BranchName ?? "this branch"). Receipts print a text header only.
                                     </div>
                                 }
                             </div>
 
                             @if (currentBranding?.HasLogo == true)
                             {
-                                <button type="button" class="btn btn-outline-danger btn-sm rounded-3 px-3 fw-bold" @onclick="ConfirmRemoveLogoAsync" disabled="@isSaving">
-                                    <i class="bi bi-trash me-1"></i> Remove Logo
+                                <button type="button" class="btn btn-outline-danger btn-sm" @onclick="ConfirmRemoveLogoAsync" disabled="@isSaving">
+                                    <i class="bi bi-trash me-1"></i>Remove Logo
                                 </button>
                             }
                         </div>
                     </div>
 
-                    <!-- File Picker -->
                     <div class="mb-3">
-                        <label class="form-label fw-semibold text-dark small">
-                            @(currentBranding?.HasLogo == true ? "Replace / Update Receipt Logo" : "Upload Receipt Logo")
+                        <label class="form-label">
+                            @(currentBranding?.HasLogo == true ? "Replace Receipt Logo" : "Upload Receipt Logo")
                         </label>
-                        <InputFile OnChange="OnFileSelectedAsync" accept=".png,.jpg,.jpeg,image/png,image/jpeg" class="form-control rounded-3" disabled="@isSaving" />
-                        <div class="form-text text-secondary small mt-1">
-                            Accepted formats: <strong>PNG, JPEG (.png, .jpg, .jpeg)</strong> &bull; Maximum file size: <strong>2 MB</strong> &bull; Max dimensions: <strong>2048 &times; 2048 px</strong>.<br />
-                            Tip: High-contrast dark logos on a white or transparent background print sharpest on 80mm monochrome thermal paper.
+                        <InputFile OnChange="OnFileSelectedAsync" accept=".png,.jpg,.jpeg,image/png,image/jpeg" class="form-control" disabled="@isSaving" />
+                        <div class="form-text">
+                            PNG or JPEG up to 2 MB (max 2048 &times; 2048 px). High-contrast dark logos print sharpest on 80mm monochrome thermal paper.
                         </div>
                     </div>
 
                     @if (stagedBytes != null && !string.IsNullOrWhiteSpace(stagedDataUri))
                     {
-                        <div class="p-3 rounded-3 border border-primary bg-primary-subtle bg-opacity-10 mb-3">
-                            <div class="d-flex justify-content-between align-items-center mb-2">
-                                <span class="badge bg-primary text-white">Staged for Upload (Unsaved)</span>
-                                <span class="text-secondary small fw-semibold">@stagedFileName (@stagedDimensionsText, @FormatFileSize(stagedBytes.Length))</span>
+                        <div class="p-3 rounded border mb-3" style="background-color: var(--agres-accent-subtle); border-color: var(--agres-accent-border) !important;">
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                                <span class="agres-status is-accent">Staged for upload</span>
+                                <span class="small agres-mono" style="color: var(--agres-text-secondary);">@stagedFileName (@stagedDimensionsText, @FormatFileSize(stagedBytes.Length))</span>
                             </div>
-                            <div class="text-center p-3 bg-white rounded-3 border mb-2">
+                            <div class="text-center p-3 bg-white rounded border">
                                 <img src="@stagedDataUri" alt="Staged Logo Preview" style="max-width: 180px; max-height: 84px; width: auto; height: auto; object-fit: contain;" />
                             </div>
                         </div>
                     }
 
-                    <!-- Action Buttons -->
-                    <div class="d-flex flex-wrap justify-content-end gap-2 pt-2 border-top">
+                    <div class="d-flex flex-wrap justify-content-end gap-2 pt-3 border-top">
                         @if (stagedBytes != null)
                         {
-                            <button type="button" class="btn btn-outline-secondary rounded-3 px-3 fw-semibold" @onclick="ClearStagedFile" disabled="@isSaving">
-                                Discard Selection
+                            <button type="button" class="btn btn-outline-secondary" @onclick="ClearStagedFile" disabled="@isSaving">
+                                Discard
                             </button>
                         }
-                        <button type="button" class="btn btn-primary rounded-3 px-4 fw-bold shadow-sm" @onclick="SaveLogoAsync" disabled="@(stagedBytes == null || isSaving)">
+                        <button type="button" class="btn btn-primary" @onclick="SaveLogoAsync" disabled="@(stagedBytes == null || isSaving)">
                             @if (isSaving)
                             {
                                 <span class="spinner-border spinner-border-sm me-2" role="status"></span>
-                                <span>Saving Logo...</span>
+                                <span>Saving...</span>
                             }
                             else
                             {
-                                <i class="bi bi-cloud-arrow-up-fill me-1"></i>
                                 <span>Save Receipt Logo</span>
                             }
                         </button>
                     </div>
                 </div>
 
-                <!-- Section 3: Customer Details on Receipt Toggle -->
-                <div class="card border-0 shadow-sm rounded-4 p-4 bg-white mt-4">
+                <div class="card p-4">
                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                        <h5 class="fw-bold text-dark mb-0">
-                            <i class="bi bi-person-vcard me-2 text-primary"></i>3. Customer Details on Receipt
-                        </h5>
-                        @if (showCustomerDetailsOnReceipt)
-                        {
-                            <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 rounded-pill fw-bold">
-                                <i class="bi bi-eye-fill me-1"></i> ON — Customer Details Displayed
-                            </span>
-                        }
-                        else
-                        {
-                            <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle px-3 py-2 rounded-pill fw-bold">
-                                <i class="bi bi-eye-slash-fill me-1"></i> OFF — Customer Details Hidden
-                            </span>
-                        }
+                        <h2 class="agres-table-card-title mb-0">
+                            <i class="bi bi-person-vcard me-2" style="color: var(--agres-text-muted);"></i>Customer Details on Receipt
+                        </h2>
+                        <span class="agres-status @(showCustomerDetailsOnReceipt ? "is-success" : "is-neutral")">
+                            @(showCustomerDetailsOnReceipt ? "Displayed" : "Hidden")
+                        </span>
                     </div>
 
-                    <div class="form-check form-switch bg-light rounded-3 p-3 ps-5 border mb-3">
+                    <div class="form-check form-switch bg-light rounded p-3 ps-5 border mb-3">
                         <input class="form-check-input"
                                type="checkbox"
                                role="switch"
@@ -220,38 +188,33 @@
                                @bind="showCustomerDetailsOnReceipt"
                                disabled="@isSaving"
                                style="cursor: pointer;" />
-                        <label class="form-check-label fw-semibold text-dark small" for="showCustomerDetailsSwitch" style="cursor: pointer;">
-                            Display Customer Details on Receipt (@(showCustomerDetailsOnReceipt ? "ON" : "OFF"))
+                        <label class="form-check-label fw-medium small" for="showCustomerDetailsSwitch" style="cursor: pointer;">
+                            Display Customer Details section on printed receipts
                         </label>
-                        <div class="text-secondary mt-1" style="font-size: 0.80rem;">
-                            Controls whether the <strong>[CUSTOMER INFORMATION]</strong> section (Customer Name, Address, TIN, and Business Style) is displayed on printed and previewed POS receipts.<br />
-                            <span class="text-muted">Note: Turning this setting OFF only hides the section on printed receipts. It does not delete or prevent customer information from being saved in transactions.</span>
+                        <div class="small mt-1" style="color: var(--agres-text-muted);">
+                            Controls printing of the customer name, address, TIN, and business style lines. Turning this off only hides it on receipts and does not affect saved transaction data.
                         </div>
                     </div>
 
-                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-2 border-top">
-                        <span class="text-secondary small">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-3 border-top">
+                        <span class="small" style="color: var(--agres-text-muted);">
                             @if (isAdmin && applyToAllBranches && (branches?.Count ?? 0) > 1)
                             {
-                                <span><i class="bi bi-globe2 me-1"></i>Applies to all @branches!.Count branches</span>
+                                <span>Applies to all @branches!.Count branches</span>
                             }
                             else
                             {
-                                <span><i class="bi bi-shop me-1"></i>Applies to @(currentBranding?.BranchName ?? "selected branch")</span>
+                                <span>Applies to @(currentBranding?.BranchName ?? "selected branch")</span>
                             }
                         </span>
-                        <button type="button"
-                                class="btn btn-primary rounded-3 px-4 fw-bold shadow-sm"
-                                @onclick="SaveCustomerDetailsSettingAsync"
-                                disabled="@isSaving">
+                        <button type="button" class="btn btn-primary" @onclick="SaveCustomerDetailsSettingAsync" disabled="@isSaving">
                             @if (isSaving)
                             {
                                 <span class="spinner-border spinner-border-sm me-2" role="status"></span>
-                                <span>Saving Setting...</span>
+                                <span>Saving...</span>
                             }
                             else
                             {
-                                <i class="bi bi-check2-circle me-1"></i>
                                 <span>Save Display Setting</span>
                             }
                         </button>
@@ -259,33 +222,32 @@
                 </div>
             </div>
 
-            <!-- Right Column: Live 80mm Thermal Receipt Preview -->
             <div class="col-12 col-lg-5">
-                <div class="card border-0 shadow-sm rounded-4 p-4 bg-white">
-                    <div class="d-flex justify-content-between align-items-center mb-3">
-                        <h5 class="fw-bold text-dark mb-0">
-                            <i class="bi bi-printer me-2 text-primary"></i>Live 80mm Receipt Preview
-                        </h5>
-                        @if (!string.IsNullOrWhiteSpace( stagedDataUri ))
+                <div class="card p-4">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                        <h2 class="agres-table-card-title mb-0">
+                            <i class="bi bi-printer me-2" style="color: var(--agres-text-muted);"></i>80mm Receipt Preview
+                        </h2>
+                        @if (!string.IsNullOrWhiteSpace(stagedDataUri))
                         {
-                            <span class="badge bg-warning text-dark">Previewing New Upload</span>
+                            <span class="agres-status is-warning">Previewing new upload</span>
                         }
                         else if (currentBranding?.HasLogo == true)
                         {
-                            <span class="badge bg-success-subtle text-success">Saved Logo</span>
+                            <span class="agres-status is-success">Saved logo</span>
                         }
                         else
                         {
-                            <span class="badge bg-secondary-subtle text-secondary">Text-Only Header</span>
+                            <span class="agres-status is-neutral">Text-only header</span>
                         }
                     </div>
 
-                    <p class="text-secondary small mb-3">
-                        Simulates how POS.Client formats and prints the receipt header on an 80mm thermal printer.
+                    <p class="small mb-3" style="color: var(--agres-text-muted);">
+                        Simulated header output for 80mm thermal printers.
                     </p>
 
-                    <div class="d-flex justify-content-center bg-light p-3 rounded-4 border">
-                        <div class="thermal-receipt-preview-paper shadow-sm">
+                    <div class="d-flex justify-content-center bg-light p-3 rounded border">
+                        <div class="thermal-receipt-preview-paper">
                             <div class="thermal-header">
                                 @if (!string.IsNullOrWhiteSpace(PreviewLogoDataUri))
                                 {
@@ -341,8 +303,8 @@
                             }
 
                             <div class="thermal-footer">
-                                Thank you for your purchase!<br />
-                                Please come again.
+                                Thank you for your purchase<br />
+                                Please come again
                             </div>
                         </div>
                     </div>
@@ -351,95 +313,6 @@
         </div>
     }
 </div>
-
-<style>
-    .thermal-receipt-preview-paper {
-        width: 72mm;
-        max-width: 100%;
-        background: #ffffff;
-        color: #000000;
-        font-family: 'Courier New', Courier, monospace;
-        font-size: 9pt;
-        line-height: 1.25;
-        padding: 4mm 3mm;
-        border-top: 4px dashed #cbd5e1;
-        border-bottom: 4px dashed #cbd5e1;
-    }
-
-    .thermal-header {
-        text-align: center;
-        border-bottom: 1px dashed #000;
-        padding-bottom: 2mm;
-        margin-bottom: 2mm;
-    }
-
-    .thermal-logo-wrap {
-        text-align: center;
-        margin-bottom: 1.5mm;
-    }
-
-    .thermal-logo-img {
-        max-width: 48mm;
-        max-height: 22mm;
-        width: auto;
-        height: auto;
-        object-fit: contain;
-        display: block;
-        margin: 0 auto;
-        filter: grayscale(100%) contrast(135%);
-    }
-
-    .thermal-branch-name {
-        font-size: 11pt;
-        font-weight: bold;
-        text-transform: uppercase;
-        margin-bottom: 0.5mm;
-    }
-
-    .thermal-sub {
-        font-size: 8pt;
-    }
-
-    .thermal-badge {
-        display: inline-block;
-        font-weight: bold;
-        font-size: 9.5pt;
-        border: 1px solid #000;
-        padding: 0.5mm 2mm;
-        margin-top: 1.2mm;
-    }
-
-    .thermal-section {
-        border-bottom: 1px dashed #000;
-        padding-bottom: 1.8mm;
-        margin-bottom: 1.8mm;
-    }
-
-    .thermal-row {
-        display: flex;
-        justify-content: space-between;
-        font-size: 8.5pt;
-    }
-
-    .thermal-item-title {
-        font-weight: bold;
-        font-size: 8.5pt;
-    }
-
-    .thermal-total {
-        font-size: 10.5pt;
-        font-weight: bold;
-        border-top: 1px solid #000;
-        padding-top: 1mm;
-        margin-top: 1mm;
-    }
-
-    .thermal-footer {
-        text-align: center;
-        font-size: 8pt;
-        margin-top: 2mm;
-    }
-</style>
 
 @code {
     private List<BranchDto>? branches;

@@ -10,186 +10,156 @@
 @inject SweetAlertService Swal
 @inject HttpClient Http
 
-<PageTitle>Branches - POS</PageTitle>
+<PageTitle>Branches — AGRES</PageTitle>
 
-<div class="w-100 py-2">
-    <!-- Header Toolbar -->
-    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-3 mb-3">
+<div>
+    <div class="agres-page-header">
         <div>
-            <h2 class="fw-bolder mb-1 text-dark" style="letter-spacing: -0.5px;">Branches</h2>
-            <span class="text-secondary" style="font-size: 0.95rem;">Manage physical store locations and individual POS registers</span>
+            <h1 class="agres-page-title">Branches</h1>
+            <p class="agres-page-subtitle">Manage store locations, tax configuration, and receipt preferences</p>
         </div>
-
-        <div>
-            <button class="btn btn-primary rounded px-4 py-2 fw-bold shadow-sm text-nowrap" @onclick="OpenNewBranchModal">
-                Add New Branch
+        <div class="agres-page-actions">
+            <button type="button" class="btn btn-primary text-nowrap" @onclick="OpenNewBranchModal">
+                <i class="bi bi-plus-lg me-1"></i>Add Branch
             </button>
         </div>
     </div>
 
-    <!-- Search Row (Right Aligned) -->
-    <div class="d-flex justify-content-end mb-3">
-        <div class="position-relative" style="width: 280px;">
-            <i class="bi bi-search position-absolute text-muted" style="left: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; font-size: 0.85rem;"></i>
-            <input type="search" class="form-control form-control-sm rounded ps-4 bg-white shadow-none border"
-                   placeholder="Search name or code..."
+    <div class="agres-toolbar justify-content-end">
+        <div class="agres-search-box">
+            <i class="bi bi-search agres-search-icon"></i>
+            <input type="search" class="form-control form-control-sm"
+                   placeholder="Search name or code"
                    @bind="searchTerm"
                    @bind:event="oninput" />
         </div>
     </div>
 
-    <!-- Main Grid -->
     <div class="w-100">
         @if (branches == null)
         {
-            <div class="text-center py-5 text-muted">
+            <div class="agres-loading-state">
                 <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
                 Loading branches...
             </div>
         }
+        else if (FilteredBranches == null || !FilteredBranches.Any())
+        {
+            <div class="agres-empty-state">
+                <i class="bi bi-building"></i>
+                <h5>No branches found</h5>
+                <p class="mb-3">@(string.IsNullOrWhiteSpace(searchTerm) ? "Add your first store branch to configure outlets and terminals." : $"No branches match \"{searchTerm}\".")</p>
+                <button type="button" class="btn btn-primary btn-sm" @onclick="OpenNewBranchModal">Add Branch</button>
+            </div>
+        }
         else
         {
-            <div class="commercial-grid table-responsive w-100">
-                <QuickGrid Items="@FilteredBranches" Pagination="@pagination" Theme="commercial">
-                    <PropertyColumn Property="@(b => b.Code)" Title="Code" Sortable="true" Align="Align.Left" />
-                    <TemplateColumn Title="Branch Name" Context="branch" SortBy="@(GridSort<BranchDto>.ByAscending(b => b.Name))" Sortable="true" Align="Align.Left">
-                        <div>
-                            <div class="fw-semibold text-dark">@branch.Name</div>
-                            @if (!string.IsNullOrWhiteSpace(branch.BranchTagline))
+            <div class="agres-table-card">
+                <div class="commercial-grid table-responsive w-100">
+                    <QuickGrid Items="@FilteredBranches" Pagination="@pagination" Theme="commercial">
+                        <TemplateColumn Title="Code" Context="branch" SortBy="@(GridSort<BranchDto>.ByAscending(b => b.Code))" Sortable="true" Align="Align.Left">
+                            <span class="agres-mono fw-medium">@branch.Code</span>
+                        </TemplateColumn>
+                        <TemplateColumn Title="Branch" Context="branch" SortBy="@(GridSort<BranchDto>.ByAscending(b => b.Name))" Sortable="true" Align="Align.Left">
+                            <div>
+                                <div class="fw-medium">@branch.Name</div>
+                                @if (!string.IsNullOrWhiteSpace(branch.BranchTagline))
+                                {
+                                    <div class="small" style="color: var(--agres-text-muted);">@branch.BranchTagline</div>
+                                }
+                            </div>
+                        </TemplateColumn>
+                        <TemplateColumn Title="Phone" Context="branch" Align="Align.Left">
+                            <span class="agres-mono small" style="color: var(--agres-text-secondary);">@(string.IsNullOrWhiteSpace(branch.Phone) ? "—" : branch.Phone)</span>
+                        </TemplateColumn>
+                        <PropertyColumn Property="@(b => b.Address)" Title="Address" Align="Align.Left" />
+                        <TemplateColumn Title="Business Type" Context="branch" Align="Align.Left">
+                            <span style="color: var(--agres-text-secondary);">@(branch.BusinessTypeName ?? "Unassigned")</span>
+                        </TemplateColumn>
+                        <PropertyColumn Property="@(b => b.TaxType)" Title="Tax Type" Align="Align.Left" />
+
+                        <TemplateColumn Context="branch" Title="Outlets" SortBy="@(GridSort<BranchDto>.ByAscending(b => b.OutletCount))" Sortable="true" Align="Align.Center">
+                            <span class="quantity-badge">@branch.OutletCount</span>
+                        </TemplateColumn>
+
+                        <TemplateColumn Context="branch" Title="VAT Display" Align="Align.Center">
+                            @if (branch.VatDisplay)
                             {
-                                <div class="text-secondary small" style="font-size: 0.78rem;">@branch.BranchTagline</div>
+                                <span class="status-badge active" title="VAT breakdown is displayed on customer-facing receipts">Enabled</span>
                             }
-                        </div>
-                    </TemplateColumn>
-                    <PropertyColumn Property="@(b => b.Phone)" Title="Phone" Align="Align.Left" />
-                    <PropertyColumn Property="@(b => b.Address)" Title="Address" Align="Align.Left" />
-                    <TemplateColumn Title="Business Type" Context="branch" Align="Align.Left">@(branch.BusinessTypeName ?? "Unassigned")</TemplateColumn>
-                    <PropertyColumn Property="@(b => b.TaxType)" Title="Tax Type" Align="Align.Left" />
+                            else
+                            {
+                                <span class="status-badge inactive" title="VAT breakdown is hidden on customer-facing receipts">Hidden</span>
+                            }
+                        </TemplateColumn>
 
-                    <!-- Terminals Count -->
-                    <TemplateColumn Context="branch" Title="Outlets" SortBy="@(GridSort<BranchDto>.ByAscending(b => b.OutletCount))" Sortable="true" Align="Align.Center">
-                        <span class="text-dark fw-medium">
-                            @branch.OutletCount
-                        </span>
-                    </TemplateColumn>
+                        <TemplateColumn Context="branch" Title="Status" Align="Align.Center">
+                            @if (branch.IsActive)
+                            {
+                                <span class="status-badge active">Active</span>
+                            }
+                            else
+                            {
+                                <span class="status-badge inactive">Inactive</span>
+                            }
+                        </TemplateColumn>
 
-                    <!-- VAT Display -->
-                    <TemplateColumn Context="branch" Title="VAT Display" Align="Align.Center">
-                        @if (branch.VatDisplay)
-                        {
-                            <span class="status-badge active" title="VAT breakdown is displayed on customer-facing receipts">
-                                Enabled
-                            </span>
-                        }
-                        else
-                        {
-                            <span class="status-badge inactive" title="VAT breakdown is hidden on customer-facing receipts">
-                                Disabled
-                            </span>
-                        }
-                    </TemplateColumn>
-
-                    <!-- Status -->
-                    <TemplateColumn Context="branch" Title="Status" Align="Align.Center">
-                        @if (branch.IsActive)
-                        {
-                            <span class="status-badge active">
-                                Active
-                            </span>
-                        }
-                        else
-                        {
-                            <span class="status-badge inactive">
-                                Inactive
-                            </span>
-                        }
-                    </TemplateColumn>
-
-                    <!-- Actions -->
-                    <TemplateColumn Context="branch" Title="Actions" Align="Align.Right">
-                        <HeaderTemplate>
-                            <div class="actions-header-wrap">
-                                <span class="actions-header-text">Actions</span>
-                            </div>
-                        </HeaderTemplate>
-                        <ChildContent>
-                            <div class="actions-cell-wrap d-flex justify-content-end gap-2">
-                                <a href="outlets?branchId=@branch.BranchId" class="btn btn-sm btn-primary text-white" title="Manage Outlets" aria-label="Manage Outlets">
-                                    <i class="bi bi-shop"></i>
-                                </a>
-                                <button type="button" class="btn btn-sm btn-warning text-dark" @onclick="() => OpenEditBranchModal(branch)" title="Edit Branch" aria-label="Edit Branch">
-                                    <i class="bi bi-pencil"></i>
-                                </button>
-                                <button type="button" class="btn btn-sm @(branch.IsActive ? "btn-secondary text-white" : "btn-success text-white")" @onclick="() => ToggleBranchActive(branch)" title="@(branch.IsActive ? "Deactivate Branch" : "Activate Branch")" aria-label="Toggle Status">
-                                    <i class="bi @(branch.IsActive ? "bi-pause" : "bi-play")"></i>
-                                </button>
-                                <button type="button" class="btn btn-sm btn-danger text-white" @onclick="() => DeleteBranch(branch.BranchId)" title="Delete Branch" aria-label="Delete Branch">
-                                    <i class="bi bi-trash"></i>
-                                </button>
-                            </div>
-                        </ChildContent>
-                    </TemplateColumn>
-                </QuickGrid>
-            </div>
-
-            <!-- Bootstrap Pagination Bar -->
-            <div class="d-flex flex-column flex-sm-row justify-content-between align-items-center pt-3 mt-1 border-top gap-3">
-                <div class="text-secondary small fw-medium">
-                    @GetShowingRangeText()
+                        <TemplateColumn Context="branch" Title="Actions" Align="Align.Right">
+                            <HeaderTemplate>
+                                <div class="actions-header-wrap">
+                                    <span class="actions-header-text">Actions</span>
+                                </div>
+                            </HeaderTemplate>
+                            <ChildContent>
+                                <div class="actions-cell-wrap">
+                                    <a href="outlets?branchId=@branch.BranchId" class="btn btn-sm btn-outline-secondary" title="Manage Outlets" aria-label="Manage Outlets">
+                                        <i class="bi bi-shop"></i>
+                                    </a>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => OpenEditBranchModal(branch)" title="Edit Branch" aria-label="Edit Branch">
+                                        <i class="bi bi-pencil"></i>
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => ToggleBranchActive(branch)" title="@(branch.IsActive ? "Deactivate Branch" : "Activate Branch")" aria-label="Toggle Status">
+                                        <i class="bi @(branch.IsActive ? "bi-pause" : "bi-play")"></i>
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-danger" @onclick="() => DeleteBranch(branch.BranchId)" title="Delete Branch" aria-label="Delete Branch">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </div>
+                            </ChildContent>
+                        </TemplateColumn>
+                    </QuickGrid>
                 </div>
 
-                <nav aria-label="Branches table pagination">
-                    <ul class="pagination mb-0">
-                        <li class="page-item @(pagination.CurrentPageIndex == 0 ? "disabled" : "")">
-                            <button type="button" class="page-link" @onclick="() => GoToPage(pagination.CurrentPageIndex - 1)" disabled="@(pagination.CurrentPageIndex == 0)" aria-label="Previous">
-                                Previous
-                            </button>
-                        </li>
-
-                        @for (int i = 0; i < TotalPages; i++)
-                        {
-                            var pageIndex = i;
-                            var isActive = pagination.CurrentPageIndex == pageIndex;
-                            <li class="page-item @(isActive ? "active" : "")" aria-current="@(isActive ? "page" : null)">
-                                <button type="button" class="page-link" @onclick="() => GoToPage(pageIndex)">
-                                    @(pageIndex + 1)
-                                </button>
-                            </li>
-                        }
-
-                        <li class="page-item @(pagination.CurrentPageIndex >= TotalPages - 1 ? "disabled" : "")">
-                            <button type="button" class="page-link" @onclick="() => GoToPage(pagination.CurrentPageIndex + 1)" disabled="@(pagination.CurrentPageIndex >= TotalPages - 1)" aria-label="Next">
-                                Next
-                            </button>
-                        </li>
-                    </ul>
-                </nav>
+                <GridPagination CurrentPageIndex="@pagination.CurrentPageIndex"
+                                TotalItems="@(FilteredBranches?.Count() ?? 0)"
+                                ItemsPerPage="@pagination.ItemsPerPage"
+                                ItemLabel="branches"
+                                AriaLabel="Branches table pagination"
+                                OnPageChanged="GoToPage" />
             </div>
         }
     </div>
 </div>
 
-<!-- Modal 1: Branch Add / Edit -->
 @if (isBranchModalOpen)
 {
-    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(15, 23, 42, 0.5); backdrop-filter: blur(3px);" role="dialog" aria-modal="true">
+    <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true">
         <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-            <EditForm Model="@currentBranch" OnValidSubmit="SaveBranch" class="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
+            <EditForm Model="@currentBranch" OnValidSubmit="SaveBranch" class="modal-content">
                 <DataAnnotationsValidator />
 
-                <!-- Modal Header -->
-                <div class="modal-header border-bottom px-4 py-3 d-flex justify-content-between align-items-center">
+                <div class="modal-header">
                     <div>
-                        <h5 class="fw-bold text-dark mb-0">@(isEditingBranch ? "Edit Branch" : "New Branch")</h5>
-                        <small class="text-secondary" style="font-size: 0.85rem;">
-                            @(isEditingBranch ? "Update physical store details and settings" : "Enter details to create a new branch location")
-                        </small>
+                        <h5 class="modal-title mb-0">@(isEditingBranch ? "Edit Branch" : "New Branch")</h5>
+                        <div class="small" style="color: var(--agres-text-muted);">
+                            @(isEditingBranch ? "Update store details and receipt settings" : "Create a new branch location")
+                        </div>
                     </div>
                     <button type="button" class="btn-close shadow-none" @onclick="CloseBranchModal" aria-label="Close"></button>
                 </div>
 
-                <!-- Modal Body -->
-                <div class="modal-body px-4 py-3">
+                <div class="modal-body">
+                    <ValidationSummary class="text-danger small mb-3" />
                     <div class="mb-3">
                         <label for="branchBusinessType" class="form-label">Business Type</label>
                         <InputSelect id="branchBusinessType" class="form-select" @bind-Value="currentBranch.BusinessTypeId" disabled="@(businessTypes == null)">
@@ -215,81 +185,74 @@
                     }
                     <div class="row g-3">
                         <div class="col-12 col-md-4">
-                            <label class="form-label text-dark fw-semibold small mb-1">Branch Code</label>
-                            <InputText @bind-Value="currentBranch.Code" class="form-control rounded" placeholder="e.g. BR-01" />
+                            <label class="form-label">Branch Code</label>
+                            <InputText @bind-Value="currentBranch.Code" class="form-control" placeholder="BR-01" />
                         </div>
                         <div class="col-12 col-md-8">
-                            <label class="form-label text-dark fw-semibold small mb-1">Branch Name <span class="text-danger">*</span></label>
-                            <InputText @bind-Value="currentBranch.Name" class="form-control rounded" placeholder="e.g. Main Branch" />
+                            <label class="form-label">Branch Name <span class="text-danger">*</span></label>
+                            <InputText @bind-Value="currentBranch.Name" class="form-control" placeholder="Main Branch" />
                         </div>
                         <div class="col-12">
-                            <label class="form-label text-secondary fw-medium small mb-1">
-                                Branch Tagline <span class="text-muted fw-normal">(Optional)</span>
-                            </label>
+                            <label class="form-label">Branch Tagline <span style="color: var(--agres-text-muted);">(Optional)</span></label>
                             <InputText @bind-Value="currentBranch.BranchTagline"
                                        type="text"
                                        maxlength="200"
-                                       class="form-control form-control-sm rounded bg-light-subtle"
-                                       placeholder="Enter branch tagline or slogan (optional)" />
-                            <div class="form-text text-muted" style="font-size: 0.75rem;">
-                                Displayed directly underneath the Branch Name on customer receipts when provided.
-                            </div>
+                                       class="form-control"
+                                       placeholder="Displayed below branch name on receipts" />
                         </div>
                         <div class="col-12 col-md-6">
-                            <label class="form-label text-dark fw-semibold small mb-1">Phone Number</label>
+                            <label class="form-label">Phone Number</label>
                             <InputText @bind-Value="currentBranch.Phone"
                                        type="tel"
                                        inputmode="numeric"
                                        pattern="[0-9]*"
-                                       class="form-control rounded"
-                                       placeholder="e.g. 09123456789"
+                                       class="form-control"
+                                       placeholder="09123456789"
                                        onkeypress="return event.charCode >= 48 && event.charCode <= 57"
                                        oninput="this.value = this.value.replace(/[^0-9]/g, '')" />
                         </div>
                         <div class="col-12 col-md-6">
-                            <label class="form-label text-dark fw-semibold small mb-1">Tax Type (BIR)</label>
-                            <InputSelect @bind-Value="currentBranch.TaxType" class="form-select rounded">
+                            <label class="form-label">Tax Type (BIR)</label>
+                            <InputSelect @bind-Value="currentBranch.TaxType" class="form-select">
                                 <option value="VAT-Registered">VAT-Registered</option>
                                 <option value="Non-VAT">Non-VAT</option>
                             </InputSelect>
                         </div>
                         <div class="col-12">
-                            <label class="form-label text-dark fw-semibold small mb-1">Address</label>
-                            <InputTextArea @bind-Value="currentBranch.Address" class="form-control rounded" rows="2" placeholder="Street address..." />
+                            <label class="form-label">Address</label>
+                            <InputTextArea @bind-Value="currentBranch.Address" class="form-control" rows="2" placeholder="Street address" />
                         </div>
                         <div class="col-12">
-                            <div class="form-check form-switch p-3 bg-light rounded border d-flex align-items-center">
-                                <InputCheckbox class="form-check-input ms-0 me-3" id="branchActive" @bind-Value="currentBranch.IsActive" />
-                                <label class="form-check-label fw-semibold text-dark mb-0" for="branchActive">Active Branch</label>
+                            <div class="form-check form-switch p-3 bg-light rounded border d-flex align-items-center justify-content-between">
+                                <label class="form-check-label fw-medium mb-0" for="branchActive">Active Branch</label>
+                                <InputCheckbox class="form-check-input m-0" id="branchActive" @bind-Value="currentBranch.IsActive" />
                             </div>
                         </div>
-                        <!-- VAT Display Toggle Container -->
                         <div class="col-12">
                             <div class="p-3 bg-light rounded border">
                                 <div class="d-flex justify-content-between align-items-center gap-3">
                                     <div>
-                                        <span class="fw-bold text-dark d-block mb-1">VAT Display on Customer Receipts</span>
-                                        <p class="text-secondary small mb-0" style="line-height: 1.45;">
-                                            When enabled, customer-facing receipts and previews display the VAT breakdown (Vatable Sales, VAT-Exempt, Zero-Rated, and 12% VAT). Disabling hides the breakdown on customer receipts without altering VAT computation or accounting reports.
+                                        <span class="fw-medium d-block mb-1">VAT Display on Customer Receipts</span>
+                                        <p class="small mb-0" style="color: var(--agres-text-secondary);">
+                                            Shows the VAT breakdown on customer receipts without altering VAT computation or accounting reports.
                                         </p>
                                     </div>
-                                    <div class="form-check form-switch fs-4 mb-0 flex-shrink-0">
+                                    <div class="form-check form-switch mb-0 flex-shrink-0">
                                         <input class="form-check-input" type="checkbox" role="switch" id="vatDisplaySwitch" @bind="currentBranch.VatDisplay" style="cursor: pointer;" />
                                     </div>
                                 </div>
                             </div>
                         </div>
-                        <!-- Inventory Tracking Toggle Container -->
                         <div class="col-12">
-                            <div class="p-3 bg-light rounded border mb-2">
+                            <div class="p-3 bg-light rounded border">
                                 <div class="d-flex justify-content-between align-items-center gap-3">
                                     <div>
-                                        <span class="fw-bold text-dark d-block mb-1">Track Inventory</span>
-                                        <p class="text-secondary small mb-0" style="line-height: 1.45;">
-                                            Applies to every item and is saved as soon as you switch it. When on, stock is counted and items with no stock cannot be sold until stocked in.
+                                        <span class="fw-medium d-block mb-1">Track Inventory</span>
+                                        <p class="small mb-0" style="color: var(--agres-text-secondary);">
+                                            Counts stock for items and prevents selling out-of-stock products until restocked.
                                         </p>
                                     </div>
-                                    <div class="form-check form-switch fs-4 mb-0 flex-shrink-0">
+                                    <div class="form-check form-switch mb-0 flex-shrink-0">
                                         <input class="form-check-input" type="checkbox" role="switch" id="trackInventorySwitch" @bind="currentBranch.TrackInventory" style="cursor: pointer;" />
                                     </div>
                                 </div>
@@ -298,10 +261,9 @@
                     </div>
                 </div>
 
-                <!-- Modal Footer -->
-                <div class="modal-footer border-top bg-light px-4 py-3 d-flex justify-content-end gap-2">
-                    <button type="button" class="btn btn-light border px-4 py-2 fw-semibold text-secondary" @onclick="CloseBranchModal">Cancel</button>
-                    <button type="submit" class="btn btn-primary px-4 py-2 fw-bold shadow-sm" disabled="@isSaving">
+                <div class="modal-footer d-flex justify-content-end gap-2">
+                    <button type="button" class="btn btn-outline-secondary" @onclick="CloseBranchModal">Cancel</button>
+                    <button type="submit" class="btn btn-primary" disabled="@isSaving">
                         @if (isSaving)
                         {
                             <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
@@ -509,12 +471,12 @@
         var result = await Swal.FireAsync(new SweetAlertOptions
         {
             Title = "Are you sure?",
-            Text = "You are about to delete this branch. This cannot be undone!",
+            Text = "You are about to delete this branch. This cannot be undone.",
             Icon = SweetAlertIcon.Warning,
             ShowCancelButton = true,
             ConfirmButtonColor = "#d33",
             CancelButtonColor = "#64748b",
-            ConfirmButtonText = "Yes, delete it!",
+            ConfirmButtonText = "Delete branch",
             CancelButtonText = "Cancel"
         });
 
@@ -527,7 +489,7 @@
                     await LoadBranches();
                     await Swal.FireAsync(new SweetAlertOptions
                     {
-                        Title = "Deleted!",
+                        Title = "Deleted",
                         Text = "The branch has been removed.",
                         Icon = SweetAlertIcon.Success,
                         ConfirmButtonText = "OK",
@@ -603,7 +565,7 @@
                 await LoadBranches();
                 await Swal.FireAsync(new SweetAlertOptions
                 {
-                    Title = "Updated!",
+                    Title = "Updated",
                     Text = $"Branch {action}d successfully.",
                     Icon = SweetAlertIcon.Success,
                     ConfirmButtonText = "OK",

@@ -96,7 +96,7 @@ public static partial class Program
                     i += 2;
                     continue;
                 }
-                if ((cmd == 0x61 || cmd == 0x45 || cmd == 0x64 || cmd == 0x74) && i + 2 < bytes.Length)
+                if ((cmd == 0x45 || cmd == 0x4A || cmd == 0x4D || cmd == 0x61 || cmd == 0x64 || cmd == 0x74) && i + 2 < bytes.Length)
                 {
                     i += 3;
                     continue;
@@ -195,18 +195,20 @@ public static partial class Program
         var receipt = CreateBaseMixedReceiptDto(new() { item });
         var (html, esc58, esc80, lines58, lines80) = RenderAllFormats(receipt);
 
-        Assert(html.Contains("<div class=\"item-subline\">0.316 kg x PHP 950.00/kg</div>", StringComparison.Ordinal),
-            "HTML must render weight-based subline '0.316 kg x PHP 950.00/kg'.");
-        Assert(esc58.Contains("  0.316 kg x PHP 950.00/kg", StringComparison.Ordinal) &&
-               esc80.Contains("  0.316 kg x PHP 950.00/kg", StringComparison.Ordinal),
-            "58mm and 80mm ESC/POS must render weight-based subline '0.316 kg x PHP 950.00/kg'.");
+        Assert(html.Contains("<td class=\"col-item\">Lechon Bundle</td><td class=\"col-qty\">0.316 kg</td><td class=\"col-price\">Php950.00</td><td class=\"col-amount\">Php300.20</td>", StringComparison.Ordinal),
+            "HTML must render weight-based item row with 0.316 kg, Php950.00, and Php300.20.");
+        Assert(esc58.Contains("0.316 kg", StringComparison.Ordinal) &&
+               esc58.Contains("Php950.00", StringComparison.Ordinal) &&
+               esc80.Contains("0.316 kg", StringComparison.Ordinal) &&
+               esc80.Contains("Php950.00", StringComparison.Ordinal),
+            "58mm and 80mm ESC/POS must render weight-based quantity and unit price.");
 
         AssertHtmlRow(html, "Total Items", "1");
         AssertHtmlRow(html, "Total Weight", "0.316 kg");
-        AssertRightAlignedPair(lines58, 32, "Total Items", "1");
-        AssertRightAlignedPair(lines58, 32, "Total Weight", "0.316 kg");
-        AssertRightAlignedPair(lines80, 48, "Total Items", "1");
-        AssertRightAlignedPair(lines80, 48, "Total Weight", "0.316 kg");
+        AssertRightAlignedPair(lines58, 42, "Total Items", "1");
+        AssertRightAlignedPair(lines58, 42, "Total Weight", "0.316 kg");
+        AssertRightAlignedPair(lines80, 64, "Total Items", "1");
+        AssertRightAlignedPair(lines80, 64, "Total Weight", "0.316 kg");
         Assert(!html.Contains("Total Weight (", StringComparison.Ordinal),
             "Single-unit weight summary must use 'Total Weight', not 'Total Weight (kg)'.");
 
@@ -277,23 +279,23 @@ public static partial class Program
         });
 
         var (htmlCfg, esc58Cfg, esc80Cfg, lines58Cfg, lines80Cfg) = RenderAllFormats(configuredReceipt);
-        Assert(htmlCfg.Contains("<div class=\"item-subline\">1 pc x PHP 100.00</div>", StringComparison.Ordinal) &&
-               htmlCfg.Contains("<div class=\"item-subline\">2 box x PHP 250.00</div>", StringComparison.Ordinal),
-            "Configured regular UOMs must appear on HTML sublines without '/unit'.");
-        Assert(esc58Cfg.Contains("  1 pc x PHP 100.00", StringComparison.Ordinal) &&
-               esc58Cfg.Contains("  2 box x PHP 250.00", StringComparison.Ordinal) &&
-               esc80Cfg.Contains("  1 pc x PHP 100.00", StringComparison.Ordinal) &&
-               esc80Cfg.Contains("  2 box x PHP 250.00", StringComparison.Ordinal),
-            "Configured regular UOMs must appear on 58mm and 80mm ESC/POS sublines.");
+        Assert(htmlCfg.Contains("<td class=\"col-item\">Lechon Paksiw</td><td class=\"col-qty\">1</td><td class=\"col-price\">Php100.00</td><td class=\"col-amount\">Php100.00</td>", StringComparison.Ordinal) &&
+               htmlCfg.Contains("<td class=\"col-item\">Party Tray</td><td class=\"col-qty\">2</td><td class=\"col-price\">Php250.00</td><td class=\"col-amount\">Php500.00</td>", StringComparison.Ordinal),
+            "Regular items must render cleanly in 4-column table.");
+        Assert(esc58Cfg.Contains("Lechon Paksiw", StringComparison.Ordinal) &&
+               esc58Cfg.Contains("Php100.00", StringComparison.Ordinal) &&
+               esc80Cfg.Contains("Lechon Paksiw", StringComparison.Ordinal) &&
+               esc80Cfg.Contains("Php500.00", StringComparison.Ordinal),
+            "Regular items must appear on 58mm and 80mm ESC/POS table rows.");
         AssertHtmlRow(htmlCfg, "Total Items", "3");
-        AssertRightAlignedPair(lines58Cfg, 32, "Total Items", "3");
-        AssertRightAlignedPair(lines80Cfg, 48, "Total Items", "3");
+        AssertRightAlignedPair(lines58Cfg, 42, "Total Items", "3");
+        AssertRightAlignedPair(lines80Cfg, 64, "Total Items", "3");
         Assert(!htmlCfg.Contains("Total Weight", StringComparison.Ordinal) &&
                !esc58Cfg.Contains("Total Weight", StringComparison.Ordinal) &&
                !esc80Cfg.Contains("Total Weight", StringComparison.Ordinal),
             "Regular-only receipts must NOT render a Total Weight row.");
 
-        // 2. Null / whitespace UOM: must render "1 x PHP 100.00", NEVER hardcoded "1 pc"
+        // 2. Null / whitespace UOM: must render clean numeric quantity, NEVER hardcoded "1 pc"
         var nullUomReceipt = CreateBaseMixedReceiptDto(new()
         {
             new OrderItemResponseDto
@@ -321,12 +323,13 @@ public static partial class Program
         });
 
         var (htmlNull, esc58Null, esc80Null, _, _) = RenderAllFormats(nullUomReceipt);
-        Assert(htmlNull.Contains("<div class=\"item-subline\">1 x PHP 100.00</div>", StringComparison.Ordinal) &&
-               htmlNull.Contains("<div class=\"item-subline\">2 x PHP 50.00</div>", StringComparison.Ordinal),
-            "Null or whitespace UOM regular items must render '<qty> x PHP <price>' in HTML.");
-        Assert(esc58Null.Contains("  1 x PHP 100.00", StringComparison.Ordinal) &&
-               esc80Null.Contains("  1 x PHP 100.00", StringComparison.Ordinal),
-            "Null UOM regular item must render '1 x PHP 100.00' in 58mm and 80mm ESC/POS.");
+        Assert(htmlNull.Contains("<td class=\"col-item\">Plain Rice</td><td class=\"col-qty\">1</td><td class=\"col-price\">Php100.00</td><td class=\"col-amount\">Php100.00</td>", StringComparison.Ordinal) &&
+               htmlNull.Contains("<td class=\"col-item\">Iced Tea</td><td class=\"col-qty\">2</td><td class=\"col-price\">Php50.00</td><td class=\"col-amount\">Php100.00</td>", StringComparison.Ordinal),
+            "Null or whitespace UOM regular items must render clean numeric Qty, Price, and Amount in HTML.");
+        Assert(esc58Null.Contains("Plain Rice", StringComparison.Ordinal) &&
+               esc80Null.Contains("Plain Rice", StringComparison.Ordinal) &&
+               esc80Null.Contains("Php100.00", StringComparison.Ordinal),
+            "Null UOM regular item must render cleanly in 58mm and 80mm ESC/POS.");
         Assert(!htmlNull.Contains("1 pc", StringComparison.OrdinalIgnoreCase) &&
                !esc58Null.Contains("1 pc", StringComparison.OrdinalIgnoreCase) &&
                !esc80Null.Contains("1 pc", StringComparison.OrdinalIgnoreCase) &&
@@ -368,21 +371,21 @@ public static partial class Program
         var receipt = CreateBaseMixedReceiptDto(new() { lechonBundle, lechonPaksiw });
         var (html, esc58, esc80, lines58, lines80) = RenderAllFormats(receipt);
 
-        Assert(html.Contains("0.316 kg x PHP 950.00/kg", StringComparison.Ordinal) &&
-               html.Contains("1 pc x PHP 100.00", StringComparison.Ordinal),
-            "Mixed HTML receipt must format both weight-based and regular sublines.");
-        Assert(esc58.Contains("  0.316 kg x PHP 950.00/kg", StringComparison.Ordinal) &&
-               esc58.Contains("  1 pc x PHP 100.00", StringComparison.Ordinal) &&
-               esc80.Contains("  0.316 kg x PHP 950.00/kg", StringComparison.Ordinal) &&
-               esc80.Contains("  1 pc x PHP 100.00", StringComparison.Ordinal),
-            "Mixed 58mm and 80mm ESC/POS receipts must format both sublines.");
+        Assert(html.Contains("<td class=\"col-item\">Lechon Bundle</td><td class=\"col-qty\">0.316 kg</td><td class=\"col-price\">Php950.00</td><td class=\"col-amount\">Php300.20</td>", StringComparison.Ordinal) &&
+               html.Contains("<td class=\"col-item\">Lechon Paksiw</td><td class=\"col-qty\">1</td><td class=\"col-price\">Php100.00</td><td class=\"col-amount\">Php100.00</td>", StringComparison.Ordinal),
+            "Mixed HTML receipt must format both weight-based and regular item rows.");
+        Assert(esc58.Contains("0.316 kg", StringComparison.Ordinal) &&
+               esc58.Contains("Lechon Paksiw", StringComparison.Ordinal) &&
+               esc80.Contains("0.316 kg", StringComparison.Ordinal) &&
+               esc80.Contains("Lechon Paksiw", StringComparison.Ordinal),
+            "Mixed 58mm and 80mm ESC/POS receipts must format both weight-based and regular items.");
 
         AssertHtmlRow(html, "Total Items", "2");
         AssertHtmlRow(html, "Total Weight", "0.316 kg");
-        AssertRightAlignedPair(lines58, 32, "Total Items", "2");
-        AssertRightAlignedPair(lines58, 32, "Total Weight", "0.316 kg");
-        AssertRightAlignedPair(lines80, 48, "Total Items", "2");
-        AssertRightAlignedPair(lines80, 48, "Total Weight", "0.316 kg");
+        AssertRightAlignedPair(lines58, 42, "Total Items", "2");
+        AssertRightAlignedPair(lines58, 42, "Total Weight", "0.316 kg");
+        AssertRightAlignedPair(lines80, 64, "Total Items", "2");
+        AssertRightAlignedPair(lines80, 64, "Total Weight", "0.316 kg");
 
         Assert(!html.Contains("1.316", StringComparison.Ordinal) &&
                !esc58.Contains("1.316", StringComparison.Ordinal) &&
@@ -431,10 +434,10 @@ public static partial class Program
         var (htmlSame, _, _, lines58Same, lines80Same) = RenderAllFormats(sameUnitReceipt);
         AssertHtmlRow(htmlSame, "Total Items", "2");
         AssertHtmlRow(htmlSame, "Total Weight", "0.816 kg");
-        AssertRightAlignedPair(lines58Same, 32, "Total Items", "2");
-        AssertRightAlignedPair(lines58Same, 32, "Total Weight", "0.816 kg");
-        AssertRightAlignedPair(lines80Same, 48, "Total Items", "2");
-        AssertRightAlignedPair(lines80Same, 48, "Total Weight", "0.816 kg");
+        AssertRightAlignedPair(lines58Same, 42, "Total Items", "2");
+        AssertRightAlignedPair(lines58Same, 42, "Total Weight", "0.816 kg");
+        AssertRightAlignedPair(lines80Same, 64, "Total Items", "2");
+        AssertRightAlignedPair(lines80Same, 64, "Total Weight", "0.816 kg");
 
         // 2. Incompatible units: 0.5 kg + 250 g -> separate rows, NEVER 250.5
         var mixedUnitReceipt = CreateBaseMixedReceiptDto(new()
@@ -467,12 +470,12 @@ public static partial class Program
         AssertHtmlRow(htmlMixed, "Total Items", "2");
         AssertHtmlRow(htmlMixed, "Total Weight (kg)", "0.5 kg");
         AssertHtmlRow(htmlMixed, "Total Weight (g)", "250 g");
-        AssertRightAlignedPair(lines58Mixed, 32, "Total Items", "2");
-        AssertRightAlignedPair(lines58Mixed, 32, "Total Weight (kg)", "0.5 kg");
-        AssertRightAlignedPair(lines58Mixed, 32, "Total Weight (g)", "250 g");
-        AssertRightAlignedPair(lines80Mixed, 48, "Total Items", "2");
-        AssertRightAlignedPair(lines80Mixed, 48, "Total Weight (kg)", "0.5 kg");
-        AssertRightAlignedPair(lines80Mixed, 48, "Total Weight (g)", "250 g");
+        AssertRightAlignedPair(lines58Mixed, 42, "Total Items", "2");
+        AssertRightAlignedPair(lines58Mixed, 42, "Total Weight (kg)", "0.5 kg");
+        AssertRightAlignedPair(lines58Mixed, 42, "Total Weight (g)", "250 g");
+        AssertRightAlignedPair(lines80Mixed, 64, "Total Items", "2");
+        AssertRightAlignedPair(lines80Mixed, 64, "Total Weight (kg)", "0.5 kg");
+        AssertRightAlignedPair(lines80Mixed, 64, "Total Weight (g)", "250 g");
 
         Assert(!htmlMixed.Contains("250.5", StringComparison.Ordinal) &&
                !esc58Mixed.Contains("250.5", StringComparison.Ordinal) &&
@@ -537,16 +540,18 @@ public static partial class Program
         var receipt = CreateBaseMixedReceiptDto(new() { amountDto, weightDto });
         var (html, _, _, lines58, lines80) = RenderAllFormats(receipt);
 
-        Assert(html.Contains("Lechon Belly Amount</span><span class=\"amount\">PHP 300.00</span>", StringComparison.Ordinal),
-            "Amount Mode item must render exact persisted LineTotal PHP 300.00 (not 300.20).");
-        Assert(html.Contains("Lechon Belly Weight</span><span class=\"amount\">PHP 300.20</span>", StringComparison.Ordinal),
-            "Weight Mode item must render exact persisted LineTotal PHP 300.20.");
-        AssertRightAlignedPair(lines58, 32, "Lechon Belly Amount", "PHP 300.00");
-        AssertRightAlignedPair(lines58, 32, "Lechon Belly Weight", "PHP 300.20");
-        AssertRightAlignedPair(lines80, 48, "Lechon Belly Amount", "PHP 300.00");
-        AssertRightAlignedPair(lines80, 48, "Lechon Belly Weight", "PHP 300.20");
-        Assert(lines58.Count(l => l == "  0.316 kg x PHP 950.00/kg") == 2,
-            "Both Amount Mode and Weight Mode lines must show rounded 0.316 kg x PHP 950.00/kg subline.");
+        Assert(html.Contains("<td class=\"col-item\">Lechon Belly Amount</td><td class=\"col-qty\">0.316 kg</td><td class=\"col-price\">Php950.00</td><td class=\"col-amount\">Php300.00</td>", StringComparison.Ordinal),
+            "Amount Mode item must render exact persisted LineTotal Php300.00 (not 300.20).");
+        Assert(html.Contains("<td class=\"col-item\">Lechon Belly Weight</td><td class=\"col-qty\">0.316 kg</td><td class=\"col-price\">Php950.00</td><td class=\"col-amount\">Php300.20</td>", StringComparison.Ordinal),
+            "Weight Mode item must render exact persisted LineTotal Php300.20.");
+        Assert(lines58.Any(l => l.Length == 42 && l.EndsWith("Php300.00", StringComparison.Ordinal)) &&
+               lines58.Any(l => l.Length == 42 && l.EndsWith("Php300.20", StringComparison.Ordinal)),
+            "58mm Font B Amount Mode and Weight Mode lines must right-align exact LineTotals to column 42.");
+        Assert(lines80.Any(l => l.Length == 64 && l.EndsWith("Php300.00", StringComparison.Ordinal)) &&
+               lines80.Any(l => l.Length == 64 && l.EndsWith("Php300.20", StringComparison.Ordinal)),
+            "80mm Font B Amount Mode and Weight Mode lines must right-align exact LineTotals to column 64.");
+        Assert(lines58.Count(l => l.Contains("0.316 kg", StringComparison.Ordinal) && l.Contains("Php950.00", StringComparison.Ordinal)) == 2,
+            "Both Amount Mode and Weight Mode lines must show rounded 0.316 kg and Php950.00.");
 
         // Unrounded decimal summation check:
         // Each item = 100 / 950 = 0.1052631578947... kg (individually displays 0.105 kg; 0.105 + 0.105 would be 0.21)
@@ -717,22 +722,21 @@ public static partial class Program
             Assert(esc58Preview == esc58Saved && esc80Preview == esc80Saved,
                 "ESC/POS 58mm and 80mm output from ProcessSaleAsync must match LoadSavedReceiptFromDbAsync verbatim.");
 
-            Assert(htmlPreview.Contains("0.316 kg x PHP 950.00/kg", StringComparison.Ordinal) &&
+            Assert(htmlPreview.Contains("<td class=\"col-qty\">0.316 kg</td><td class=\"col-price\">Php950.00</td><td class=\"col-amount\">Php300.00</td>", StringComparison.Ordinal) &&
                    htmlPreview.Contains("Atchara Cup [COMPLIMENTARY]", StringComparison.Ordinal) &&
-                   htmlPreview.Contains("1 pc x PHP 0.00", StringComparison.Ordinal) &&
-                   htmlPreview.Contains("1 pc x PHP 100.00", StringComparison.Ordinal) &&
-                   htmlPreview.Contains("2 x PHP 35.00", StringComparison.Ordinal) &&
+                   htmlPreview.Contains("<td class=\"col-item\">Lechon Paksiw</td><td class=\"col-qty\">1</td><td class=\"col-price\">Php100.00</td><td class=\"col-amount\">Php100.00</td>", StringComparison.Ordinal) &&
+                   htmlPreview.Contains("<td class=\"col-item\">Plain Rice</td><td class=\"col-qty\">2</td><td class=\"col-price\">Php35.00</td><td class=\"col-amount\">Php70.00</td>", StringComparison.Ordinal) &&
                    htmlPreview.Contains("Payment: CASH", StringComparison.Ordinal) &&
                    htmlPreview.Contains("Payment: GCASH", StringComparison.Ordinal) &&
                    htmlPreview.Contains("Reference: GC-SPLIT-316", StringComparison.Ordinal),
-                "Preview HTML must render all split payment details, exact LineTotals, and UOM/null-UOM sublines.");
+                "Preview HTML must render all split payment details, exact LineTotals, and 4-column item rows.");
             Assert(!htmlPreview.Contains("2 pc x PHP 35.00", StringComparison.Ordinal),
                 "Null UOM item in split sale must NOT get hardcoded 'pc'.");
             AssertHtmlRow(htmlPreview, "Total Items", "5");
             AssertHtmlRow(htmlPreview, "Total Weight", "0.316 kg");
 
-            Assert(esc80Preview.Contains("  0.316 kg x PHP 950.00/kg", StringComparison.Ordinal) &&
-                   esc80Preview.Contains("  2 x PHP 35.00", StringComparison.Ordinal) &&
+            Assert(esc80Preview.Contains("0.316 kg", StringComparison.Ordinal) &&
+                   esc80Preview.Contains("Plain Rice", StringComparison.Ordinal) &&
                    esc80Preview.Contains("Payment: CASH", StringComparison.Ordinal) &&
                    esc80Preview.Contains("Payment: GCASH", StringComparison.Ordinal) &&
                    esc80Preview.Contains("Reference: GC-SPLIT-316", StringComparison.Ordinal) &&
@@ -813,29 +817,26 @@ public static partial class Program
         var (html, esc58, esc80, lines58, lines80) = RenderAllFormats(receipt);
 
         // HTML CSS wrapping + content checks
-        string sublineCss = Regex.Match(html, @"\.item-subline\s*\{[^}]*\}").Value;
-        Assert(sublineCss.Contains("word-break: break-word;", StringComparison.Ordinal) &&
-               sublineCss.Contains("overflow-wrap: break-word;", StringComparison.Ordinal),
-            "HTML .item-subline CSS must include word-break: break-word and overflow-wrap: break-word.");
+        string itemColCss = Regex.Match(html, @"\.items-table \.col-item\s*\{[^}]*\}").Value;
+        Assert(itemColCss.Contains("word-break: break-word;", StringComparison.Ordinal) &&
+               itemColCss.Contains("overflow-wrap: break-word;", StringComparison.Ordinal),
+            "HTML .items-table .col-item CSS must include word-break: break-word and overflow-wrap: break-word.");
         Assert(html.Contains("Artisanal Slow-Roasted Crispy Cebu Lechon Belly Heritage Platter", StringComparison.Ordinal) &&
                html.Contains("Complimentary Special Homemade Roasted Garlic Vinegar Dipping Sauce Cup [COMPLIMENTARY]", StringComparison.Ordinal) &&
                html.Contains("Steamed Jasmine Rice Bowl [COMPLIMENTARY]", StringComparison.Ordinal) &&
-               html.Contains("2 pc x PHP 0.00", StringComparison.Ordinal) &&
-               html.Contains("1 x PHP 0.00", StringComparison.Ordinal) &&
-               html.Contains("1 bundle x PHP 45.00", StringComparison.Ordinal) &&
+               html.Contains("<td class=\"col-qty\">1.579 kg</td><td class=\"col-price\">Php950.00</td><td class=\"col-amount\">Php1,500.00</td>", StringComparison.Ordinal) &&
                html.Contains("Discount (SC)", StringComparison.Ordinal) &&
                html.Contains("SC/PWD ID: SC-2026-99", StringComparison.Ordinal) &&
-               html.Contains("VAT (12%):", StringComparison.Ordinal) &&
                !html.Contains("BR-01", StringComparison.Ordinal),
-            "HTML receipt must preserve long names, [COMPLIMENTARY], UOM sublines, discount, VAT, and BranchCode omission.");
+            "HTML receipt must preserve long names, [COMPLIMENTARY], 4-column table values, discount, and BranchCode omission.");
         AssertHtmlRow(html, "Total Items", "5");
         AssertHtmlRow(html, "Total Weight", "1.579 kg");
 
-        // 58mm (32-col) and 80mm (48-col) line-width and right-alignment checks
-        Assert(lines58.All(l => l.Length <= 32),
-            $"Every 58mm line must be <= 32 cols; max was {lines58.Max(l => l.Length)}.");
-        Assert(lines80.All(l => l.Length <= 48),
-            $"Every 80mm line must be <= 48 cols; max was {lines80.Max(l => l.Length)}.");
+        // 58mm Font B (42-col) and 80mm Font B (64-col) line-width and right-alignment checks
+        Assert(lines58.All(l => l.Length <= 42),
+            $"Every 58mm Font B line must be <= 42 cols; max was {lines58.Max(l => l.Length)}.");
+        Assert(lines80.All(l => l.Length <= 64),
+            $"Every 80mm Font B line must be <= 64 cols; max was {lines80.Max(l => l.Length)}.");
 
         string normalized58 = string.Join(" ", lines58.Select(l => l.Trim()));
         string normalized80 = string.Join(" ", lines80.Select(l => l.Trim()));
@@ -847,24 +848,22 @@ public static partial class Program
                esc80.Split("[COMPLIMENTARY]").Length - 1 == 2,
             "Both 58mm and 80mm receipts must wrap long names cleanly and preserve both [COMPLIMENTARY] tags intact.");
 
-        Assert(lines58.Any(l => l.Length == 32 && l.EndsWith("PHP 1,500.00", StringComparison.Ordinal)) &&
-               lines58.Any(l => l.Length == 32 && l.EndsWith("PHP 0.00", StringComparison.Ordinal)) &&
-               lines58.Any(l => l.Length == 32 && l.EndsWith("PHP 45.00", StringComparison.Ordinal)),
-            "58mm long item line totals must be right-aligned to column 32.");
-        Assert(lines80.Any(l => l.Length == 48 && l.EndsWith("PHP 1,500.00", StringComparison.Ordinal)) &&
-               lines80.Any(l => l.Length == 48 && l.EndsWith("PHP 0.00", StringComparison.Ordinal)) &&
-               lines80.Any(l => l.Length == 48 && l.EndsWith("PHP 45.00", StringComparison.Ordinal)),
-            "80mm long item line totals must be right-aligned to column 48.");
+        Assert(lines58.Any(l => l.Length == 42 && l.EndsWith("Php1,500.00", StringComparison.Ordinal)) &&
+               lines58.Any(l => l.Length == 42 && l.EndsWith("Php0.00", StringComparison.Ordinal)) &&
+               lines58.Any(l => l.Length == 42 && l.EndsWith("Php45.00", StringComparison.Ordinal)),
+            "58mm Font B long item line totals must be right-aligned to column 42.");
+        Assert(lines80.Any(l => l.Length == 64 && l.EndsWith("Php1,500.00", StringComparison.Ordinal)) &&
+               lines80.Any(l => l.Length == 64 && l.EndsWith("Php0.00", StringComparison.Ordinal)) &&
+               lines80.Any(l => l.Length == 64 && l.EndsWith("Php45.00", StringComparison.Ordinal)),
+            "80mm Font B long item line totals must be right-aligned to column 64.");
 
-        AssertRightAlignedPair(lines58, 32, "Subtotal", "PHP 1,545.00");
-        AssertRightAlignedPair(lines58, 32, "TOTAL", "PHP 1,445.00");
-        AssertRightAlignedPair(lines58, 32, "Total Items", "5");
-        AssertRightAlignedPair(lines58, 32, "Total Weight", "1.579 kg");
+        AssertRightAlignedPair(lines58, 32, "TOTAL", "Php1,445.00");
+        AssertRightAlignedPair(lines58, 42, "Total Items", "5");
+        AssertRightAlignedPair(lines58, 42, "Total Weight", "1.579 kg");
 
-        AssertRightAlignedPair(lines80, 48, "Subtotal", "PHP 1,545.00");
-        AssertRightAlignedPair(lines80, 48, "TOTAL", "PHP 1,445.00");
-        AssertRightAlignedPair(lines80, 48, "Total Items", "5");
-        AssertRightAlignedPair(lines80, 48, "Total Weight", "1.579 kg");
+        AssertRightAlignedPair(lines80, 48, "TOTAL", "Php1,445.00");
+        AssertRightAlignedPair(lines80, 64, "Total Items", "5");
+        AssertRightAlignedPair(lines80, 64, "Total Weight", "1.579 kg");
 
         Assert(!esc58.Contains("5.579", StringComparison.Ordinal) && !esc80.Contains("5.579", StringComparison.Ordinal) && !html.Contains("5.579", StringComparison.Ordinal),
             "Total Items must be non-fractional '5', never '5.579'.");
@@ -1185,23 +1184,19 @@ public static partial class Program
             // Online and offline receipt bodies (items + totals + summary + footer) must match after aligning header metadata
             Assert(htmlOnline.Contains("** REPRINT **", StringComparison.Ordinal) &&
                    htmlOffline.Contains("** REPRINT **", StringComparison.Ordinal) &&
-                   htmlOnline.Contains("0.316 kg x PHP 950.00/kg", StringComparison.Ordinal) &&
-                   htmlOffline.Contains("0.316 kg x PHP 950.00/kg", StringComparison.Ordinal) &&
+                   htmlOnline.Contains("<td class=\"col-qty\">0.316 kg</td><td class=\"col-price\">Php950.00</td><td class=\"col-amount\">Php300.00</td>", StringComparison.Ordinal) &&
+                   htmlOffline.Contains("<td class=\"col-qty\">0.316 kg</td><td class=\"col-price\">Php950.00</td><td class=\"col-amount\">Php300.00</td>", StringComparison.Ordinal) &&
                    htmlOnline.Contains("Atchara Cup [COMPLIMENTARY]", StringComparison.Ordinal) &&
                    htmlOffline.Contains("Atchara Cup [COMPLIMENTARY]", StringComparison.Ordinal) &&
-                   htmlOnline.Contains("1 pc x PHP 100.00", StringComparison.Ordinal) &&
-                   htmlOffline.Contains("1 pc x PHP 100.00", StringComparison.Ordinal) &&
-                   htmlOnline.Contains("1 x PHP 35.00", StringComparison.Ordinal) &&
-                   htmlOffline.Contains("1 x PHP 35.00", StringComparison.Ordinal) &&
-                   htmlOnline.Contains("DINING | Table: T-08 | 3", StringComparison.Ordinal) &&
-                   htmlOffline.Contains("DINING | Table: T-08 | 3", StringComparison.Ordinal) &&
-                   htmlOnline.Contains("Maria Santos", StringComparison.Ordinal) &&
-                   htmlOffline.Contains("Maria Santos", StringComparison.Ordinal) &&
+                   htmlOnline.Contains("<td class=\"col-item\">Lechon Paksiw</td><td class=\"col-qty\">1</td><td class=\"col-price\">Php100.00</td><td class=\"col-amount\">Php100.00</td>", StringComparison.Ordinal) &&
+                   htmlOffline.Contains("<td class=\"col-item\">Lechon Paksiw</td><td class=\"col-qty\">1</td><td class=\"col-price\">Php100.00</td><td class=\"col-amount\">Php100.00</td>", StringComparison.Ordinal) &&
+                   htmlOnline.Contains("<td class=\"col-item\">Plain Rice</td><td class=\"col-qty\">1</td><td class=\"col-price\">Php35.00</td><td class=\"col-amount\">Php35.00</td>", StringComparison.Ordinal) &&
+                   htmlOffline.Contains("<td class=\"col-item\">Plain Rice</td><td class=\"col-qty\">1</td><td class=\"col-price\">Php35.00</td><td class=\"col-amount\">Php35.00</td>", StringComparison.Ordinal) &&
                    htmlOnline.Contains("Total Items", StringComparison.Ordinal) &&
                    htmlOffline.Contains("Total Items", StringComparison.Ordinal) &&
                    htmlOnline.Contains("Total Weight", StringComparison.Ordinal) &&
                    htmlOffline.Contains("Total Weight", StringComparison.Ordinal),
-                "Online and offline reprint HTML must preserve ** REPRINT **, mixed UOMs, [COMPLIMENTARY], Total Items, Total Weight, service info, and customer details.");
+                "Online and offline reprint HTML must preserve ** REPRINT **, mixed items, [COMPLIMENTARY], Total Items, and Total Weight.");
 
             string itemsOnlineEsc80 = esc80Online.Substring(esc80Online.IndexOf("0.316 kg", StringComparison.Ordinal));
             string itemsOfflineEsc80 = esc80Offline.Substring(esc80Offline.IndexOf("0.316 kg", StringComparison.Ordinal));

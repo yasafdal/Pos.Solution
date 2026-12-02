@@ -122,11 +122,16 @@ public static partial class Program
                 string text = Encoding.ASCII.GetString(payload);
 
                 Assert(!ContainsDrawerKickSequence(payload), "Auto receipt print must NEVER embed ESC/POS cash drawer kick bytes.");
-                Assert(text.Contains(ReceiptCompanyInfo.CompanyName, StringComparison.Ordinal), "Receipt must include AGRES Business Solution.");
-                Assert(text.Contains(ReceiptCompanyInfo.Email, StringComparison.Ordinal), "Receipt must include company email.");
+                Assert(text.Contains("ACKNOWLEDGEMENT RECEIPT", StringComparison.Ordinal), "Receipt must display ACKNOWLEDGEMENT RECEIPT.");
+                Assert(text.Contains("Thank you for your purchase!", StringComparison.Ordinal), "Receipt must display minimal thank-you footer.");
+                Assert(!text.Contains(ReceiptCompanyInfo.CompanyName, StringComparison.Ordinal) &&
+                       !text.Contains(ReceiptCompanyInfo.Email, StringComparison.Ordinal),
+                    "Acknowledgement Receipt must omit AGRES company info.");
                 Assert(text.Contains("Freshly Brewed Daily", StringComparison.Ordinal), "Receipt must preserve BranchTagline.");
                 Assert(!text.Contains("BR-01", StringComparison.Ordinal), "Receipt must omit BranchCode.");
-                Assert(text.Contains(sale.InvoiceNumber!, StringComparison.Ordinal), "Receipt must print invoice number.");
+                Assert(text.Contains(sale.Receipt!.OrderNumber, StringComparison.Ordinal) &&
+                       !text.Contains(sale.InvoiceNumber!, StringComparison.Ordinal),
+                    "Acknowledgement Receipt must print OrderNumber and omit InvoiceNumber.");
                 Assert(text.Contains("Classic Burger", StringComparison.Ordinal), "Receipt must include purchased items.");
             }
 
@@ -325,9 +330,10 @@ public static partial class Program
 
             Assert(usb.SentPayloads.Count == 2, $"Expected 2 USB print payloads, got {usb.SentPayloads.Count}");
             string payloadText = Encoding.ASCII.GetString(usb.SentPayloads[1]);
-            Assert(payloadText.Contains(ReceiptCompanyInfo.CompanyName, StringComparison.Ordinal)
+            Assert(payloadText.Contains("ACKNOWLEDGEMENT RECEIPT", StringComparison.Ordinal)
+                   && payloadText.Contains("Thank you for your purchase!", StringComparison.Ordinal)
                    && !ContainsDrawerKickSequence(usb.SentPayloads[1]),
-                "USB auto-print must contain receipt content and zero drawer kick bytes.");
+                "USB auto-print must contain acknowledgement receipt content and zero drawer kick bytes.");
 
             var job = await printerSvc.GetReceiptPrintJobAsync(cardSale.LocalTransactionId!);
             Assert(job != null && job.ConnectionType == PrinterConnectionModes.Usb && job.Status == ReceiptPrintJobStatuses.Printed,

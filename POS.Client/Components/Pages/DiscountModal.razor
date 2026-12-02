@@ -8,152 +8,128 @@
 @using POS.Shared.Services
 @using Microsoft.AspNetCore.Components.Web
 
-@if (isDiscountModalOpen)
-{
-    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(15, 23, 42, 0.5); backdrop-filter: blur(3px);" role="dialog" aria-modal="true">
-        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable discount-modal-dialog">
-            <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
-                <!-- Header -->
-                <div class="modal-header border-bottom px-3 py-2.5 d-flex justify-content-between align-items-center">
-                    <div>
-                        <h5 class="fw-bold text-dark mb-0">Apply Discount</h5>
-                        <small class="text-secondary">Select statutory or store discount</small>
-                    </div>
-                    <button type="button" class="btn-close shadow-none" @onclick="CloseDiscountModal" aria-label="Close"></button>
-                </div>
-
-                <!-- Body (Single Vertical Scroll Container) -->
-                <div class="modal-body p-3">
-                    @if (!string.IsNullOrEmpty(discountError))
-                    {
-                        <div class="alert alert-danger py-2 mb-2 rounded-3 small" role="alert">
-                            @discountError
-                        </div>
-                    }
-
-                    <!-- 5-Column Grid of Discounts -->
-                    @if (availableDiscounts != null && SortedDiscounts.Any())
-                    {
-                        <div class="discount-grid">
-                            @foreach (var dt in SortedDiscounts)
-                            {
-                                var isSelected = selectedDiscountCode == dt.Code;
-                                <button type="button"
-                                        class="discount-item-btn @(isSelected ? "selected" : "")"
-                                        @onclick="() => SelectDiscountType(dt)"
-                                        aria-pressed="@(isSelected ? "true" : "false")">
-                                    @if (isSelected)
-                                    {
-                                        <i class="bi bi-check-circle-fill discount-check-icon"></i>
-                                    }
-                                    <div class="discount-icon-wrap">
-                                        <i class="bi @GetDiscountIcon(dt) discount-icon"></i>
-                                    </div>
-                                    <span class="discount-item-name" title="@dt.Name">@FormatDiscountName(dt.Name)</span>
-                                    <span class="discount-item-badge @GetBadgeColorClass(dt)">@GetBadgeText(dt)</span>
-                                </button>
-                            }
-                        </div>
-                    }
-                    else
-                    {
-                        <div class="text-center text-muted py-4 small">
-                            <i class="bi bi-percent fs-3 d-block mb-1 text-secondary"></i>
-                            No active discounts available.
-                        </div>
-                    }
-
-                    <!-- Beneficiary ID Input (Only when required) -->
-                    @if (selectedDiscountType != null && selectedDiscountType.RequiresIdentification)
-                    {
-                        <div class="discount-input-box mt-3">
-                            <label class="form-label fw-semibold small text-dark mb-1">
-                                Beneficiary ID / Card Number <span class="text-danger">*</span>
-                            </label>
-                            <input type="text"
-                                   class="form-control"
-                                   @bind="cardOrIdNumber"
-                                   @bind:event="oninput"
-                                   placeholder="Enter ID number..." />
-                        </div>
-                    }
-
-                    <!-- Manual Discount Input (Percentage % or Fixed Amount ₱ when Manual is selected) -->
-                    @if (selectedDiscountType != null && selectedDiscountType.Code == "MANUAL")
-                    {
-                        <div class="discount-input-box mt-3">
-                            <div class="d-flex justify-content-between align-items-center mb-2">
-                                <label class="form-label fw-semibold small text-dark mb-0">
-                                    @(manualInputMode == "FIXED" ? "Discount Amount (₱)" : "Discount Percentage (%)") <span class="text-danger">*</span>
-                                </label>
-                                <div class="btn-group btn-group-sm" role="group" aria-label="Manual discount mode">
-                                    <button type="button"
-                                            class="btn @(manualInputMode == "PERCENTAGE" ? "btn-primary" : "btn-outline-secondary")"
-                                            @onclick='() => SetManualInputMode("PERCENTAGE")'>
-                                        % Percent
-                                    </button>
-                                    <button type="button"
-                                            class="btn @(manualInputMode == "FIXED" ? "btn-primary" : "btn-outline-secondary")"
-                                            @onclick='() => SetManualInputMode("FIXED")'>
-                                        ₱ Fixed
-                                    </button>
-                                </div>
-                            </div>
-                            @if (manualInputMode == "FIXED")
-                            {
-                                <div class="input-group" style="max-width: 220px;">
-                                    <span class="input-group-text bg-light">₱</span>
-                                    <input type="number"
-                                           min="0"
-                                           max="@Cart.Subtotal"
-                                           step="0.01"
-                                           class="form-control fw-bold"
-                                           @bind="manualFixedAmount"
-                                           @bind:event="oninput" />
-                                </div>
-                                <small class="text-muted d-block mt-1">Eligible amount: ₱@Cart.Subtotal.ToString("N2")</small>
-                            }
-                            else
-                            {
-                                <div class="input-group" style="max-width: 180px;">
-                                    <input type="number"
-                                           min="0"
-                                           max="100"
-                                           step="0.5"
-                                           class="form-control fw-bold"
-                                           @bind="manualPercentage"
-                                           @bind:event="oninput" />
-                                    <span class="input-group-text bg-light">%</span>
-                                </div>
-                                <small class="text-muted d-block mt-1">Allowed range: 0% to 100%</small>
-                            }
-                        </div>
-                    }
-                </div>
-
-                <!-- Footer -->
-                <div class="modal-footer border-top bg-light px-3 py-2.5 d-flex justify-content-between align-items-center">
-                    <div>
-                        @if (Cart.ActiveDiscountCode != "NONE")
+<PosModalShell IsOpen="@isDiscountModalOpen"
+               Title="Apply discount"
+               Subtitle="Select statutory or store discount"
+               Size="xl"
+               TitleId="discount-modal-title"
+               OnClose="CloseDiscountModal">
+    <ChildContent>
+        @if (availableDiscounts != null && SortedDiscounts.Any())
+        {
+            <div class="discount-grid">
+                @foreach (var dt in SortedDiscounts)
+                {
+                    var isSelected = selectedDiscountCode == dt.Code;
+                    <button type="button"
+                            class="discount-item-btn @(isSelected ? "selected" : "")"
+                            @onclick="() => SelectDiscountType(dt)"
+                            aria-pressed="@(isSelected ? "true" : "false")">
+                        @if (isSelected)
                         {
-                            <button type="button" class="btn btn-outline-danger btn-sm" @onclick="ClearDiscount">
-                                Remove Discount
-                            </button>
+                            <i class="bi bi-check-circle-fill discount-check-icon"></i>
                         }
-                    </div>
-                    <div class="d-flex gap-2">
-                        <button type="button" class="btn btn-outline-secondary px-3" @onclick="CloseDiscountModal">
-                            Cancel
+                        <div class="discount-icon-wrap">
+                            <i class="bi @GetDiscountIcon(dt) discount-icon"></i>
+                        </div>
+                        <span class="discount-item-name" title="@dt.Name">@FormatDiscountName(dt.Name)</span>
+                        <span class="discount-item-badge">@GetBadgeText(dt)</span>
+                    </button>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="text-center text-secondary py-4 small">
+                <i class="bi bi-percent fs-3 d-block mb-1 text-muted"></i>
+                No active discounts available
+            </div>
+        }
+
+        @if (selectedDiscountType != null && selectedDiscountType.RequiresIdentification)
+        {
+            <div class="discount-input-box mt-3">
+                <label class="form-label">
+                    Beneficiary ID or card number <span class="text-danger">*</span>
+                </label>
+                <input type="text"
+                       class="form-control"
+                       @bind="cardOrIdNumber"
+                       @bind:event="oninput"
+                       placeholder="Enter ID number" />
+            </div>
+        }
+
+        @if (selectedDiscountType != null && selectedDiscountType.Code == "MANUAL")
+        {
+            <div class="discount-input-box mt-3">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                    <label class="form-label mb-0">
+                        @(manualInputMode == "FIXED" ? "Discount amount (₱)" : "Discount percentage (%)") <span class="text-danger">*</span>
+                    </label>
+                    <div class="pos-segmented" role="group" aria-label="Manual discount mode">
+                        <button type="button"
+                                class="pos-segmented-btn @(manualInputMode == "PERCENTAGE" ? "active" : "")"
+                                @onclick='() => SetManualInputMode("PERCENTAGE")'>
+                            % Percent
                         </button>
-                        <button type="button" class="btn btn-primary px-4 fw-bold" @onclick="ConfirmDiscount" disabled="@(selectedDiscountType == null || !selectedDiscountType.IsActive)">
-                            Apply
+                        <button type="button"
+                                class="pos-segmented-btn @(manualInputMode == "FIXED" ? "active" : "")"
+                                @onclick='() => SetManualInputMode("FIXED")'>
+                            ₱ Fixed
                         </button>
                     </div>
                 </div>
+                @if (manualInputMode == "FIXED")
+                {
+                    <div class="input-group" style="max-width: 220px;">
+                        <span class="input-group-text">₱</span>
+                        <input type="number"
+                               min="0"
+                               max="@Cart.Subtotal"
+                               step="0.01"
+                               class="form-control font-monospace"
+                               @bind="manualFixedAmount"
+                               @bind:event="oninput" />
+                    </div>
+                    <small class="text-secondary d-block mt-1 pos-tabular">Eligible amount: ₱@Cart.Subtotal.ToString("N2")</small>
+                }
+                else
+                {
+                    <div class="input-group" style="max-width: 180px;">
+                        <input type="number"
+                               min="0"
+                               max="100"
+                               step="0.5"
+                               class="form-control font-monospace"
+                               @bind="manualPercentage"
+                               @bind:event="oninput" />
+                        <span class="input-group-text">%</span>
+                    </div>
+                    <small class="text-secondary d-block mt-1 pos-tabular">Allowed range: 0% to 100%</small>
+                }
             </div>
+        }
+    </ChildContent>
+    <FooterContent>
+        <div>
+            @if (Cart.ActiveDiscountCode != "NONE")
+            {
+                <button type="button" class="btn btn-outline-danger btn-sm" @onclick="ClearDiscount">
+                    Remove discount
+                </button>
+            }
         </div>
-    </div>
-}
+        <div class="d-flex gap-2 ms-auto">
+            <button type="button" class="btn btn-outline-secondary" @onclick="CloseDiscountModal">
+                Cancel
+            </button>
+            <button type="button" class="btn btn-primary px-4" @onclick="ConfirmDiscount" disabled="@(selectedDiscountType == null || !selectedDiscountType.IsActive)">
+                Apply
+            </button>
+        </div>
+    </FooterContent>
+</PosModalShell>
 
 @code {
     [Parameter] public CartService Cart { get; set; } = null!;
@@ -167,14 +143,12 @@
     private string manualInputMode = "PERCENTAGE";
     private decimal manualPercentage = 0m;
     private decimal manualFixedAmount = 0m;
-    private string? discountError;
 
     private void SetManualInputMode(string mode)
     {
         manualInputMode = mode;
         if (manualPercentage == 0m) manualPercentage = 0m;
         if (manualFixedAmount == 0m) manualFixedAmount = 0m;
-        discountError = null;
     }
 
     public async Task OpenAsync()
@@ -276,7 +250,6 @@
         manualPercentage = Cart.ManualDiscountPercentage == 0m ? 0m : Cart.ManualDiscountPercentage;
         manualFixedAmount = Cart.ManualDiscountAmount == 0m ? 0m : Cart.ManualDiscountAmount;
         manualInputMode = Cart.ManualDiscountAmount > 0m ? "FIXED" : "PERCENTAGE";
-        discountError = null;
         isDiscountModalOpen = true;
     }
 
@@ -286,7 +259,6 @@
     {
         selectedDiscountType = dt;
         selectedDiscountCode = dt.Code;
-        discountError = null;
     }
 
     private IEnumerable<DiscountTypeDto> SortedDiscounts
@@ -373,23 +345,22 @@
     private async Task ConfirmDiscount()
     {
         if (selectedDiscountType == null) return;
-        discountError = null;
 
         if (!selectedDiscountType.IsActive)
         {
-            discountError = $"Discount '{FormatDiscountName(selectedDiscountType.Name)}' is inactive and cannot be applied.";
+            Toast.Warning($"Discount '{FormatDiscountName(selectedDiscountType.Name)}' is inactive and cannot be applied.", "Discount unavailable");
             return;
         }
 
         if (!Cart.Items.Any())
         {
-            discountError = "Add items to the cart before applying a discount.";
+            Toast.Warning("Add items to the cart before applying a discount.", "Empty cart");
             return;
         }
 
         if (selectedDiscountType.RequiresIdentification && string.IsNullOrWhiteSpace(cardOrIdNumber))
         {
-            discountError = $"Beneficiary ID or Card Number is required for {FormatDiscountName(selectedDiscountType.Name)}.";
+            Toast.Warning($"Beneficiary ID or card number is required for {FormatDiscountName(selectedDiscountType.Name)}.", "ID required");
             return;
         }
 
@@ -411,12 +382,12 @@
             {
                 if (manualFixedAmount < 0m)
                 {
-                    discountError = "Invalid discount value. Discount amount cannot be negative.";
+                    Toast.Warning("Discount amount cannot be negative.", "Invalid discount");
                     return;
                 }
                 if (manualFixedAmount > Cart.Subtotal)
                 {
-                    discountError = $"Discount amount cannot exceed the eligible amount (₱{Cart.Subtotal:N2}).";
+                    Toast.Warning($"Discount amount cannot exceed the eligible amount (₱{Cart.Subtotal:N2}).", "Invalid discount");
                     return;
                 }
                 appliedManualAmt = manualFixedAmount;
@@ -427,12 +398,12 @@
             {
                 if (manualPercentage < 0m)
                 {
-                    discountError = "Invalid discount value. Discount percentage cannot be negative.";
+                    Toast.Warning("Discount percentage cannot be negative.", "Invalid discount");
                     return;
                 }
                 if (manualPercentage > LocalDiscountCalculationService.MaxPercentageLimit)
                 {
-                    discountError = "Discount percentage cannot exceed the allowed limit (0% to 100%).";
+                    Toast.Warning("Discount percentage cannot exceed the allowed limit (0% to 100%).", "Invalid discount");
                     return;
                 }
                 appliedManualPct = manualPercentage;
@@ -448,14 +419,14 @@
                 selectedDiscountType.DiscountValue);
             if (defErr != null)
             {
-                discountError = defErr;
+                Toast.Warning(defErr, "Invalid discount");
                 return;
             }
 
             if (string.Equals(selectedDiscountType.DiscountMethod, "FIXED", StringComparison.OrdinalIgnoreCase)
                 && selectedDiscountType.DiscountValue > Cart.Subtotal)
             {
-                discountError = $"Discount amount cannot exceed the eligible amount (₱{Cart.Subtotal:N2}).";
+                Toast.Warning($"Discount amount cannot exceed the eligible amount (₱{Cart.Subtotal:N2}).", "Invalid discount");
                 return;
             }
 
@@ -504,7 +475,7 @@
 
             if (res.TotalAmount < 0m || res.DiscountAmount < 0m || res.DiscountAmount > res.Subtotal + 0.01m)
             {
-                discountError = "The applied discounts exceed the eligible transaction amount.";
+                Toast.Warning("The applied discounts exceed the eligible transaction amount.", "Invalid discount");
                 return;
             }
 
@@ -521,11 +492,12 @@
                 res.TotalAmount,
                 selectedDiscountType.DiscountTypeId > 0 ? selectedDiscountType.DiscountTypeId : null);
             isDiscountModalOpen = false;
+            Toast.Success($"Applied {FormatDiscountName(selectedDiscountType.Name)} (₱{res.DiscountAmount:N2}).", "Discount applied");
             await OnDiscountChanged.InvokeAsync();
         }
         catch (Exception ex)
         {
-            discountError = ex.Message;
+            Toast.ErrorFromException(ex, "Unable to apply discount.", "Discount error");
         }
     }
 
@@ -533,6 +505,7 @@
     {
         Cart.ClearDiscount();
         isDiscountModalOpen = false;
+        Toast.Info("Discount removed from order.", "Discount cleared");
         await OnDiscountChanged.InvokeAsync();
     }
 }

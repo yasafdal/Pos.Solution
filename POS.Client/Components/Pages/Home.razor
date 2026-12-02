@@ -116,8 +116,38 @@
         StateHasChanged();
         try
         {
-            await BackgroundSyncService.TriggerManualSyncAsync();
+            var conn = await ConnectivityService.CheckConnectivityAsync();
+            if (conn != TerminalConnectivityState.OnlineAndHealthy)
+            {
+                await RefreshStatusAsync();
+                Toast.Warning("Internet or server connection unavailable. Pending sales remain saved locally.", "Offline mode", dedupeKey: "manual-sync");
+                return;
+            }
+
+            bool synced = await BackgroundSyncService.TriggerManualSyncAsync();
             await RefreshStatusAsync();
+
+            if (!synced || _conflictedCount > 0)
+            {
+                Toast.Warning(
+                    _conflictedCount > 0
+                        ? $"Sync finished with {_conflictedCount} item(s) needing attention."
+                        : "Sync could not complete. Pending records will retry automatically.",
+                    "Sync incomplete",
+                    dedupeKey: "manual-sync");
+            }
+            else if (_pendingCount > 0)
+            {
+                Toast.Info($"Sync checked. {_pendingCount} pending item(s) queued for upload.", "Sync in progress", dedupeKey: "manual-sync");
+            }
+            else
+            {
+                Toast.Success("Menu, settings, and sales are synchronized with the server.", "Sync complete", dedupeKey: "manual-sync");
+            }
+        }
+        catch (Exception ex)
+        {
+            Toast.ErrorFromException(ex, "Synchronization failed. Pending data remains saved locally.", "Sync failed", dedupeKey: "manual-sync");
         }
         finally
         {
@@ -137,379 +167,203 @@
 @if (!Session.IsAuthenticated)
 {
     <div class="pos-loading-screen">
-        <div class="spinner-border text-primary" role="status"></div>
-        <span class="ms-2 text-muted">Redirecting to terminal login...</span>
+        <div class="spinner-border spinner-border-sm text-primary" role="status"></div>
+        <span>Redirecting to terminal login...</span>
     </div>
 }
 else
 {
     <div class="pos-dashboard-container">
-        <!-- Hero Banner: Start New Sale CTA -->
-        <div class="dashboard-hero-card p-4 rounded-4 shadow-sm mb-4">
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
-                <div>
-                    <div class="d-flex align-items-center gap-2 mb-2">
-                        <span class="hero-status-badge">
-                            <span class="hero-status-dot"></span>
-                            Active Terminal
-                        </span>
-                        <span class="text-muted small">• @(Session.Terminal?.BranchName ?? "Main Outlet")</span>
-                    </div>
-                    <h2 class="hero-title mb-1">Welcome back, @Session.Username!</h2>
-                    <p class="hero-subtitle mb-0">Terminal session is active. Ready to ring up customers and manage orders.</p>
+        <PosPageHeader Title="@(Session.Terminal?.BranchName ?? "POS Register")">
+            <BadgeContent>
+                <span class="pos-status-pill @(_connectivityState == TerminalConnectivityState.OnlineAndHealthy ? "is-online" : "is-offline")">
+                    <span class="pos-status-dot"></span>
+                    <span>@(_connectivityState == TerminalConnectivityState.OnlineAndHealthy ? "Online" : "Offline")</span>
+                </span>
+            </BadgeContent>
+            <SubtitleContent>
+                <span class="font-monospace">@(Session.Terminal?.TerminalCode ?? $"T-{Session.Terminal?.TerminalId ?? 1}")</span>
+                <span>• @(Session.Terminal?.OutletName ?? Session.Terminal?.TerminalName ?? "Main outlet")</span>
+                <span>• Business date <strong class="font-monospace">@POS.Shared.Services.BusinessDayClock.GetCurrentBusinessDate().ToString("MMM dd, yyyy")</strong></span>
+            </SubtitleContent>
+            <Actions>
+                <button type="button"
+                        class="btn btn-outline-secondary"
+                        @onclick="ManualSyncAsync"
+                        disabled="@_isSyncing"
+                        title="Upload pending sales and refresh catalog, prices, and settings">
+                    @if (_isSyncing)
+                    {
+                        <span class="spinner-border spinner-border-sm" role="status"></span>
+                        <span>Syncing...</span>
+                    }
+                    else
+                    {
+                        <i class="bi bi-arrow-repeat"></i>
+                        <span>Sync menu &amp; sales</span>
+                    }
+                </button>
+                <button type="button"
+                        class="btn btn-primary"
+                        @onclick="@(() => Navigation.NavigateTo("/new-sale"))">
+                    <i class="bi bi-cart"></i>
+                    <span>New sale</span>
+                </button>
+            </Actions>
+        </PosPageHeader>
+
+        <!-- 4 Compact Operational Figures -->
+        <div class="dashboard-stats-grid">
+            <div class="stat-card">
+                <span class="stat-label">Signed-in cashier</span>
+                <div class="stat-figure text-truncate" title="@Session.Username">@Session.Username</div>
+                <div class="stat-meta">
+                    <span class="badge bg-secondary font-monospace">@Session.Role</span>
+                    <span>@Session.Terminal?.BranchCode</span>
                 </div>
-                <div class="d-flex gap-2">
-                    <button type="button" class="hero-btn"
-                            @onclick="@(() => Navigation.NavigateTo("/new-sale"))">
-                        <i class="bi bi-cart-fill fs-5"></i>
-                        <span>Start New Sale</span>
+            </div>
+
+            <button type="button" class="stat-card stat-card-interactive text-start" @onclick="@(() => Navigation.NavigateTo("/my-shift"))">
+                <span class="stat-label">Shift &amp; blind closing</span>
+                <div class="stat-figure">My shift</div>
+                <div class="stat-meta">
+                    <span>Count drawer &amp; declarations</span>
+                    <span class="stat-action-link">Open →</span>
+                </div>
+            </button>
+
+            <div class="stat-card">
+                <span class="stat-label">Outbox &amp; sync status</span>
+                <div class="stat-figure">
+                    @if (_isSyncing || _processingCount > 0)
+                    {
+                        <span class="text-primary">Syncing</span>
+                    }
+                    else if (_conflictedCount > 0)
+                    {
+                        <span class="text-danger" title="@(_lastErrorMessage ?? "Sync attention required")">@_conflictedCount failed</span>
+                    }
+                    else if (_pendingCount > 0)
+                    {
+                        <span class="pos-tabular">@_pendingCount pending</span>
+                    }
+                    else
+                    {
+                        <span class="text-success">All synced</span>
+                    }
+                </div>
+                <div class="stat-meta pos-tabular">
+                    <span>Synced: @_syncedCount</span>
+                    <span>Last: @POS.Shared.Services.BusinessDayClock.FormatManila(_lastSuccessfulSync, "hh:mm tt", "None")</span>
+                </div>
+            </div>
+
+            <button type="button" class="stat-card stat-card-interactive text-start" @onclick="@(() => Navigation.NavigateTo("/held-sales"))">
+                <span class="stat-label">Parked orders</span>
+                <div class="stat-figure pos-tabular">@_heldCount @(_heldCount == 1 ? "ticket" : "tickets")</div>
+                <div class="stat-meta">
+                    <span>Suspended customer carts</span>
+                    <span class="stat-action-link">Resume →</span>
+                </div>
+            </button>
+        </div>
+
+        <!-- Asymmetric Split: Primary Register Shortcuts + Fiscal Terminal Registration -->
+        <div class="dashboard-lower-grid">
+            <section class="dashboard-panel">
+                <div class="panel-heading">
+                    <h2 class="panel-title">Register modules</h2>
+                    <span class="panel-caption">Direct terminal operations</span>
+                </div>
+
+                <div class="module-list">
+                    <button type="button" class="module-row" @onclick="@(() => Navigation.NavigateTo("/new-sale"))">
+                        <i class="bi bi-cart module-row-icon"></i>
+                        <div class="module-row-text">
+                            <span class="module-row-title">New sale register</span>
+                            <span class="module-row-desc">Ring items, apply statutory discounts, and tender split payments</span>
+                        </div>
+                        <i class="bi bi-chevron-right module-row-chevron"></i>
+                    </button>
+
+                    <button type="button" class="module-row" @onclick="@(() => Navigation.NavigateTo("/held-sales"))">
+                        <i class="bi bi-pause-circle module-row-icon"></i>
+                        <div class="module-row-text">
+                            <span class="module-row-title">Held sales</span>
+                            <span class="module-row-desc">Resume or cancel suspended customer orders</span>
+                        </div>
+                        @if (_heldCount > 0)
+                        {
+                            <span class="badge bg-warning pos-tabular">@_heldCount</span>
+                        }
+                        <i class="bi bi-chevron-right module-row-chevron"></i>
+                    </button>
+
+                    @if (Session.CanViewTransactionHistory)
+                    {
+                        <button type="button" class="module-row" @onclick="@(() => Navigation.NavigateTo("/transactions"))">
+                            <i class="bi bi-receipt module-row-icon"></i>
+                            <div class="module-row-text">
+                                <span class="module-row-title">Transactions</span>
+                                <span class="module-row-desc">Current business day invoices, reprints, voids, and returns</span>
+                            </div>
+                            <i class="bi bi-chevron-right module-row-chevron"></i>
+                        </button>
+                    }
+
+                    <button type="button" class="module-row" @onclick="@(() => Navigation.NavigateTo("/cash-drawer"))">
+                        <i class="bi bi-cash-stack module-row-icon"></i>
+                        <div class="module-row-text">
+                            <span class="module-row-title">Cash drawer &amp; shifts</span>
+                            <span class="module-row-desc">Opening fund verification, petty cash vouchers, and supervisor recount</span>
+                        </div>
+                        <i class="bi bi-chevron-right module-row-chevron"></i>
+                    </button>
+
+                    <button type="button" class="module-row" @onclick="@(() => Navigation.NavigateTo("/z-reading"))">
+                        <i class="bi bi-file-earmark-bar-graph module-row-icon"></i>
+                        <div class="module-row-text">
+                            <span class="module-row-title">X-reading &amp; Z-reading</span>
+                            <span class="module-row-desc">Read-only audit snapshots and end-of-day fiscal closing</span>
+                        </div>
+                        <i class="bi bi-chevron-right module-row-chevron"></i>
                     </button>
                 </div>
-            </div>
-        </div>
+            </section>
 
-        <!-- 4 KPI Summary Cards -->
-        <div class="row g-3 mb-4">
-            <!-- Card 1: Cashier -->
-            <div class="col-12 col-sm-6 col-xl-3">
-                <div class="card stat-card shadow-sm border-0 rounded-4 p-3 h-100">
-                    <div class="d-flex justify-content-between align-items-start mb-2">
-                        <span class="stat-label">Current Cashier</span>
-                        <div class="stat-icon-wrap bg-primary-subtle text-primary">
-                            <i class="bi bi-person-badge fs-5"></i>
-                        </div>
-                    </div>
-                    <h4 class="fw-bolder mb-1 text-dark text-truncate" title="@Session.Username">@Session.Username</h4>
-                    <div class="d-flex align-items-center gap-2 mt-auto pt-2">
-                        <span class="badge bg-primary text-white rounded-pill px-2.5 py-1 font-monospace">@Session.Role</span>
-                        <span class="text-muted small">@Session.Terminal?.BranchCode</span>
-                    </div>
+            <aside class="dashboard-panel">
+                <div class="panel-heading">
+                    <h2 class="panel-title">Terminal registration</h2>
+                    <span class="badge bg-secondary">@(Session.Terminal?.BusinessType ?? "FNB")</span>
                 </div>
-            </div>
 
-            <!-- Card 2: Shift -->
-            <div class="col-12 col-sm-6 col-xl-3">
-                <div class="card stat-card shadow-sm border-0 rounded-4 p-3 h-100 clickable-card" @onclick="@(() => Navigation.NavigateTo("/my-shift"))">
-                    <div class="d-flex justify-content-between align-items-start mb-2">
-                        <span class="stat-label">Active Shift</span>
-                        <div class="stat-icon-wrap bg-success-subtle text-success">
-                            <i class="bi bi-clock-history fs-5"></i>
-                        </div>
+                <dl class="terminal-meta-list">
+                    <div class="terminal-meta-row">
+                        <dt>Branch</dt>
+                        <dd>@(Session.Terminal?.BranchName ?? "Main outlet") (@(Session.Terminal?.BranchCode ?? "—"))</dd>
                     </div>
-                    <h4 class="fw-bolder mb-1 text-success">Open</h4>
-                    <div class="d-flex justify-content-between align-items-center mt-auto pt-2">
-                        <span class="text-muted small">Ready for transactions</span>
-                        <span class="badge bg-light text-secondary border small">View Shift →</span>
+                    <div class="terminal-meta-row">
+                        <dt>Terminal</dt>
+                        <dd class="font-monospace">@(Session.Terminal?.TerminalName ?? "POS-01")</dd>
                     </div>
-                </div>
-            </div>
-
-            <!-- Card 3: Terminal & Connectivity -->
-            <div class="col-12 col-sm-6 col-xl-3">
-                <div class="card stat-card shadow-sm border-0 rounded-4 p-3 h-100">
-                    <div class="d-flex justify-content-between align-items-start mb-2">
-                        <span class="stat-label">Terminal Status</span>
-                        <button class="btn btn-sm btn-outline-secondary py-0 px-2 rounded-2" @onclick="ManualSyncAsync" disabled="@_isSyncing" title="Upload pending sales and refresh latest menu, prices, and settings">
-                            @if (_isSyncing)
-                            {
-                                <span class="spinner-border spinner-border-sm" role="status"></span>
-                            }
-                            else
-                            {
-                                <i class="bi bi-arrow-repeat"></i> <span class="small">Update Menu &amp; Sales</span>
-                            }
-                        </button>
+                    <div class="terminal-meta-row">
+                        <dt>Tax classification</dt>
+                        <dd>@(Session.Terminal?.BranchTaxType ?? "VAT-Registered")</dd>
                     </div>
-                    <h4 class="fw-bolder mb-1">
-                        @if (_isSyncing || _processingCount > 0)
-                        {
-                            <span class="text-primary">SYNCING</span>
-                        }
-                        else if (_conflictedCount > 0)
-                        {
-                            <span class="text-danger" title="@(_lastErrorMessage ?? "Sync attention required")">NEEDS ATTENTION</span>
-                        }
-                        else if (_connectivityState == TerminalConnectivityState.OnlineAndHealthy)
-                        {
-                            <span class="text-success">ONLINE</span>
-                        }
-                        else
-                        {
-                            <span class="text-warning">OFFLINE</span>
-                        }
-                    </h4>
-                    <div class="small text-muted d-flex justify-content-between align-items-center mt-auto pt-2">
-                        <span>
-                            Pending: <strong>@_pendingCount</strong>
-                            @if (_conflictedCount > 0)
-                            {
-                                <span class="text-danger ms-1" title="@_lastErrorMessage">(@_conflictedCount failed)</span>
-                            }
-                        </span>
-                        <span class="text-muted" style="font-size: 0.72rem;">Last: @POS.Shared.Services.BusinessDayClock.FormatManila(_lastSuccessfulSync, "hh:mm tt", "None")</span>
+                    <div class="terminal-meta-row">
+                        <dt>BIR PTU</dt>
+                        <dd class="font-monospace">@(Session.Terminal?.PTUNumber ?? "N/A")</dd>
                     </div>
-                </div>
-            </div>
-
-            <!-- Card 4: Held Sales -->
-            <div class="col-12 col-sm-6 col-xl-3">
-                <div class="card stat-card shadow-sm border-0 rounded-4 p-3 h-100 clickable-card" @onclick="@(() => Navigation.NavigateTo("/held-sales"))">
-                    <div class="d-flex justify-content-between align-items-start mb-2">
-                        <span class="stat-label">Parked Orders</span>
-                        <div class="stat-icon-wrap bg-warning-subtle text-warning">
-                            <i class="bi bi-pause-circle fs-5"></i>
-                        </div>
+                    <div class="terminal-meta-row">
+                        <dt>BIR MIN</dt>
+                        <dd class="font-monospace">@(Session.Terminal?.MINNumber ?? "N/A")</dd>
                     </div>
-                    <h4 class="fw-bolder mb-1 text-dark">@_heldCount @(_heldCount == 1 ? "Ticket" : "Tickets")</h4>
-                    <div class="d-flex justify-content-between align-items-center mt-auto pt-2">
-                        <span class="text-muted small">Held sales waiting</span>
-                        <span class="badge bg-light text-secondary border small">Resume →</span>
+                    <div class="terminal-meta-row">
+                        <dt>Serial number</dt>
+                        <dd class="font-monospace">@(Session.Terminal?.SerialNumber ?? "N/A")</dd>
                     </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Quick Operational Actions Grid -->
-        @{
-            var actionColClass = Session.CanViewTransactionHistory ? "col-12 col-md-6 col-xl-3" : "col-12 col-md-4";
-        }
-        <h6 class="fw-bold text-uppercase text-secondary small mb-3 letter-spacing-1">Operations Hub</h6>
-        <div class="row g-3 mb-4">
-            <div class="@actionColClass">
-                <div class="action-tile p-3 rounded-4 bg-white border shadow-sm h-100 d-flex align-items-center gap-3"
-                     role="button" tabindex="0" @onclick="@(() => Navigation.NavigateTo("/new-sale"))">
-                    <div class="action-icon-wrap bg-primary text-white shadow-sm">
-                        <i class="bi bi-cart3 fs-4"></i>
-                    </div>
-                    <div>
-                        <h6 class="fw-bold mb-0 text-dark">New Sale</h6>
-                        <small class="text-muted">Register customer orders</small>
-                    </div>
-                </div>
-            </div>
-
-            <div class="@actionColClass">
-                <div class="action-tile p-3 rounded-4 bg-white border shadow-sm h-100 d-flex align-items-center gap-3"
-                     role="button" tabindex="0" @onclick="@(() => Navigation.NavigateTo("/held-sales"))">
-                    <div class="action-icon-wrap bg-warning text-dark shadow-sm">
-                        <i class="bi bi-pause-circle fs-4"></i>
-                    </div>
-                    <div>
-                        <h6 class="fw-bold mb-0 text-dark">Held Sales</h6>
-                        <small class="text-muted">Resume parked orders</small>
-                    </div>
-                </div>
-            </div>
-
-            @if (Session.CanViewTransactionHistory)
-            {
-                <div class="@actionColClass">
-                    <div class="action-tile p-3 rounded-4 bg-white border shadow-sm h-100 d-flex align-items-center gap-3"
-                         role="button" tabindex="0" @onclick="@(() => Navigation.NavigateTo("/transactions"))">
-                        <div class="action-icon-wrap bg-info text-dark shadow-sm">
-                            <i class="bi bi-receipt fs-4"></i>
-                        </div>
-                        <div>
-                            <h6 class="fw-bold mb-0 text-dark">Transactions</h6>
-                            <small class="text-muted">Receipts, reprints & returns</small>
-                        </div>
-                    </div>
-                </div>
-            }
-
-            <div class="@actionColClass">
-                <div class="action-tile p-3 rounded-4 bg-white border shadow-sm h-100 d-flex align-items-center gap-3"
-                     role="button" tabindex="0" @onclick="@(() => Navigation.NavigateTo("/cash-drawer"))">
-                    <div class="action-icon-wrap bg-success text-white shadow-sm">
-                        <i class="bi bi-cash-stack fs-4"></i>
-                    </div>
-                    <div>
-                        <h6 class="fw-bold mb-0 text-dark">Cash Drawer</h6>
-                        <small class="text-muted">Float, drops & cash movements</small>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Terminal System Details Card -->
-        <div class="card border-0 shadow-sm rounded-4 p-3 bg-white">
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
-                <div class="d-flex align-items-center gap-3">
-                    <div class="terminal-badge-wrap bg-light text-secondary rounded-3 p-2">
-                        <i class="bi bi-display fs-4"></i>
-                    </div>
-                    <div>
-                        <h6 class="fw-bold text-dark mb-0">Terminal Information</h6>
-                        <small class="text-muted">
-                            PTU: @(Session.Terminal?.PTUNumber ?? "N/A") • MIN: @(Session.Terminal?.MINNumber ?? "N/A") • Serial: @(Session.Terminal?.SerialNumber ?? "N/A")
-                        </small>
-                    </div>
-                </div>
-                <div class="d-flex align-items-center gap-2">
-                    <span class="badge bg-light text-dark border px-3 py-2 rounded-3">
-                        <i class="bi bi-building me-1"></i> @(Session.Terminal?.BranchName ?? "Main Outlet")
-                    </span>
-                    <span class="badge bg-light text-dark border px-3 py-2 rounded-3">
-                        <i class="bi bi-tag me-1"></i> @(Session.Terminal?.BusinessType ?? "FNB")
-                    </span>
-                </div>
-            </div>
+                </dl>
+            </aside>
         </div>
     </div>
 }
-
-<style>
-    .pos-loading-screen {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        min-height: 80vh;
-        color: var(--pos-text-secondary, #94a3b8);
-    }
-
-    .pos-dashboard-container {
-        width: 100%;
-        max-width: 100%;
-        box-sizing: border-box;
-    }
-
-    .dashboard-hero-card {
-        background-color: var(--pos-bg-card, #1e293b);
-        border: 1px solid var(--pos-border-color, #334155);
-        border-radius: var(--pos-radius-xl, 1.5rem);
-        box-shadow: var(--pos-shadow-card, 0 25px 50px -12px rgba(0, 0, 0, 0.5));
-    }
-
-    .hero-status-badge {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.4rem;
-        background-color: var(--pos-success-bg, rgba(16, 185, 129, 0.15));
-        color: var(--pos-success-text, #6ee7b7);
-        border: 1px solid var(--pos-success-border, rgba(16, 185, 129, 0.4));
-        font-size: 0.75rem;
-        font-weight: 600;
-        padding: 0.2rem 0.65rem;
-        border-radius: 9999px;
-        letter-spacing: 0.01em;
-    }
-
-    .hero-status-dot {
-        width: 7px;
-        height: 7px;
-        border-radius: 50%;
-        background-color: #10b981;
-        display: inline-block;
-        box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.3);
-    }
-
-    .hero-title {
-        font-size: 1.5rem;
-        font-weight: 800;
-        color: var(--pos-text-primary, #f8fafc);
-        letter-spacing: -0.02em;
-    }
-
-    .hero-subtitle {
-        font-size: 0.9rem;
-        color: var(--pos-text-secondary, #94a3b8);
-    }
-
-    .hero-btn {
-        background: var(--pos-primary-gradient, linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%));
-        color: #ffffff;
-        border: none;
-        border-radius: var(--pos-radius-md, 12px);
-        font-size: 0.95rem;
-        font-weight: 700;
-        padding: 0.65rem 1.45rem;
-        box-shadow: var(--pos-primary-glow, 0 10px 15px -3px rgba(59, 130, 246, 0.4));
-        display: inline-flex;
-        align-items: center;
-        gap: 0.5rem;
-        transition: all 0.15s ease;
-        cursor: pointer;
-    }
-
-    .hero-btn:hover {
-        background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
-        transform: translateY(-2px);
-        box-shadow: 0 12px 20px -4px rgba(59, 130, 246, 0.5) !important;
-        color: #ffffff;
-    }
-
-    .hero-btn:active {
-        transform: scale(0.98);
-    }
-
-    .stat-card {
-        transition: transform 0.15s ease, box-shadow 0.15s ease;
-        background-color: var(--pos-bg-card, #1e293b) !important;
-        border: 1px solid var(--pos-border-color, #334155) !important;
-        border-radius: var(--pos-radius-lg, 1rem) !important;
-        box-shadow: var(--pos-shadow-sm) !important;
-    }
-
-    .stat-label {
-        font-size: 0.74rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-        color: var(--pos-text-secondary, #94a3b8);
-    }
-
-    .stat-icon-wrap {
-        width: 38px;
-        height: 38px;
-        border-radius: 10px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        background: var(--pos-bg-surface, #0f172a);
-    }
-
-    .clickable-card {
-        cursor: pointer;
-    }
-
-    .clickable-card:hover {
-        transform: translateY(-2px);
-        box-shadow: var(--pos-shadow-lg) !important;
-        border-color: var(--pos-border-light, #475569) !important;
-    }
-
-    .action-tile {
-        cursor: pointer;
-        background-color: var(--pos-bg-card, #1e293b) !important;
-        border: 1px solid var(--pos-border-color, #334155) !important;
-        border-radius: var(--pos-radius-lg, 1rem) !important;
-        box-shadow: var(--pos-shadow-sm) !important;
-        transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
-    }
-
-    .action-tile:hover {
-        transform: translateY(-2px);
-        box-shadow: var(--pos-shadow-lg) !important;
-        border-color: var(--pos-primary, #3b82f6) !important;
-        background-color: var(--pos-bg-surface-hover, #334155) !important;
-    }
-
-    .action-icon-wrap {
-        width: 48px;
-        height: 48px;
-        border-radius: 12px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        flex-shrink: 0;
-    }
-
-    .terminal-badge-wrap {
-        width: 44px;
-        height: 44px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        background: var(--pos-bg-surface, #0f172a);
-    }
-</style>

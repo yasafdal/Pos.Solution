@@ -217,9 +217,9 @@ public sealed class WindowsReceiptPrinter : IReceiptPrinter
         {
             height += 24d;
         }
-        int itemCount = CountOccurrences(html, "class=\"item-block\"");
-        height += itemCount * 12d;
-        int modCount = CountOccurrences(html, "class=\"modifier-line\"");
+        int itemCount = CountOccurrences(html, "class=\"item-row\"");
+        height += itemCount * 10d;
+        int modCount = CountOccurrences(html, "class=\"modifier-row\"");
         height += modCount * 5d;
         int payCount = CountOccurrences(html, "Payment:");
         height += payCount * 8d;

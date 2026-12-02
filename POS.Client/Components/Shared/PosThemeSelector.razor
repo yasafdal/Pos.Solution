@@ -1,0 +1,147 @@
+@inject PosThemeService ThemeService
+@inject IJSRuntime Js
+@implements IDisposable
+
+@if (Compact)
+{
+    <div class="pos-theme-compact-wrap">
+        <div class="pos-theme-segmented pos-theme-desktop" role="group" aria-label="Appearance theme">
+            <button type="button"
+                    class="pos-theme-btn @(ThemeService.Preference == PosThemePreference.Light ? "active" : "")"
+                    @onclick="() => SelectThemeAsync(PosThemePreference.Light)"
+                    title="Light mode (Day)"
+                    aria-label="Light mode"
+                    aria-pressed="@(ThemeService.Preference == PosThemePreference.Light ? "true" : "false")">
+                <i class="bi bi-sun"></i>
+                @if (ShowCompactLabels)
+                {
+                    <span>Light</span>
+                }
+            </button>
+            <button type="button"
+                    class="pos-theme-btn @(ThemeService.Preference == PosThemePreference.Dark ? "active" : "")"
+                    @onclick="() => SelectThemeAsync(PosThemePreference.Dark)"
+                    title="Dark mode (Night)"
+                    aria-label="Dark mode"
+                    aria-pressed="@(ThemeService.Preference == PosThemePreference.Dark ? "true" : "false")">
+                <i class="bi bi-moon-stars"></i>
+                @if (ShowCompactLabels)
+                {
+                    <span>Dark</span>
+                }
+            </button>
+            <button type="button"
+                    class="pos-theme-btn @(ThemeService.Preference == PosThemePreference.System ? "active" : "")"
+                    @onclick="() => SelectThemeAsync(PosThemePreference.System)"
+                    title="@($"System default ({ThemeService.SystemThemeLabel})")"
+                    aria-label="System default theme"
+                    aria-pressed="@(ThemeService.Preference == PosThemePreference.System ? "true" : "false")">
+                <i class="bi bi-circle-half"></i>
+                @if (ShowCompactLabels)
+                {
+                    <span>System</span>
+                }
+            </button>
+        </div>
+
+        <button type="button"
+                class="pos-theme-cycle-btn pos-theme-mobile"
+                @onclick="CycleThemeAsync"
+                title="@CurrentThemeSummary"
+                aria-label="@CurrentThemeSummary">
+            <i class="bi @CurrentThemeIcon"></i>
+        </button>
+    </div>
+}
+else
+{
+    <div class="pos-theme-panel">
+        <div class="pos-segmented w-100" role="group" aria-label="Appearance theme">
+            <button type="button"
+                    class="pos-segmented-btn flex-fill @(ThemeService.Preference == PosThemePreference.Light ? "active" : "")"
+                    @onclick="() => SelectThemeAsync(PosThemePreference.Light)"
+                    aria-pressed="@(ThemeService.Preference == PosThemePreference.Light ? "true" : "false")">
+                <i class="bi bi-sun"></i>
+                <span>Light</span>
+            </button>
+            <button type="button"
+                    class="pos-segmented-btn flex-fill @(ThemeService.Preference == PosThemePreference.Dark ? "active" : "")"
+                    @onclick="() => SelectThemeAsync(PosThemePreference.Dark)"
+                    aria-pressed="@(ThemeService.Preference == PosThemePreference.Dark ? "true" : "false")">
+                <i class="bi bi-moon-stars"></i>
+                <span>Dark</span>
+            </button>
+            <button type="button"
+                    class="pos-segmented-btn flex-fill @(ThemeService.Preference == PosThemePreference.System ? "active" : "")"
+                    @onclick="() => SelectThemeAsync(PosThemePreference.System)"
+                    aria-pressed="@(ThemeService.Preference == PosThemePreference.System ? "true" : "false")">
+                <i class="bi bi-circle-half"></i>
+                <span>System</span>
+            </button>
+        </div>
+        @if (ShowCaption)
+        {
+            <div class="pos-theme-caption">
+                @if (ThemeService.Preference == PosThemePreference.System)
+                {
+                    <span>Following device theme (<strong>@ThemeService.SystemThemeLabel</strong>)</span>
+                }
+                else
+                {
+                    <span>Active mode: <strong>@(ThemeService.Preference == PosThemePreference.Light ? "Light (Day)" : "Dark (Night)")</strong></span>
+                }
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public bool Compact { get; set; }
+    [Parameter] public bool ShowCompactLabels { get; set; }
+    [Parameter] public bool ShowCaption { get; set; } = true;
+
+    private string CurrentThemeIcon => ThemeService.Preference switch
+    {
+        PosThemePreference.Light => "bi-sun",
+        PosThemePreference.Dark => "bi-moon-stars",
+        _ => "bi-circle-half"
+    };
+
+    private string CurrentThemeSummary => ThemeService.Preference switch
+    {
+        PosThemePreference.Light => "Theme: Light (tap to switch)",
+        PosThemePreference.Dark => "Theme: Dark (tap to switch)",
+        _ => $"Theme: System ({ThemeService.SystemThemeLabel}) — tap to switch"
+    };
+
+    protected override void OnInitialized()
+    {
+        ThemeService.OnChange += HandleThemeChanged;
+    }
+
+    private void HandleThemeChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private async Task SelectThemeAsync(PosThemePreference preference)
+    {
+        await ThemeService.SetPreferenceAsync(preference, Js);
+    }
+
+    private Task CycleThemeAsync()
+    {
+        var next = ThemeService.Preference switch
+        {
+            PosThemePreference.System => PosThemePreference.Light,
+            PosThemePreference.Light => PosThemePreference.Dark,
+            _ => PosThemePreference.System
+        };
+        return SelectThemeAsync(next);
+    }
+
+    public void Dispose()
+    {
+        ThemeService.OnChange -= HandleThemeChanged;
+    }
+}

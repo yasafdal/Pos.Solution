@@ -10,24 +10,20 @@
 @inject IOutletService OutletService
 @inject SweetAlertService Swal
 
-<PageTitle>Terminal Licensing &amp; Security - POS Admin</PageTitle>
+<PageTitle>Terminal Licensing — AGRES</PageTitle>
 
-<div class="w-100 py-2">
-    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-3 mb-3">
+<div class="agres-page">
+    <div class="agres-page-header">
         <div>
-            <h2 class="fw-bolder mb-1 text-dark" style="letter-spacing: -0.5px;">
-                <i class="bi bi-shield-lock-fill text-primary me-2"></i>Terminal Licensing &amp; Security
-            </h2>
-            <span class="text-secondary" style="font-size: 0.95rem;">
-                Manage configurable-duration cryptographically signed POS terminal licenses, hardware device bindings, renewals, and security audit logs
-            </span>
+            <h1>Terminal Licensing &amp; Security</h1>
+            <p class="agres-page-subtitle">Manage cryptographically signed POS terminal licenses, device bindings, renewals, and security audit logs.</p>
         </div>
-        <div class="d-flex gap-2">
-            <button class="btn btn-primary rounded px-3 py-2 fw-semibold shadow-sm" @onclick="OpenIssuePickerModal" disabled="@isLoading">
-                <i class="bi bi-plus-circle me-1"></i> Issue License
-            </button>
-            <button class="btn btn-outline-secondary rounded px-3 py-2 fw-semibold shadow-sm" @onclick="LoadAllDataAsync" disabled="@isLoading">
+        <div class="agres-page-actions">
+            <button type="button" class="btn btn-outline-secondary" @onclick="LoadAllDataAsync" disabled="@isLoading">
                 <i class="bi bi-arrow-clockwise me-1"></i> Refresh
+            </button>
+            <button type="button" class="btn btn-primary" @onclick="OpenIssuePickerModal" disabled="@isLoading">
+                <i class="bi bi-plus-lg me-1"></i> Issue License
             </button>
         </div>
     </div>
@@ -35,351 +31,370 @@
     <!-- Summary KPI Cards -->
     <div class="row g-3 mb-3">
         <div class="col-6 col-md-3">
-            <div class="p-3 bg-white border rounded shadow-sm">
-                <div class="text-secondary small fw-semibold">Total Registered Terminals</div>
-                <div class="fs-4 fw-bold text-dark">@licenses.Count</div>
+            <div class="agres-kpi-card">
+                <div class="agres-kpi-label">Registered terminals</div>
+                <div class="agres-kpi-value">@licenses.Count</div>
             </div>
         </div>
         <div class="col-6 col-md-3">
-            <div class="p-3 bg-white border rounded shadow-sm">
-                <div class="text-secondary small fw-semibold">Active &amp; Verified</div>
-                <div class="fs-4 fw-bold text-success">@licenses.Count(l => l.EffectiveStatus == LicenseStatusConstants.Active && l.IsSignatureValid)</div>
+            <div class="agres-kpi-card">
+                <div class="agres-kpi-label">Active &amp; verified</div>
+                <div class="agres-kpi-value text-success">@licenses.Count(l => l.EffectiveStatus == LicenseStatusConstants.Active && l.IsSignatureValid)</div>
             </div>
         </div>
         <div class="col-6 col-md-3">
-            <div class="p-3 bg-white border rounded shadow-sm">
-                <div class="text-secondary small fw-semibold">Expiring Soon (&le;90 Days)</div>
-                <div class="fs-4 fw-bold text-warning">@licenses.Count(l => l.EffectiveStatus == LicenseStatusConstants.ExpiringSoon)</div>
+            <div class="agres-kpi-card">
+                <div class="agres-kpi-label">Expiring soon (&le;90d)</div>
+                <div class="agres-kpi-value text-warning">@licenses.Count(l => l.EffectiveStatus == LicenseStatusConstants.ExpiringSoon)</div>
             </div>
         </div>
         <div class="col-6 col-md-3">
-            <div class="p-3 bg-white border rounded shadow-sm">
-                <div class="text-secondary small fw-semibold">Restricted / Attention</div>
-                <div class="fs-4 fw-bold text-danger">@licenses.Count(l => !l.IsSignatureValid || l.EffectiveStatus is LicenseStatusConstants.Expired or LicenseStatusConstants.Revoked or LicenseStatusConstants.Suspended or LicenseStatusConstants.ValidationRequired)</div>
+            <div class="agres-kpi-card">
+                <div class="agres-kpi-label">Restricted / attention</div>
+                <div class="agres-kpi-value text-danger">@licenses.Count(l => !l.IsSignatureValid || l.EffectiveStatus is LicenseStatusConstants.Expired or LicenseStatusConstants.Revoked or LicenseStatusConstants.Suspended or LicenseStatusConstants.ValidationRequired)</div>
             </div>
         </div>
     </div>
 
     <!-- Navigation Tabs -->
-    <ul class="nav nav-tabs mb-3">
-        <li class="nav-item">
-            <button type="button" class="nav-link @(activeTab == "LICENSES" ? "active fw-bold" : "")" @onclick='() => SwitchTab("LICENSES")'>
-                <i class="bi bi-key-fill me-1"></i> Terminal Licenses (@FilteredLicenses.Count())
-            </button>
-        </li>
-        <li class="nav-item">
-            <button type="button" class="nav-link @(activeTab == "RENEWALS" ? "active fw-bold" : "")" @onclick='() => SwitchTab("RENEWALS")'>
-                <i class="bi bi-calendar-plus me-1"></i> Renewal History (@renewalHistory.Count)
-            </button>
-        </li>
-        <li class="nav-item">
-            <button type="button" class="nav-link @(activeTab == "DEVICES" ? "active fw-bold" : "")" @onclick='() => SwitchTab("DEVICES")'>
-                <i class="bi bi-hdd-network me-1"></i> Device Binding History (@deviceHistory.Count)
-            </button>
-        </li>
-        <li class="nav-item">
-            <button type="button" class="nav-link @(activeTab == "AUDIT" ? "active fw-bold" : "")" @onclick='() => SwitchTab("AUDIT")'>
-                <i class="bi bi-journal-code me-1"></i> Security Audit Logs (@auditLogs.Count)
-            </button>
-        </li>
-    </ul>
+    <div class="agres-tabs mb-3">
+        <button type="button" class="agres-tab-btn @(activeTab == "LICENSES" ? "active" : "")" @onclick='() => SwitchTab("LICENSES")'>
+            <i class="bi bi-key me-1"></i> Terminal Licenses <span class="agres-tab-count">@FilteredLicenses.Count()</span>
+        </button>
+        <button type="button" class="agres-tab-btn @(activeTab == "RENEWALS" ? "active" : "")" @onclick='() => SwitchTab("RENEWALS")'>
+            <i class="bi bi-calendar-plus me-1"></i> Renewal History <span class="agres-tab-count">@renewalHistory.Count</span>
+        </button>
+        <button type="button" class="agres-tab-btn @(activeTab == "DEVICES" ? "active" : "")" @onclick='() => SwitchTab("DEVICES")'>
+            <i class="bi bi-hdd-network me-1"></i> Device Bindings <span class="agres-tab-count">@deviceHistory.Count</span>
+        </button>
+        <button type="button" class="agres-tab-btn @(activeTab == "AUDIT" ? "active" : "")" @onclick='() => SwitchTab("AUDIT")'>
+            <i class="bi bi-journal-code me-1"></i> Security Audit <span class="agres-tab-count">@auditLogs.Count</span>
+        </button>
+    </div>
 
     @if (activeTab == "LICENSES")
     {
         <!-- Filter Row -->
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 bg-white p-3 border rounded shadow-sm">
-            <div class="d-flex flex-wrap align-items-center gap-2">
-                <select class="form-select form-select-sm" style="width: 180px;" value="@selectedBranchFilter" @onchange="OnBranchFilterChanged">
-                    <option value="0">All Branches</option>
-                    @foreach (var b in branches)
-                    {
-                        <option value="@b.BranchId">@b.Name (@b.Code)</option>
-                    }
-                </select>
+        <div class="agres-filter-bar mb-3">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <select class="form-select form-select-sm" style="width: 180px;" value="@selectedBranchFilter" @onchange="OnBranchFilterChanged">
+                        <option value="0">All Branches</option>
+                        @foreach (var b in branches)
+                        {
+                            <option value="@b.BranchId">@b.Name (@b.Code)</option>
+                        }
+                    </select>
 
-                <select class="form-select form-select-sm" style="width: 180px;" @bind="selectedOutletFilter">
-                    <option value="0">All Outlets</option>
-                    @foreach (var o in FilteredOutlets)
-                    {
-                        <option value="@o.OutletId">@o.Name</option>
-                    }
-                </select>
+                    <select class="form-select form-select-sm" style="width: 180px;" @bind="selectedOutletFilter">
+                        <option value="0">All Outlets</option>
+                        @foreach (var o in FilteredOutlets)
+                        {
+                            <option value="@o.OutletId">@o.Name</option>
+                        }
+                    </select>
 
-                <select class="form-select form-select-sm" style="width: 190px;" @bind="selectedStatusFilter">
-                    <option value="">All License Statuses</option>
-                    <option value="@LicenseStatusConstants.Active">ACTIVE</option>
-                    <option value="@LicenseStatusConstants.ExpiringSoon">EXPIRING_SOON (&le;90d)</option>
-                    <option value="@LicenseStatusConstants.Expired">EXPIRED</option>
-                    <option value="@LicenseStatusConstants.Suspended">SUSPENDED</option>
-                    <option value="@LicenseStatusConstants.Revoked">REVOKED</option>
-                    <option value="@LicenseStatusConstants.PendingActivation">PENDING_ACTIVATION</option>
-                    <option value="@LicenseStatusConstants.ValidationRequired">VALIDATION_REQUIRED</option>
-                </select>
+                    <select class="form-select form-select-sm" style="width: 195px;" @bind="selectedStatusFilter">
+                        <option value="">All Statuses</option>
+                        <option value="@LicenseStatusConstants.Active">Active</option>
+                        <option value="@LicenseStatusConstants.ExpiringSoon">Expiring Soon (&le;90d)</option>
+                        <option value="@LicenseStatusConstants.Expired">Expired</option>
+                        <option value="@LicenseStatusConstants.Suspended">Suspended</option>
+                        <option value="@LicenseStatusConstants.Revoked">Revoked</option>
+                        <option value="@LicenseStatusConstants.PendingActivation">Pending Activation</option>
+                        <option value="@LicenseStatusConstants.ValidationRequired">Validation Required</option>
+                    </select>
 
-                <input type="date" class="form-control form-control-sm" style="width: 160px;" title="Filter Expiring On or Before Date" @bind="expiresBeforeFilter" />
-            </div>
+                    <input type="date" class="form-control form-control-sm" style="width: 160px;" title="Filter Expiring On or Before Date" @bind="expiresBeforeFilter" />
+                </div>
 
-            <div class="position-relative" style="width: 260px;">
-                <input type="search" class="form-control form-control-sm"
-                       placeholder="Search terminal, license key, device..."
-                       @bind="searchQuery"
-                       @bind:event="oninput" />
+                <div class="agres-search-box" style="width: 270px;">
+                    <i class="bi bi-search"></i>
+                    <input type="search" class="form-control form-control-sm"
+                           placeholder="Search terminal, license key, device..."
+                           @bind="searchQuery"
+                           @bind:event="oninput" />
+                </div>
             </div>
         </div>
 
-        <div class="table-responsive bg-white border rounded shadow-sm">
-            <table class="table table-hover align-middle mb-0">
-                <thead class="table-light">
-                    <tr>
-                        <th>Terminal</th>
-                        <th>Branch / Outlet</th>
-                        <th>License Key &amp; Env</th>
-                        <th>Bound Device ID</th>
-                        <th>Activated</th>
-                        <th>Duration &amp; Expires</th>
-                        <th>Remaining</th>
-                        <th>Status &amp; Signature</th>
-                        <th class="text-end">Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @if (!FilteredLicenses.Any())
-                    {
+        <div class="agres-table-card">
+            <div class="table-responsive">
+                <table class="table agres-table table-hover align-middle mb-0">
+                    <thead>
                         <tr>
-                            <td colspan="9" class="text-center py-4 text-muted">No terminal licenses match the selected filters.</td>
+                            <th>Terminal</th>
+                            <th>Branch / Outlet</th>
+                            <th>License Key &amp; Env</th>
+                            <th>Bound Device ID</th>
+                            <th>Activated</th>
+                            <th>Duration &amp; Expires</th>
+                            <th class="text-end">Remaining</th>
+                            <th>Status &amp; Signature</th>
+                            <th class="text-end">Actions</th>
                         </tr>
-                    }
-                    @foreach (var item in FilteredLicenses)
-                    {
-                        <tr>
-                            <td>
-                                <div class="fw-bold text-dark">@item.TerminalName</div>
-                                <small class="font-monospace text-secondary">@item.TerminalCode (#@item.TerminalId)</small>
-                            </td>
-                            <td>
-                                <div class="fw-semibold">@item.BranchName</div>
-                                <small class="text-secondary">@item.OutletName</small>
-                            </td>
-                            <td>
-                                <div class="font-monospace small fw-bold">@item.LicenseKey</div>
-                                <span class="badge bg-light text-dark border">@item.EnvironmentType</span>
-                                <span class="badge bg-secondary-subtle text-secondary">v@(item.LicenseVersion)</span>
-                            </td>
-                            <td>
-                                @if (!string.IsNullOrWhiteSpace(item.DeviceId))
-                                {
-                                    <span class="font-monospace small text-primary">@item.DeviceId</span>
-                                }
-                                else
-                                {
-                                    <span class="text-muted small">Unbound</span>
-                                }
-                            </td>
-                            <td class="small">
-                                @(item.ActivatedAtUtc.HasValue ? BusinessDayClock.FormatManila(item.ActivatedAtUtc.Value, "yyyy-MM-dd") : "—")
-                            </td>
-                            <td class="small">
-                                @{
-                                    var curDurVal = item.DurationValue > 0 ? item.DurationValue : (item.DurationYears > 0 ? item.DurationYears : 5);
-                                    var curDurUnit = string.IsNullOrWhiteSpace(item.DurationUnit) ? LicenseDurationUnitConstants.Years : item.DurationUnit;
-                                }
-                                <div class="fw-semibold text-dark">
-                                    @(item.ExpiresAtUtc.HasValue ? BusinessDayClock.FormatManila(item.ExpiresAtUtc.Value, "yyyy-MM-dd") : "—")
-                                </div>
-                                <div class="text-muted" style="font-size: 0.78rem;">
-                                    @LicenseCryptoService.FormatDurationLabel(curDurVal, curDurUnit)
-                                    @if (item.RenewalCount > 0)
+                    </thead>
+                    <tbody>
+                        @if (!FilteredLicenses.Any())
+                        {
+                            <tr>
+                                <td colspan="9" class="text-center py-4 text-secondary">No terminal licenses match the selected filters.</td>
+                            </tr>
+                        }
+                        @foreach (var item in FilteredLicenses)
+                        {
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold text-dark">@item.TerminalName</div>
+                                    <small class="agres-mono text-secondary">@item.TerminalCode (#@item.TerminalId)</small>
+                                </td>
+                                <td>
+                                    <div class="fw-semibold">@item.BranchName</div>
+                                    <small class="text-secondary">@item.OutletName</small>
+                                </td>
+                                <td>
+                                    <div class="agres-mono small fw-semibold">@item.LicenseKey</div>
+                                    <span class="agres-status is-neutral">@item.EnvironmentType</span>
+                                    <span class="agres-status is-neutral ms-1">v@(item.LicenseVersion)</span>
+                                </td>
+                                <td>
+                                    @if (!string.IsNullOrWhiteSpace(item.DeviceId))
                                     {
-                                        <span class="badge bg-success-subtle text-success border border-success-subtle ms-1">@item.RenewalCount renewal@(item.RenewalCount == 1 ? "" : "s")</span>
+                                        <span class="agres-mono small text-primary">@item.DeviceId</span>
                                     }
-                                </div>
-                            </td>
-                            <td>
-                                @if (item.RemainingDays.HasValue)
-                                {
-                                    <span class="fw-bold @(item.RemainingDays <= 0 ? "text-danger" : item.RemainingDays <= 90 ? "text-warning" : "text-success")">
-                                        @item.RemainingDays.Value d
-                                    </span>
-                                }
-                                else
-                                {
-                                    <span class="text-muted">—</span>
-                                }
-                            </td>
-                            <td>
-                                <span class="badge @GetBadgeClass(item.EffectiveStatus)">@item.EffectiveStatus</span>
-                                @if (!item.IsSignatureValid)
-                                {
-                                    <span class="badge bg-danger ms-1" title="Database record failed ECDSA P-256 signature verification">TAMPERED</span>
-                                }
-                            </td>
-                            <td class="text-end">
-                                <div class="btn-group btn-group-sm">
-                                    <button type="button" class="btn btn-outline-primary" title="Issue / Configure License" @onclick="() => OpenIssueModal(item)">
-                                        Issue
-                                    </button>
-                                    @if (item.LicenseKey != "UNISSUED")
+                                    else
                                     {
-                                        <button type="button" class="btn btn-outline-secondary" title="View License Details & Renewal History" @onclick="() => OpenDetailsModal(item)">
-                                            Details
-                                        </button>
-                                        <button type="button" class="btn btn-outline-success" title="Renew License" @onclick="() => OpenRenewModal(item)">
-                                            Renew
-                                        </button>
-                                        <button type="button" class="btn btn-outline-info" title="Replace or Deactivate Hardware Device" @onclick="() => OpenReplaceDeviceModal(item)">
-                                            Device
-                                        </button>
-                                        @if (item.LicenseStatus == LicenseStatusConstants.Suspended || item.LicenseStatus == LicenseStatusConstants.Revoked)
-                                        {
-                                            <button type="button" class="btn btn-outline-secondary" title="Reactivate License" @onclick="() => OpenStatusModal(item, LicenseStatusConstants.Active)">
-                                                Reactivate
-                                            </button>
-                                        }
-                                        else
-                                        {
-                                            <button type="button" class="btn btn-outline-warning" title="Suspend License" @onclick="() => OpenStatusModal(item, LicenseStatusConstants.Suspended)">
-                                                Suspend
-                                            </button>
-                                        }
-                                        <button type="button" class="btn btn-outline-danger" title="Revoke License" @onclick="() => OpenStatusModal(item, LicenseStatusConstants.Revoked)">
-                                            Revoke
-                                        </button>
+                                        <span class="text-secondary small">Unbound</span>
                                     }
-                                </div>
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
+                                </td>
+                                <td class="small agres-mono">
+                                    @(item.ActivatedAtUtc.HasValue ? BusinessDayClock.FormatManila(item.ActivatedAtUtc.Value, "yyyy-MM-dd") : "—")
+                                </td>
+                                <td class="small">
+                                    @{
+                                        var curDurVal = item.DurationValue > 0 ? item.DurationValue : (item.DurationYears > 0 ? item.DurationYears : 5);
+                                        var curDurUnit = string.IsNullOrWhiteSpace(item.DurationUnit) ? LicenseDurationUnitConstants.Years : item.DurationUnit;
+                                    }
+                                    <div class="fw-semibold text-dark agres-mono">
+                                        @(item.ExpiresAtUtc.HasValue ? BusinessDayClock.FormatManila(item.ExpiresAtUtc.Value, "yyyy-MM-dd") : "—")
+                                    </div>
+                                    <div class="text-secondary" style="font-size: 0.78rem;">
+                                        @LicenseCryptoService.FormatDurationLabel(curDurVal, curDurUnit)
+                                        @if (item.RenewalCount > 0)
+                                        {
+                                            <span class="agres-status is-success ms-1">@item.RenewalCount renewal@(item.RenewalCount == 1 ? "" : "s")</span>
+                                        }
+                                    </div>
+                                </td>
+                                <td class="text-end">
+                                    @if (item.RemainingDays.HasValue)
+                                    {
+                                        <span class="fw-semibold agres-mono @(item.RemainingDays <= 0 ? "text-danger" : item.RemainingDays <= 90 ? "text-warning" : "text-success")">
+                                            @item.RemainingDays.Value d
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-secondary">—</span>
+                                    }
+                                </td>
+                                <td>
+                                    <span class="badge @GetBadgeClass(item.EffectiveStatus)">@item.EffectiveStatus</span>
+                                    @if (!item.IsSignatureValid)
+                                    {
+                                        <span class="badge bg-danger ms-1" title="Database record failed ECDSA P-256 signature verification">TAMPERED</span>
+                                    }
+                                </td>
+                                <td class="text-end text-nowrap">
+                                    <div class="d-inline-flex align-items-center gap-1">
+                                        <button type="button" class="btn btn-sm btn-outline-primary" title="Issue or configure license" @onclick="() => OpenIssueModal(item)">
+                                            Issue
+                                        </button>
+                                        @if (item.LicenseKey != "UNISSUED")
+                                        {
+                                            <button type="button" class="btn btn-sm btn-outline-secondary" title="View license details and renewal history" @onclick="() => OpenDetailsModal(item)">
+                                                Details
+                                            </button>
+                                            <button type="button" class="btn btn-sm btn-outline-secondary" title="Renew license" @onclick="() => OpenRenewModal(item)">
+                                                Renew
+                                            </button>
+                                            <button type="button" class="btn btn-sm btn-outline-secondary" title="Replace or unbind hardware device" @onclick="() => OpenReplaceDeviceModal(item)">
+                                                Device
+                                            </button>
+                                            <span class="border-start ps-2 ms-1 d-inline-flex gap-1">
+                                                @if (item.LicenseStatus == LicenseStatusConstants.Suspended || item.LicenseStatus == LicenseStatusConstants.Revoked)
+                                                {
+                                                    <button type="button" class="btn btn-sm btn-outline-success" title="Reactivate license" @onclick="() => OpenStatusModal(item, LicenseStatusConstants.Active)">
+                                                        Reactivate
+                                                    </button>
+                                                }
+                                                else
+                                                {
+                                                    <button type="button" class="btn btn-sm btn-outline-warning" title="Suspend license" @onclick="() => OpenStatusModal(item, LicenseStatusConstants.Suspended)">
+                                                        Suspend
+                                                    </button>
+                                                }
+                                                <button type="button" class="btn btn-sm btn-outline-danger" title="Revoke license" @onclick="() => OpenStatusModal(item, LicenseStatusConstants.Revoked)">
+                                                    Revoke
+                                                </button>
+                                            </span>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
         </div>
     }
     else if (activeTab == "RENEWALS")
     {
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-            <div class="small text-secondary">
-                Immutable audit log of all terminal license renewals and auditable adjustments.
-            </div>
-            <div class="d-flex align-items-center gap-2">
-                <label class="small fw-semibold text-secondary mb-0">Filter Terminal:</label>
-                <select class="form-select form-select-sm" style="width: 220px;" @bind="renewalFilterTerminalId">
-                    <option value="">All Terminals</option>
-                    @foreach (var term in renewalHistory.Select(x => (x.TerminalId, x.TerminalCode)).Distinct().OrderBy(x => x.TerminalCode))
-                    {
-                        <option value="@term.TerminalId">@term.TerminalCode (#@term.TerminalId)</option>
-                    }
-                </select>
+        <div class="agres-filter-bar mb-3">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div class="small text-secondary">
+                    Immutable audit log of all terminal license renewals and auditable adjustments.
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <label class="small fw-semibold text-secondary mb-0">Terminal:</label>
+                    <select class="form-select form-select-sm" style="width: 220px;" @bind="renewalFilterTerminalId">
+                        <option value="">All Terminals</option>
+                        @foreach (var term in renewalHistory.Select(x => (x.TerminalId, x.TerminalCode)).Distinct().OrderBy(x => x.TerminalCode))
+                        {
+                            <option value="@term.TerminalId">@term.TerminalCode (#@term.TerminalId)</option>
+                        }
+                    </select>
+                </div>
             </div>
         </div>
-        <div class="table-responsive bg-white border rounded shadow-sm">
-            <table class="table table-sm table-hover align-middle mb-0">
-                <thead class="table-light">
-                    <tr>
-                        <th>ID</th>
-                        <th>Renewed At</th>
-                        <th>Terminal</th>
-                        <th>Previous Expiration</th>
-                        <th>Renewal Duration</th>
-                        <th>New Expiration</th>
-                        <th>Version</th>
-                        <th>Renewed By</th>
-                        <th>Reason / Notes</th>
-                        <th>Status</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var r in FilteredRenewalHistory)
-                    {
-                        var rDurVal = r.RenewalDuration;
-                        var rDurUnit = string.IsNullOrWhiteSpace(r.RenewalUnit) ? "YEARS" : r.RenewalUnit;
-                        var rReason = !string.IsNullOrWhiteSpace(r.RenewalReason) ? r.RenewalReason : r.RenewalNotes;
-                        var rStatus = string.IsNullOrWhiteSpace(r.RenewalStatus) ? "APPLIED" : r.RenewalStatus;
+        <div class="agres-table-card">
+            <div class="table-responsive">
+                <table class="table agres-table table-hover align-middle mb-0">
+                    <thead>
                         <tr>
-                            <td class="small text-muted">#@r.RenewalId</td>
-                            <td class="small">@BusinessDayClock.FormatManila(r.RenewedAtUtc, "yyyy-MM-dd hh:mm tt")</td>
-                            <td class="fw-semibold">@r.TerminalCode (#@r.TerminalId)</td>
-                            <td class="small">@(r.PreviousExpiresAtUtc.HasValue ? BusinessDayClock.FormatManila(r.PreviousExpiresAtUtc.Value, "yyyy-MM-dd") : "—")</td>
-                            <td class="small fw-semibold">@(rDurVal > 0 ? LicenseCryptoService.FormatDurationLabel(rDurVal, rDurUnit) : "—")</td>
-                            <td class="small fw-bold text-success">@BusinessDayClock.FormatManila(r.NewExpiresAtUtc, "yyyy-MM-dd")</td>
-                            <td class="small">v@(r.PreviousLicenseVersion) &rarr; v@(r.NewLicenseVersion)</td>
-                            <td class="small">@r.RenewedBy</td>
-                            <td class="small">@rReason</td>
-                            <td>
-                                <span class="badge @(rStatus == "ADJUSTMENT" ? "bg-warning text-dark" : "bg-success-subtle text-success border border-success-subtle")">
-                                    @rStatus
-                                </span>
-                            </td>
+                            <th>ID</th>
+                            <th>Renewed At</th>
+                            <th>Terminal</th>
+                            <th>Previous Expiration</th>
+                            <th>Renewal Duration</th>
+                            <th>New Expiration</th>
+                            <th>Version</th>
+                            <th>Renewed By</th>
+                            <th>Reason / Notes</th>
+                            <th>Status</th>
                         </tr>
-                    }
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody>
+                        @if (!FilteredRenewalHistory.Any())
+                        {
+                            <tr><td colspan="10" class="text-center py-4 text-secondary">No license renewals recorded.</td></tr>
+                        }
+                        @foreach (var r in FilteredRenewalHistory)
+                        {
+                            var rDurVal = r.RenewalDuration;
+                            var rDurUnit = string.IsNullOrWhiteSpace(r.RenewalUnit) ? "YEARS" : r.RenewalUnit;
+                            var rReason = !string.IsNullOrWhiteSpace(r.RenewalReason) ? r.RenewalReason : r.RenewalNotes;
+                            var rStatus = string.IsNullOrWhiteSpace(r.RenewalStatus) ? "APPLIED" : r.RenewalStatus;
+                            <tr>
+                                <td class="small text-secondary agres-mono">#@r.RenewalId</td>
+                                <td class="small agres-mono">@BusinessDayClock.FormatManila(r.RenewedAtUtc, "yyyy-MM-dd hh:mm tt")</td>
+                                <td class="fw-semibold">@r.TerminalCode (#@r.TerminalId)</td>
+                                <td class="small agres-mono">@(r.PreviousExpiresAtUtc.HasValue ? BusinessDayClock.FormatManila(r.PreviousExpiresAtUtc.Value, "yyyy-MM-dd") : "—")</td>
+                                <td class="small fw-semibold">@(rDurVal > 0 ? LicenseCryptoService.FormatDurationLabel(rDurVal, rDurUnit) : "—")</td>
+                                <td class="small fw-semibold text-success agres-mono">@BusinessDayClock.FormatManila(r.NewExpiresAtUtc, "yyyy-MM-dd")</td>
+                                <td class="small agres-mono">v@(r.PreviousLicenseVersion) &rarr; v@(r.NewLicenseVersion)</td>
+                                <td class="small">@r.RenewedBy</td>
+                                <td class="small">@rReason</td>
+                                <td>
+                                    <span class="agres-status @(rStatus == "ADJUSTMENT" ? "is-warning" : "is-success")">
+                                        @rStatus
+                                    </span>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
         </div>
     }
     else if (activeTab == "DEVICES")
     {
-        <div class="table-responsive bg-white border rounded shadow-sm">
-            <table class="table table-sm table-hover align-middle mb-0">
-                <thead class="table-light">
-                    <tr>
-                        <th>Occurred At</th>
-                        <th>Terminal</th>
-                        <th>Action</th>
-                        <th>Previous Device ID</th>
-                        <th>New Device ID</th>
-                        <th>Authorized By</th>
-                        <th>Reason</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var d in deviceHistory)
-                    {
+        <div class="agres-table-card">
+            <div class="table-responsive">
+                <table class="table agres-table table-hover align-middle mb-0">
+                    <thead>
                         <tr>
-                            <td class="small">@BusinessDayClock.FormatManila(d.OccurredAtUtc, "yyyy-MM-dd hh:mm tt")</td>
-                            <td class="fw-semibold">@d.TerminalCode (#@d.TerminalId)</td>
-                            <td><span class="badge bg-info text-dark">@d.ActionType</span></td>
-                            <td class="font-monospace small">@(d.OldDeviceId ?? "—")</td>
-                            <td class="font-monospace small text-primary">@(d.NewDeviceId ?? "UNBOUND")</td>
-                            <td>@d.AuthorizedBy</td>
-                            <td class="small">@d.Reason</td>
+                            <th>Occurred At</th>
+                            <th>Terminal</th>
+                            <th>Action</th>
+                            <th>Previous Device ID</th>
+                            <th>New Device ID</th>
+                            <th>Authorized By</th>
+                            <th>Reason</th>
                         </tr>
-                    }
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody>
+                        @if (!deviceHistory.Any())
+                        {
+                            <tr><td colspan="7" class="text-center py-4 text-secondary">No device binding history recorded.</td></tr>
+                        }
+                        @foreach (var d in deviceHistory)
+                        {
+                            <tr>
+                                <td class="small agres-mono">@BusinessDayClock.FormatManila(d.OccurredAtUtc, "yyyy-MM-dd hh:mm tt")</td>
+                                <td class="fw-semibold">@d.TerminalCode (#@d.TerminalId)</td>
+                                <td><span class="agres-status is-accent">@d.ActionType</span></td>
+                                <td class="agres-mono small">@(d.OldDeviceId ?? "—")</td>
+                                <td class="agres-mono small text-primary">@(d.NewDeviceId ?? "UNBOUND")</td>
+                                <td>@d.AuthorizedBy</td>
+                                <td class="small">@d.Reason</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
         </div>
     }
     else if (activeTab == "AUDIT")
     {
-        <div class="table-responsive bg-white border rounded shadow-sm">
-            <table class="table table-sm table-hover align-middle mb-0">
-                <thead class="table-light">
-                    <tr>
-                        <th>Timestamp</th>
-                        <th>Event Type</th>
-                        <th>Status</th>
-                        <th>Terminal</th>
-                        <th>Device ID</th>
-                        <th>Actor</th>
-                        <th>Clock Skew (s)</th>
-                        <th>Details</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var a in auditLogs)
-                    {
+        <div class="agres-table-card">
+            <div class="table-responsive">
+                <table class="table agres-table table-hover align-middle mb-0">
+                    <thead>
                         <tr>
-                            <td class="small">@BusinessDayClock.FormatManila(a.OccurredAtUtc, "yyyy-MM-dd hh:mm:ss tt")</td>
-                            <td><span class="badge bg-secondary">@a.EventType</span></td>
-                            <td>
-                                <span class="badge @(a.EventStatus == "SUCCESS" ? "bg-success" : "bg-danger")">@a.EventStatus</span>
-                            </td>
-                            <td class="small fw-semibold">@(a.TerminalCode ?? (a.TerminalId.HasValue ? $"#{a.TerminalId}" : "—"))</td>
-                            <td class="font-monospace small">@(a.DeviceId ?? "—")</td>
-                            <td class="small">@(a.Actor ?? "—")</td>
-                            <td class="small">@(a.ClockSkewSeconds?.ToString() ?? "0")</td>
-                            <td class="small">@a.Message</td>
+                            <th>Timestamp</th>
+                            <th>Event Type</th>
+                            <th>Status</th>
+                            <th>Terminal</th>
+                            <th>Device ID</th>
+                            <th>Actor</th>
+                            <th class="text-end">Clock Skew (s)</th>
+                            <th>Details</th>
                         </tr>
-                    }
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody>
+                        @if (!auditLogs.Any())
+                        {
+                            <tr><td colspan="8" class="text-center py-4 text-secondary">No security audit events recorded.</td></tr>
+                        }
+                        @foreach (var a in auditLogs)
+                        {
+                            <tr>
+                                <td class="small agres-mono">@BusinessDayClock.FormatManila(a.OccurredAtUtc, "yyyy-MM-dd hh:mm:ss tt")</td>
+                                <td><span class="agres-status is-neutral">@a.EventType</span></td>
+                                <td>
+                                    <span class="agres-status @(a.EventStatus == "SUCCESS" ? "is-success" : "is-danger")">@a.EventStatus</span>
+                                </td>
+                                <td class="small fw-semibold">@(a.TerminalCode ?? (a.TerminalId.HasValue ? $"#{a.TerminalId}" : "—"))</td>
+                                <td class="agres-mono small">@(a.DeviceId ?? "—")</td>
+                                <td class="small">@(a.Actor ?? "—")</td>
+                                <td class="small text-end agres-mono">@(a.ClockSkewSeconds?.ToString() ?? "0")</td>
+                                <td class="small">@a.Message</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
         </div>
     }
 </div>
@@ -387,22 +402,22 @@
 <!-- Modal Dialogs -->
 @if (activeModal != null && selectedLicense != null)
 {
-    <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0,0,0,0.5);">
-        <div class="modal-dialog modal-dialog-centered @(activeModal is "ISSUE" or "RENEW" or "DETAILS" ? "modal-lg" : "")">
-            <div class="modal-content border-0 shadow">
+    <div class="modal fade show d-block" tabindex="-1" style="background: rgba(15,23,42,0.45);">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable @(activeModal is "ISSUE" or "RENEW" or "DETAILS" ? "modal-lg" : "")">
+            <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title fw-bold">@modalTitle — @selectedLicense.TerminalCode</h5>
+                    <h5 class="modal-title">@modalTitle — @selectedLicense.TerminalCode</h5>
                     <button type="button" class="btn-close" @onclick="CloseModal"></button>
                 </div>
                 <div class="modal-body">
                     @if (!string.IsNullOrWhiteSpace(modalValidationError))
                     {
-                        <div class="alert alert-danger py-2 small mb-3">@modalValidationError</div>
+                        <div class="agres-notice agres-notice-danger mb-3">@modalValidationError</div>
                     }
                     @if (activeModal == "ISSUE")
                     {
                         <div class="mb-3">
-                            <label class="form-label fw-semibold">Target Terminal</label>
+                            <label class="form-label fw-semibold small">Target Terminal</label>
                             <select class="form-select" value="@selectedIssueTerminalId" @onchange="OnIssueTerminalChanged">
                                 @foreach (var t in licenses)
                                 {
@@ -412,22 +427,22 @@
                         </div>
 
                         <div class="mb-3">
-                            <label class="form-label fw-semibold">License Duration</label>
-                            <div class="btn-group w-100 mb-2" role="group">
-                                <button type="button" class="btn btn-sm @(issuePreset == "1Y" ? "btn-primary" : "btn-outline-primary")" @onclick='() => SetIssuePreset("1Y")'>1 Year</button>
-                                <button type="button" class="btn btn-sm @(issuePreset == "2Y" ? "btn-primary" : "btn-outline-primary")" @onclick='() => SetIssuePreset("2Y")'>2 Years</button>
-                                <button type="button" class="btn btn-sm @(issuePreset == "3Y" ? "btn-primary" : "btn-outline-primary")" @onclick='() => SetIssuePreset("3Y")'>3 Years</button>
-                                <button type="button" class="btn btn-sm @(issuePreset == "5Y" ? "btn-primary" : "btn-outline-primary")" @onclick='() => SetIssuePreset("5Y")'>5 Years</button>
-                                <button type="button" class="btn btn-sm @(issuePreset == "CUSTOM" ? "btn-primary" : "btn-outline-primary")" @onclick='() => SetIssuePreset("CUSTOM")'>Custom</button>
+                            <label class="form-label fw-semibold small">License Duration</label>
+                            <div class="agres-segmented w-100 mb-2">
+                                <button type="button" class="agres-segmented-btn flex-fill @(issuePreset == "1Y" ? "active" : "")" @onclick='() => SetIssuePreset("1Y")'>1 Year</button>
+                                <button type="button" class="agres-segmented-btn flex-fill @(issuePreset == "2Y" ? "active" : "")" @onclick='() => SetIssuePreset("2Y")'>2 Years</button>
+                                <button type="button" class="agres-segmented-btn flex-fill @(issuePreset == "3Y" ? "active" : "")" @onclick='() => SetIssuePreset("3Y")'>3 Years</button>
+                                <button type="button" class="agres-segmented-btn flex-fill @(issuePreset == "5Y" ? "active" : "")" @onclick='() => SetIssuePreset("5Y")'>5 Years</button>
+                                <button type="button" class="agres-segmented-btn flex-fill @(issuePreset == "CUSTOM" ? "active" : "")" @onclick='() => SetIssuePreset("CUSTOM")'>Custom</button>
                             </div>
                             <div class="row g-2">
                                 <div class="col-6">
-                                    <label class="form-label small text-muted mb-1">Duration Value</label>
+                                    <label class="form-label small text-secondary mb-1">Duration Value</label>
                                     <input type="number" class="form-control" min="1" max="@GetMaxValueForUnit(issueDurationUnit)"
                                            @bind="issueDurationValue" @bind:after="SyncIssuePresetFromInputs" />
                                 </div>
                                 <div class="col-6">
-                                    <label class="form-label small text-muted mb-1">Duration Unit</label>
+                                    <label class="form-label small text-secondary mb-1">Duration Unit</label>
                                     <select class="form-select" @bind="issueDurationUnit" @bind:after="SyncIssuePresetFromInputs">
                                         <option value="YEARS">Years</option>
                                         <option value="MONTHS">Months</option>
@@ -439,11 +454,11 @@
 
                         <div class="row g-2 mb-3">
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold">Offline Grace Period (Days)</label>
+                                <label class="form-label fw-semibold small">Offline Grace Period (Days)</label>
                                 <input type="number" class="form-control" min="1" max="365" @bind="issueGraceDays" />
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold">Signing Environment</label>
+                                <label class="form-label fw-semibold small">Signing Environment</label>
                                 <select class="form-select" @bind="issueEnvironment">
                                     <option value="Production">Production</option>
                                     <option value="UAT">UAT / Development</option>
@@ -476,18 +491,18 @@
                         }
 
                         <div class="mb-3">
-                            <label class="form-label fw-semibold">Issuance Notes / Reference (Optional)</label>
+                            <label class="form-label fw-semibold small">Issuance Notes / Reference (Optional)</label>
                             <input type="text" class="form-control" placeholder="e.g., Contract #POS-2026-01" @bind="actionReason" />
                         </div>
 
                         <div class="border rounded bg-light p-3 mb-3 small">
-                            <div class="fw-bold text-dark mb-1">Calculated License Preview</div>
+                            <div class="fw-semibold text-dark mb-1">Calculated License Preview</div>
                             @if (TryPreviewDuration(issueDurationValue, issueDurationUnit, GetIssueStartPreviewUtc(), out var issuePreviewExp, out var issuePreviewErr))
                             {
                                 <div><strong>Terminal:</strong> @selectedLicense.TerminalCode (#@selectedLicense.TerminalId)</div>
                                 <div><strong>Configured Duration:</strong> @LicenseCryptoService.FormatDurationLabel(issueDurationValue, issueDurationUnit)</div>
                                 <div><strong>Activation Base:</strong> @(issueActivateImmediately ? BusinessDayClock.FormatManila(GetIssueStartPreviewUtc(), "yyyy-MM-dd hh:mm tt") : "Starts when terminal hardware pairs (estimated from today)")</div>
-                                <div><strong>Projected Expiration:</strong> <span class="fw-bold text-primary">@BusinessDayClock.FormatManila(issuePreviewExp, "yyyy-MM-dd hh:mm tt")</span></div>
+                                <div><strong>Projected Expiration:</strong> <span class="fw-semibold text-primary agres-mono">@BusinessDayClock.FormatManila(issuePreviewExp, "yyyy-MM-dd hh:mm tt")</span></div>
                             }
                             else
                             {
@@ -516,7 +531,7 @@
                         <div class="border rounded bg-light p-3 mb-3 small">
                             <div class="row g-2">
                                 <div class="col-md-6">
-                                    <div><strong>Current Expiration:</strong> @(selectedLicense.ExpiresAtUtc.HasValue ? BusinessDayClock.FormatManila(selectedLicense.ExpiresAtUtc.Value, "yyyy-MM-dd hh:mm tt") : "Not set")</div>
+                                    <div><strong>Current Expiration:</strong> <span class="agres-mono">@(selectedLicense.ExpiresAtUtc.HasValue ? BusinessDayClock.FormatManila(selectedLicense.ExpiresAtUtc.Value, "yyyy-MM-dd hh:mm tt") : "Not set")</span></div>
                                     <div><strong>Remaining Validity:</strong> @(remDays > 0 ? $"{remDays} day(s)" : "Expired / 0 days")</div>
                                 </div>
                                 <div class="col-md-6">
@@ -537,22 +552,22 @@
                         </div>
 
                         <div class="mb-3">
-                            <label class="form-label fw-semibold">Renewal Duration</label>
-                            <div class="btn-group w-100 mb-2" role="group">
-                                <button type="button" class="btn btn-sm @(renewPreset == "1Y" ? "btn-success" : "btn-outline-success")" @onclick='() => SetRenewPreset("1Y")'>1 Year</button>
-                                <button type="button" class="btn btn-sm @(renewPreset == "2Y" ? "btn-success" : "btn-outline-success")" @onclick='() => SetRenewPreset("2Y")'>2 Years</button>
-                                <button type="button" class="btn btn-sm @(renewPreset == "3Y" ? "btn-success" : "btn-outline-success")" @onclick='() => SetRenewPreset("3Y")'>3 Years</button>
-                                <button type="button" class="btn btn-sm @(renewPreset == "5Y" ? "btn-success" : "btn-outline-success")" @onclick='() => SetRenewPreset("5Y")'>5 Years</button>
-                                <button type="button" class="btn btn-sm @(renewPreset == "CUSTOM" ? "btn-success" : "btn-outline-success")" @onclick='() => SetRenewPreset("CUSTOM")'>Custom</button>
+                            <label class="form-label fw-semibold small">Renewal Duration</label>
+                            <div class="agres-segmented w-100 mb-2">
+                                <button type="button" class="agres-segmented-btn flex-fill @(renewPreset == "1Y" ? "active" : "")" @onclick='() => SetRenewPreset("1Y")'>1 Year</button>
+                                <button type="button" class="agres-segmented-btn flex-fill @(renewPreset == "2Y" ? "active" : "")" @onclick='() => SetRenewPreset("2Y")'>2 Years</button>
+                                <button type="button" class="agres-segmented-btn flex-fill @(renewPreset == "3Y" ? "active" : "")" @onclick='() => SetRenewPreset("3Y")'>3 Years</button>
+                                <button type="button" class="agres-segmented-btn flex-fill @(renewPreset == "5Y" ? "active" : "")" @onclick='() => SetRenewPreset("5Y")'>5 Years</button>
+                                <button type="button" class="agres-segmented-btn flex-fill @(renewPreset == "CUSTOM" ? "active" : "")" @onclick='() => SetRenewPreset("CUSTOM")'>Custom</button>
                             </div>
                             <div class="row g-2">
                                 <div class="col-6">
-                                    <label class="form-label small text-muted mb-1">Duration Value</label>
+                                    <label class="form-label small text-secondary mb-1">Duration Value</label>
                                     <input type="number" class="form-control" min="1" max="@GetMaxValueForUnit(renewDurationUnit)"
                                            @bind="renewDurationValue" @bind:after="SyncRenewPresetFromInputs" />
                                 </div>
                                 <div class="col-6">
-                                    <label class="form-label small text-muted mb-1">Duration Unit</label>
+                                    <label class="form-label small text-secondary mb-1">Duration Unit</label>
                                     <select class="form-select" @bind="renewDurationUnit" @bind:after="SyncRenewPresetFromInputs">
                                         <option value="YEARS">Years</option>
                                         <option value="MONTHS">Months</option>
@@ -577,17 +592,17 @@
                         }
 
                         <div class="mb-3">
-                            <label class="form-label fw-semibold">Renewal Reason / Reference</label>
+                            <label class="form-label fw-semibold small">Renewal Reason / Reference</label>
                             <input type="text" class="form-control" placeholder="e.g., Commercial License Renewal / Invoice #" @bind="actionReason" />
                         </div>
 
-                        <div class="border rounded bg-success-subtle p-3 mb-3 small">
-                            <div class="fw-bold text-success mb-1">New Expiration Preview</div>
+                        <div class="agres-notice agres-notice-success mb-3">
+                            <div class="fw-semibold mb-1">New Expiration Preview</div>
                             @if (TryPreviewDuration(renewDurationValue, renewDurationUnit, GetRenewBaseStartUtc(), out var renewPreviewExp, out var renewPreviewErr))
                             {
                                 <div><strong>Extension:</strong> +@LicenseCryptoService.FormatDurationLabel(renewDurationValue, renewDurationUnit)</div>
-                                <div><strong>Starts From:</strong> @BusinessDayClock.FormatManila(GetRenewBaseStartUtc(), "yyyy-MM-dd hh:mm tt")</div>
-                                <div><strong>Projected New Expiration:</strong> <span class="fw-bold text-success">@BusinessDayClock.FormatManila(renewPreviewExp, "yyyy-MM-dd hh:mm tt")</span></div>
+                                <div><strong>Starts From:</strong> <span class="agres-mono">@BusinessDayClock.FormatManila(GetRenewBaseStartUtc(), "yyyy-MM-dd hh:mm tt")</span></div>
+                                <div><strong>Projected New Expiration:</strong> <span class="fw-semibold agres-mono">@BusinessDayClock.FormatManila(renewPreviewExp, "yyyy-MM-dd hh:mm tt")</span></div>
                             }
                             else
                             {
@@ -607,8 +622,8 @@
                             <div class="mt-2">
                                 <div class="small fw-semibold text-secondary mb-1">Recent Renewals for @selectedLicense.TerminalCode</div>
                                 <div class="table-responsive border rounded" style="max-height: 150px; overflow-y: auto;">
-                                    <table class="table table-sm mb-0 small">
-                                        <thead class="table-light">
+                                    <table class="table agres-table mb-0 small">
+                                        <thead>
                                             <tr>
                                                 <th>Date</th>
                                                 <th>Duration</th>
@@ -622,9 +637,9 @@
                                                 var hVal = hr.RenewalDuration;
                                                 var hUnit = string.IsNullOrWhiteSpace(hr.RenewalUnit) ? "YEARS" : hr.RenewalUnit;
                                                 <tr>
-                                                    <td>@BusinessDayClock.FormatManila(hr.RenewedAtUtc, "yyyy-MM-dd")</td>
+                                                    <td class="agres-mono">@BusinessDayClock.FormatManila(hr.RenewedAtUtc, "yyyy-MM-dd")</td>
                                                     <td>@LicenseCryptoService.FormatDurationLabel(hVal, hUnit)</td>
-                                                    <td>@(hr.PreviousExpiresAtUtc.HasValue ? BusinessDayClock.FormatManila(hr.PreviousExpiresAtUtc.Value, "yyyy-MM-dd") : "—") &rarr; @BusinessDayClock.FormatManila(hr.NewExpiresAtUtc, "yyyy-MM-dd")</td>
+                                                    <td class="agres-mono">@(hr.PreviousExpiresAtUtc.HasValue ? BusinessDayClock.FormatManila(hr.PreviousExpiresAtUtc.Value, "yyyy-MM-dd") : "—") &rarr; @BusinessDayClock.FormatManila(hr.NewExpiresAtUtc, "yyyy-MM-dd")</td>
                                                     <td>@(string.IsNullOrWhiteSpace(hr.RenewalStatus) ? "APPLIED" : hr.RenewalStatus)</td>
                                                 </tr>
                                             }
@@ -646,35 +661,35 @@
 
                         <div class="row g-3 small mb-3">
                             <div class="col-md-6">
-                                <div class="border rounded p-2 bg-light h-100">
-                                    <div class="text-muted">License Key</div>
-                                    <div class="fw-bold font-monospace mb-2">@selectedLicense.LicenseKey</div>
-                                    <div class="text-muted">Signing Environment</div>
+                                <div class="border rounded p-3 bg-light h-100">
+                                    <div class="text-secondary">License Key</div>
+                                    <div class="fw-semibold agres-mono mb-2">@selectedLicense.LicenseKey</div>
+                                    <div class="text-secondary">Signing Environment</div>
                                     <div class="fw-semibold mb-2">@selectedLicense.EnvironmentType (Grace: @selectedLicense.OfflineGracePeriodDays days)</div>
-                                    <div class="text-muted">Original Activation Date</div>
-                                    <div class="fw-semibold mb-2">@(selectedLicense.ActivatedAtUtc.HasValue ? BusinessDayClock.FormatManila(selectedLicense.ActivatedAtUtc.Value, "yyyy-MM-dd hh:mm tt") : "Pending hardware binding")</div>
-                                    <div class="text-muted">Original Granted Duration</div>
+                                    <div class="text-secondary">Original Activation Date</div>
+                                    <div class="fw-semibold agres-mono mb-2">@(selectedLicense.ActivatedAtUtc.HasValue ? BusinessDayClock.FormatManila(selectedLicense.ActivatedAtUtc.Value, "yyyy-MM-dd hh:mm tt") : "Pending hardware binding")</div>
+                                    <div class="text-secondary">Original Granted Duration</div>
                                     <div class="fw-semibold">@LicenseCryptoService.FormatDurationLabel(dOrigVal, dOrigUnit)</div>
                                 </div>
                             </div>
                             <div class="col-md-6">
-                                <div class="border rounded p-2 bg-light h-100">
-                                    <div class="text-muted">Current Expiration Date</div>
-                                    <div class="fw-bold text-primary mb-2">@(selectedLicense.ExpiresAtUtc.HasValue ? BusinessDayClock.FormatManila(selectedLicense.ExpiresAtUtc.Value, "yyyy-MM-dd hh:mm tt") : "—")</div>
-                                    <div class="text-muted">Current Latest Duration &amp; Status</div>
-                                    <div class="fw-semibold mb-2">@LicenseCryptoService.FormatDurationLabel(dCurVal, dCurUnit) · @(dRemDays > 0 ? $"{dRemDays} days remaining" : "Expired / Pending")</div>
-                                    <div class="text-muted">Total Renewal Count</div>
-                                    <div class="fw-semibold mb-2">@selectedLicense.RenewalCount</div>
-                                    <div class="text-muted">Last Renewed At</div>
-                                    <div class="fw-semibold">@(selectedLicense.LastRenewedAtUtc.HasValue ? BusinessDayClock.FormatManila(selectedLicense.LastRenewedAtUtc.Value, "yyyy-MM-dd hh:mm tt") : "Never renewed")</div>
+                                <div class="border rounded p-3 bg-light h-100">
+                                    <div class="text-secondary">Current Expiration Date</div>
+                                    <div class="fw-semibold text-primary agres-mono mb-2">@(selectedLicense.ExpiresAtUtc.HasValue ? BusinessDayClock.FormatManila(selectedLicense.ExpiresAtUtc.Value, "yyyy-MM-dd hh:mm tt") : "—")</div>
+                                    <div class="text-secondary">Current Latest Duration &amp; Status</div>
+                                    <div class="fw-semibold mb-2">@LicenseCryptoService.FormatDurationLabel(dCurVal, dCurUnit) &middot; @(dRemDays > 0 ? $"{dRemDays} days remaining" : "Expired / Pending")</div>
+                                    <div class="text-secondary">Total Renewal Count</div>
+                                    <div class="fw-semibold agres-mono mb-2">@selectedLicense.RenewalCount</div>
+                                    <div class="text-secondary">Last Renewed At</div>
+                                    <div class="fw-semibold agres-mono">@(selectedLicense.LastRenewedAtUtc.HasValue ? BusinessDayClock.FormatManila(selectedLicense.LastRenewedAtUtc.Value, "yyyy-MM-dd hh:mm tt") : "Never renewed")</div>
                                 </div>
                             </div>
                         </div>
 
                         <div class="fw-semibold small text-secondary mb-1">Previous Renewal Records (@selectedTerminalRenewals.Count)</div>
                         <div class="table-responsive border rounded mb-3" style="max-height: 200px; overflow-y: auto;">
-                            <table class="table table-sm table-hover mb-0 small">
-                                <thead class="table-light">
+                            <table class="table agres-table table-hover mb-0 small">
+                                <thead>
                                     <tr>
                                         <th>ID</th>
                                         <th>Renewed At</th>
@@ -689,7 +704,7 @@
                                 <tbody>
                                     @if (selectedTerminalRenewals.Count == 0)
                                     {
-                                        <tr><td colspan="8" class="text-center text-muted py-2">No renewals recorded for this terminal.</td></tr>
+                                        <tr><td colspan="8" class="text-center text-secondary py-2">No renewals recorded for this terminal.</td></tr>
                                     }
                                     else
                                     {
@@ -698,11 +713,11 @@
                                             var hVal = hr.RenewalDuration;
                                             var hUnit = string.IsNullOrWhiteSpace(hr.RenewalUnit) ? "YEARS" : hr.RenewalUnit;
                                             <tr>
-                                                <td class="text-muted">#@hr.RenewalId</td>
-                                                <td>@BusinessDayClock.FormatManila(hr.RenewedAtUtc, "yyyy-MM-dd")</td>
-                                                <td>@(hr.PreviousExpiresAtUtc.HasValue ? BusinessDayClock.FormatManila(hr.PreviousExpiresAtUtc.Value, "yyyy-MM-dd") : "—")</td>
+                                                <td class="text-secondary agres-mono">#@hr.RenewalId</td>
+                                                <td class="agres-mono">@BusinessDayClock.FormatManila(hr.RenewedAtUtc, "yyyy-MM-dd")</td>
+                                                <td class="agres-mono">@(hr.PreviousExpiresAtUtc.HasValue ? BusinessDayClock.FormatManila(hr.PreviousExpiresAtUtc.Value, "yyyy-MM-dd") : "—")</td>
                                                 <td class="fw-semibold">@LicenseCryptoService.FormatDurationLabel(hVal, hUnit)</td>
-                                                <td class="fw-semibold text-success">@BusinessDayClock.FormatManila(hr.NewExpiresAtUtc, "yyyy-MM-dd")</td>
+                                                <td class="fw-semibold text-success agres-mono">@BusinessDayClock.FormatManila(hr.NewExpiresAtUtc, "yyyy-MM-dd")</td>
                                                 <td>@hr.RenewedBy</td>
                                                 <td>@(string.IsNullOrWhiteSpace(hr.RenewalReason) ? hr.RenewalNotes : hr.RenewalReason)</td>
                                                 <td>@(string.IsNullOrWhiteSpace(hr.RenewalStatus) ? "APPLIED" : hr.RenewalStatus)</td>
@@ -714,13 +729,13 @@
                         </div>
 
                         <div class="border rounded p-2">
-                            <button type="button" class="btn btn-sm btn-outline-warning fw-semibold" @onclick="() => showAdjustForm = !showAdjustForm">
+                            <button type="button" class="btn btn-sm btn-outline-warning" @onclick="() => showAdjustForm = !showAdjustForm">
                                 @(showAdjustForm ? "Hide Auditable Adjustment" : "Create Auditable Correction / Adjustment")
                             </button>
                             @if (showAdjustForm)
                             {
                                 <div class="mt-2 pt-2 border-top">
-                                    <div class="small text-muted mb-2">
+                                    <div class="small text-secondary mb-2">
                                         Prior renewal records are immutable. Corrections create a new signed ADJUSTMENT record.
                                     </div>
                                     <div class="row g-2 mb-2">
@@ -748,29 +763,29 @@
                     else if (activeModal == "DEVICE")
                     {
                         <div class="mb-3">
-                            <label class="form-label fw-semibold">Replacement Hardware Device ID (Optional)</label>
-                            <input type="text" class="form-control font-monospace" placeholder="Leave blank to unbind current device and allow re-activation" @bind="replacementDeviceId" />
-                            <small class="text-muted">Current Bound Device: <code>@(selectedLicense.DeviceId ?? "None")</code></small>
+                            <label class="form-label fw-semibold small">Replacement Hardware Device ID (Optional)</label>
+                            <input type="text" class="form-control agres-mono" placeholder="Leave blank to unbind current device and allow re-activation" @bind="replacementDeviceId" />
+                            <small class="text-secondary">Current Bound Device: <code>@(selectedLicense.DeviceId ?? "None")</code></small>
                         </div>
                         <div class="mb-3">
-                            <label class="form-label fw-semibold">Authorization Reason</label>
+                            <label class="form-label fw-semibold small">Authorization Reason</label>
                             <input type="text" class="form-control" placeholder="e.g., POS hardware replacement authorized by Admin" @bind="actionReason" />
                         </div>
                     }
                     else if (activeModal == "STATUS")
                     {
-                        <div class="alert alert-warning small">
-                            Target Status: <strong>@targetStatusChange</strong>
+                        <div class="agres-notice @(targetStatusChange == LicenseStatusConstants.Revoked ? "agres-notice-danger" : "agres-notice-warning") mb-3">
+                            <strong>Sensitive Lifecycle Action:</strong> Target status will be updated to <strong>@targetStatusChange</strong> and cryptographically signed.
                         </div>
                         <div class="mb-3">
-                            <label class="form-label fw-semibold">Reason for @targetStatusChange</label>
+                            <label class="form-label fw-semibold small">Reason for @targetStatusChange</label>
                             <input type="text" class="form-control" placeholder="Enter administrative reason..." @bind="actionReason" />
                         </div>
                     }
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-outline-secondary" @onclick="CloseModal">Cancel</button>
-                    <button type="button" class="btn btn-primary fw-bold" @onclick="SubmitModalActionAsync" disabled="@isSubmitting">
+                    <button type="button" class="btn @(activeModal == "STATUS" && targetStatusChange == LicenseStatusConstants.Revoked ? "btn-danger" : activeModal == "STATUS" && targetStatusChange == LicenseStatusConstants.Suspended ? "btn-warning" : "btn-primary")" @onclick="SubmitModalActionAsync" disabled="@isSubmitting">
                         @(isSubmitting ? "Processing..." : "Confirm & Sign License")
                     </button>
                 </div>

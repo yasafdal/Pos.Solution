@@ -29,7 +29,7 @@
         <MauiIcon Include="Resources\AppIcon\appicon.png" Color="#39414C" />
 
         <!-- Splash Screen -->
-        <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#0F172A" BaseSize="200,200" />
+        <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#0C0E12" BaseSize="200,200" />
 
         <!-- Images -->
         <MauiImage Include="Resources\Images\*" />

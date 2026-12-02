@@ -15,41 +15,32 @@
 }
 else
 {
-    <div class="p-3 p-md-4 pos-myshift-page">
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
-            <div>
-                <h3 class="fw-bold text-light mb-1">My Shift &amp; Blind Closing</h3>
-                <p class="text-secondary small mb-0">Cash denomination counting, payment declarations, and Cashier Declaration Acknowledgment</p>
-            </div>
-            <div class="d-flex flex-wrap gap-2">
+    <div class="pos-myshift-page">
+        <PosPageHeader Title="My shift &amp; blind closing"
+                       Subtitle="Cash denomination counting, payment declarations, and cashier declaration acknowledgment">
+            <Actions>
                 @if (lastClosedShift?.CashierDeclaration != null)
                 {
-                    <button type="button" class="btn btn-outline-info rounded-3 px-3 py-2 fw-semibold" @onclick="ReprintLastDeclarationAsync" disabled="@printing">
-                        <i class="bi bi-printer me-1"></i> @(printing ? "Printing..." : $"Reprint Declaration (Shift #{lastClosedShift.ShiftId})")
+                    <button type="button" class="btn btn-outline-primary btn-sm" @onclick="ReprintLastDeclarationAsync" disabled="@printing">
+                        <i class="bi bi-printer"></i>
+                        <span>@(printing ? "Printing…" : $"Reprint declaration (Shift #{lastClosedShift.ShiftId})")</span>
                     </button>
                 }
-                <button type="button" class="btn btn-outline-light rounded-3 px-3 py-2 fw-semibold" @onclick='() => Navigation.NavigateTo("/cash-drawer")'>
-                    <i class="bi bi-cash-stack me-1"></i> Cash Drawer &amp; Supervisor Reconciliation
+                <button type="button" class="btn btn-outline-secondary btn-sm" @onclick='() => Navigation.NavigateTo("/cash-drawer")'>
+                    <i class="bi bi-cash-stack"></i>
+                    <span>Cash drawer &amp; reconciliation</span>
                 </button>
-            </div>
-        </div>
+            </Actions>
+        </PosPageHeader>
 
-        @if (error != null)
-        {
-            <div class="alert alert-danger rounded-3">@error</div>
-        }
-        @if (successMessage != null)
-        {
-            <div class="alert alert-success rounded-3">@successMessage</div>
-        }
         @if (printWarning != null)
         {
-            <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2 rounded-3">
-                <span><i class="bi bi-printer-fill me-1"></i> @printWarning</span>
+            <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <span><i class="bi bi-printer me-1"></i>@printWarning</span>
                 @if (lastClosedShift?.CashierDeclaration != null)
                 {
-                    <button type="button" class="btn btn-sm btn-dark fw-bold rounded-3" @onclick="ReprintLastDeclarationAsync" disabled="@printing">
-                        Reprint Declaration Acknowledgment
+                    <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="ReprintLastDeclarationAsync" disabled="@printing">
+                        Reprint declaration acknowledgment
                     </button>
                 }
             </div>
@@ -59,78 +50,77 @@ else
 
         @if (shift != null)
         {
-            <div class="pos-shift-card rounded-4 p-3 mb-4">
+            <div class="pos-panel-card p-3 mb-3">
                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
                     <div class="d-flex align-items-center gap-3">
-                        <div class="p-3 bg-primary bg-opacity-25 text-info rounded-circle d-flex align-items-center justify-content-center">
-                            <i class="bi bi-clock-history fs-4"></i>
+                        <div class="myshift-icon-box">
+                            <i class="bi bi-clock-history"></i>
                         </div>
                         <div>
-                            <h5 class="fw-bold text-light mb-0">Shift #@shift.ShiftId • Cashier: @shift.CashierId</h5>
+                            <div class="fw-semibold text-light">Shift #@shift.ShiftId • Cashier: @shift.CashierId</div>
                             <span class="text-secondary small">
-                                Opened @POS.Shared.Services.BusinessDayClock.FormatManila(shift.OpenedAt, "yyyy-MM-dd HH:mm") • Terminal: @(Session.Terminal?.TerminalName ?? $"#{shift.TerminalId}")
+                                Opened <span class="font-monospace">@POS.Shared.Services.BusinessDayClock.FormatManila(shift.OpenedAt, "yyyy-MM-dd HH:mm")</span> • Terminal: @(Session.Terminal?.TerminalName ?? $"#{shift.TerminalId}")
                             </span>
                         </div>
                     </div>
-                    <div class="d-flex flex-wrap gap-3 text-end">
-                        <div>
-                            <span class="text-secondary small d-block">Opening Float (Counted)</span>
-                            <strong class="text-light">₱@shift.OpeningFloat.ToString("N2")</strong>
+                    <div class="myshift-metrics">
+                        <div class="myshift-metric">
+                            <span class="myshift-metric-label">Opening float</span>
+                            <strong class="myshift-metric-value font-monospace">₱@shift.OpeningFloat.ToString("N2")</strong>
                             @if (shift.ExpectedOpeningFund.HasValue)
                             {
-                                <span class="d-block text-secondary" style="font-size: 0.72rem;">
-                                    Expected: ₱@shift.ExpectedOpeningFund.Value.ToString("N2")
+                                <span class="myshift-metric-sub">
+                                    Expected ₱@shift.ExpectedOpeningFund.Value.ToString("N2")
                                     @if ((shift.OpeningDiscrepancy ?? 0m) != 0m)
                                     {
-                                        <span class="ms-1 fw-bold @(shift.OpeningDiscrepancy > 0 ? "text-info" : "text-danger")">
+                                        <span class="ms-1 @(shift.OpeningDiscrepancy > 0 ? "text-info" : "text-danger")">
                                             (@(shift.OpeningDiscrepancy >= 0 ? $"+₱{shift.OpeningDiscrepancy:N2}" : $"-₱{Math.Abs(shift.OpeningDiscrepancy.Value):N2}"))
                                         </span>
                                     }
                                 </span>
                             }
                         </div>
-                        <div>
-                            <span class="text-secondary small d-block">Total Counted Cash</span>
-                            <strong class="text-success">₱@TotalCountedCash.ToString("N2")</strong>
+                        <div class="myshift-metric">
+                            <span class="myshift-metric-label">Counted cash</span>
+                            <strong class="myshift-metric-value font-monospace text-success">₱@TotalCountedCash.ToString("N2")</strong>
                         </div>
-                        <div>
-                            <span class="text-secondary small d-block">Declared Non-Cash Total</span>
-                            <strong class="text-info">₱@DeclaredNonCashTotal.ToString("N2")</strong>
+                        <div class="myshift-metric">
+                            <span class="myshift-metric-label">Declared non-cash</span>
+                            <strong class="myshift-metric-value font-monospace text-info">₱@DeclaredNonCashTotal.ToString("N2")</strong>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <!-- Tab Bar for My Shift Closing -->
             <div class="pos-tabs-wrapper mb-3">
-                <div class="pos-tabs-nav" role="tablist" aria-label="My Shift Closing Tabs">
+                <div class="pos-tabs-nav" role="tablist" aria-label="My shift closing tabs">
                     <button type="button"
                             role="tab"
                             aria-selected="@(activeTab == "CASH_COUNT")"
                             class="pos-tab-btn @(activeTab == "CASH_COUNT" ? "active" : "")"
                             @onclick='() => SelectTab("CASH_COUNT")'>
-                        <i class="bi bi-coin text-warning"></i>
-                        <span>1. Cash Count</span>
-                        <span class="badge rounded-pill bg-dark text-success border border-success border-opacity-50 font-monospace">₱@TotalCountedCash.ToString("N2")</span>
+                        <i class="bi bi-coin"></i>
+                        <span>1. Cash count</span>
+                        <span class="badge bg-secondary font-monospace">₱@TotalCountedCash.ToString("N2")</span>
                     </button>
                     <button type="button"
                             role="tab"
                             aria-selected="@(activeTab == "OTHER_PAYMENTS")"
                             class="pos-tab-btn @(activeTab == "OTHER_PAYMENTS" ? "active" : "")"
                             @onclick='() => SelectTab("OTHER_PAYMENTS")'>
-                        <i class="bi bi-credit-card-2-front text-info"></i>
-                        <span>2. Other Payments</span>
-                        <span class="badge rounded-pill bg-dark text-info border border-info border-opacity-50 font-monospace">₱@DeclaredNonCashTotal.ToString("N2")</span>
+                        <i class="bi bi-credit-card-2-front"></i>
+                        <span>2. Other payments</span>
+                        <span class="badge bg-secondary font-monospace">₱@DeclaredNonCashTotal.ToString("N2")</span>
                     </button>
                     <button type="button"
                             role="tab"
                             aria-selected="@(activeTab == "REVIEW_CLOSE")"
                             class="pos-tab-btn @(activeTab == "REVIEW_CLOSE" ? "active" : "")"
                             @onclick='() => SelectTab("REVIEW_CLOSE")'>
-                        <i class="bi bi-clipboard2-check-fill text-primary"></i>
-                        <span>3. Review &amp; Close</span>
-                        <span class="badge rounded-pill @(isDeclarationConfirmed ? "bg-success text-white" : "bg-secondary bg-opacity-50 text-light")">
-                            @(isDeclarationConfirmed ? "Confirmed" : "Final Step")
+                        <i class="bi bi-clipboard2-check"></i>
+                        <span>3. Review &amp; close</span>
+                        <span class="badge @(isDeclarationConfirmed ? "bg-success" : "bg-secondary")">
+                            @(isDeclarationConfirmed ? "Confirmed" : "Final step")
                         </span>
                     </button>
                 </div>
@@ -138,163 +128,119 @@ else
 
             @if (activeTab == "CASH_COUNT")
             {
-                <div class="pos-shift-card rounded-4 p-3 p-md-4">
-                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                <div class="pos-panel-card p-3 p-md-4">
+                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
                         <div>
-                            <h5 class="fw-bold text-light mb-1">1. Cash Count (Coins &amp; Bills)</h5>
-                            <p class="small text-info mb-0">
-                                Count all physical cash currently in the drawer, including the remaining opening float (₱@shift.OpeningFloat.ToString("N2")).
+                            <h5 class="mb-1">1. Cash count (coins &amp; bills)</h5>
+                            <p class="small text-secondary mb-0">
+                                Count all physical cash currently in the drawer, including the remaining opening float (<span class="font-monospace text-light">₱@shift.OpeningFloat.ToString("N2")</span>).
                             </p>
                         </div>
-                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-3" @onclick="ResetDenominations" disabled="@busy">
-                            Reset Counts
+                        <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="ResetDenominations" disabled="@busy">
+                            <i class="bi bi-arrow-counterclockwise"></i>
+                            <span>Reset counts</span>
                         </button>
                     </div>
 
-                    <div class="row g-3 mt-1">
-                        <div class="col-12 col-md-6">
-                            <div class="pos-shift-subpanel rounded-3 p-3 h-100 d-flex flex-column justify-content-between">
-                                <div>
-                                    <div class="d-flex justify-content-between mb-2 pb-1 border-bottom border-secondary border-opacity-25">
-                                        <span class="fw-bold small text-success">BILLS (₱1,000 – ₱50)</span>
-                                        <span class="small text-secondary text-uppercase fw-semibold">Quantity</span>
-                                    </div>
-                                    <div class="d-flex flex-column gap-2">
-                                        @foreach (var row in denominationRows.Where(r => r.Type == "BILL"))
-                                        {
-                                            <div class="d-flex align-items-center justify-content-between gap-2">
-                                                <span class="fw-bold text-light small" style="min-width: 76px;">₱@FormatDenom(row.Denomination)</span>
-                                                <div class="input-group input-group-sm" style="max-width: 152px;">
-                                                    <button type="button" class="btn btn-outline-secondary px-2" disabled="@(busy || row.Quantity <= 0)" @onclick="() => StepQty(row, -1)">−</button>
-                                                    <input type="text" inputmode="numeric" class="form-control text-center fw-bold bg-dark text-light border-secondary @(row.HasError ? "is-invalid" : "")"
-                                                           value="@row.RawQuantity" disabled="@busy"
-                                                           @oninput="(e) => OnQtyInput(row, e.Value?.ToString())" />
-                                                    <button type="button" class="btn btn-outline-secondary px-2" disabled="@busy" @onclick="() => StepQty(row, 1)">+</button>
-                                                </div>
-                                            </div>
-                                        }
-                                    </div>
-                                </div>
-                                <div class="mt-3 pt-2 border-top border-secondary border-opacity-25 d-flex justify-content-between align-items-center">
-                                    <span class="small fw-bold text-secondary">TOTAL COUNTED CASH</span>
-                                    <span class="fs-5 fw-bolder text-success font-monospace">₱@TotalCountedCash.ToString("N2")</span>
-                                </div>
-                            </div>
-                        </div>
+                    <DenominationCounterGrid TRow="DenomItem"
+                                             Rows="denominationRows"
+                                             Disabled="busy"
+                                             ShowTotalFooter="true"
+                                             TotalCountedCash="TotalCountedCash"
+                                             OnStep="args => StepQty(args.Row, args.Delta)"
+                                             OnInput="args => OnQtyInput(args.Row, args.Value)" />
 
-                        <div class="col-12 col-md-6">
-                            <div class="pos-shift-subpanel rounded-3 p-3 h-100">
-                                <div class="d-flex justify-content-between mb-2 pb-1 border-bottom border-secondary border-opacity-25">
-                                    <span class="fw-bold small text-warning">COINS (₱20 – ₱0.01)</span>
-                                    <span class="small text-secondary text-uppercase fw-semibold">Quantity</span>
-                                </div>
-                                <div class="d-flex flex-column gap-2">
-                                    @foreach (var row in denominationRows.Where(r => r.Type == "COIN"))
-                                    {
-                                        <div class="d-flex align-items-center justify-content-between gap-2">
-                                            <span class="fw-bold text-light small" style="min-width: 76px;">₱@FormatDenom(row.Denomination)</span>
-                                            <div class="input-group input-group-sm" style="max-width: 152px;">
-                                                <button type="button" class="btn btn-outline-secondary px-2" disabled="@(busy || row.Quantity <= 0)" @onclick="() => StepQty(row, -1)">−</button>
-                                                <input type="text" inputmode="numeric" class="form-control text-center fw-bold bg-dark text-light border-secondary @(row.HasError ? "is-invalid" : "")"
-                                                       value="@row.RawQuantity" disabled="@busy"
-                                                       @oninput="(e) => OnQtyInput(row, e.Value?.ToString())" />
-                                                <button type="button" class="btn btn-outline-secondary px-2" disabled="@busy" @onclick="() => StepQty(row, 1)">+</button>
-                                            </div>
-                                        </div>
-                                    }
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="d-flex justify-content-end mt-4 pt-3 border-top border-secondary border-opacity-25">
-                        <button type="button" class="btn btn-primary rounded-3 px-4 py-2 fw-bold" @onclick="GoToOtherPayments" disabled="@busy">
-                            Next: Other Payments <i class="bi bi-arrow-right ms-1"></i>
+                    <div class="d-flex justify-content-end mt-4 pt-3 border-top" style="border-color: var(--pos-border-color) !important;">
+                        <button type="button" class="btn btn-primary" @onclick="GoToOtherPayments" disabled="@busy">
+                            <span>Next: Other payments</span>
+                            <i class="bi bi-arrow-right"></i>
                         </button>
                     </div>
                 </div>
             }
             else if (activeTab == "OTHER_PAYMENTS")
             {
-                <div class="pos-shift-card rounded-4 p-3 p-md-4">
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <h5 class="fw-bold text-light mb-0">2. Other Payment Methods (Cashier-Declared Totals)</h5>
-                        <span class="badge bg-info-subtle text-info">Cashier-Declared Totals</span>
+                <div class="pos-panel-card p-3 p-md-4">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                        <h5 class="mb-0">2. Other payment methods</h5>
+                        <span class="badge bg-primary font-monospace">Declared: ₱@DeclaredNonCashTotal.ToString("N2")</span>
                     </div>
                     <p class="small text-secondary mb-3">
-                        Manually enter declared totals from payment slips or supporting terminal records (not automatically verified).
+                        Enter declared totals from payment slips or supporting terminal records.
                     </p>
 
                     <div class="row g-3">
                         @foreach (var decl in nonCashDeclarations)
                         {
                             <div class="col-12 col-md-6">
-                                <div class="pos-shift-subpanel rounded-3 p-3 @(decl.HasError ? "border border-danger" : "")">
+                                <div class="pos-subpanel p-3 @(decl.HasError ? "border-danger" : "")">
                                     <div class="d-flex justify-content-between align-items-center mb-1">
-                                        <span class="fw-bold text-light small">@decl.PaymentMethodName (@decl.PaymentMethodCode)</span>
+                                        <span class="fw-medium text-light small">@decl.PaymentMethodName <span class="text-secondary font-monospace">(@decl.PaymentMethodCode)</span></span>
                                         @if (!decl.IsActive)
                                         {
-                                            <span class="badge bg-warning text-dark" style="font-size: 0.65rem;">Inactive • Used in Shift</span>
+                                            <span class="badge bg-warning">Inactive • Used in shift</span>
                                         }
                                     </div>
-                                    <div class="input-group input-group-sm mt-1">
-                                        <span class="input-group-text bg-dark text-light border-secondary">₱</span>
-                                        <input type="text" inputmode="decimal" class="form-control fw-bold font-monospace bg-dark text-light border-secondary @(decl.HasError ? "is-invalid" : "")"
+                                    <div class="input-group input-group-sm mt-2">
+                                        <span class="input-group-text">₱</span>
+                                        <input type="text" inputmode="decimal" class="form-control font-monospace @(decl.HasError ? "is-invalid" : "")"
                                                value="@decl.RawAmount" disabled="@busy"
                                                @oninput="(e) => OnDeclarationInput(decl, e.Value?.ToString())" />
                                     </div>
-                                    <small class="text-secondary d-block mt-1">Enter actual total from payment slips or terminal records.</small>
+                                    <small class="text-secondary d-block mt-1">Actual total from payment slips or terminal records.</small>
                                 </div>
                             </div>
                         }
                     </div>
 
-                    <div class="d-flex justify-content-between align-items-center mt-4 pt-3 border-top border-secondary border-opacity-25">
-                        <button type="button" class="btn btn-outline-light rounded-3 px-3 py-2 fw-semibold" @onclick='() => SelectTab("CASH_COUNT")' disabled="@busy">
-                            <i class="bi bi-arrow-left me-1"></i> Back: Cash Count
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-4 pt-3 border-top" style="border-color: var(--pos-border-color) !important;">
+                        <button type="button" class="btn btn-outline-secondary" @onclick='() => SelectTab("CASH_COUNT")' disabled="@busy">
+                            <i class="bi bi-arrow-left"></i>
+                            <span>Back: Cash count</span>
                         </button>
-                        <button type="button" class="btn btn-primary rounded-3 px-4 py-2 fw-bold" @onclick="StartReview" disabled="@busy">
-                            Next: Review &amp; Close <i class="bi bi-arrow-right ms-1"></i>
+                        <button type="button" class="btn btn-primary" @onclick="StartReview" disabled="@busy">
+                            <span>Next: Review &amp; close</span>
+                            <i class="bi bi-arrow-right"></i>
                         </button>
                     </div>
                 </div>
             }
             else if (activeTab == "REVIEW_CLOSE")
             {
-                <div class="pos-shift-card rounded-4 p-3 p-md-4">
-                    <div class="d-flex justify-content-between align-items-center mb-3">
-                        <h5 class="fw-bold text-light mb-0">3. Review Declaration &amp; Submit Closing</h5>
-                        <span class="badge @(isDeclarationConfirmed ? "bg-success" : "bg-primary")">@(isDeclarationConfirmed ? "CONFIRMED" : "REVIEW & CONFIRM")</span>
+                <div class="pos-panel-card p-3 p-md-4">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                        <h5 class="mb-0">3. Review declaration &amp; submit closing</h5>
+                        <span class="badge @(isDeclarationConfirmed ? "bg-success" : "bg-primary")">@(isDeclarationConfirmed ? "Confirmed" : "Review & confirm")</span>
                     </div>
 
                     <div class="row g-3 mb-3">
                         <div class="col-12 col-md-6">
-                            <div class="pos-shift-subpanel rounded-3 p-3 h-100 small">
-                                <div class="d-flex justify-content-between align-items-center mb-2">
-                                    <span class="fw-bold text-warning text-uppercase" style="font-size: 0.72rem;">Entered Cash Count Summary</span>
-                                    <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" @onclick='() => { reviewing = false; isDeclarationConfirmed = false; activeTab = "CASH_COUNT"; }'>Edit</button>
+                            <div class="pos-subpanel p-3 h-100 small">
+                                <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom" style="border-color: var(--pos-border-color) !important;">
+                                    <span class="fw-medium text-secondary">Entered cash count summary</span>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" @onclick='() => { reviewing = false; isDeclarationConfirmed = false; activeTab = "CASH_COUNT"; }'>Edit</button>
                                 </div>
-                                <div class="d-flex justify-content-between py-1"><span>Coins Subtotal:</span><span class="font-monospace">₱@CoinsSubtotal.ToString("N2")</span></div>
-                                <div class="d-flex justify-content-between py-1"><span>Bills Subtotal:</span><span class="font-monospace">₱@BillsSubtotal.ToString("N2")</span></div>
-                                <div class="d-flex justify-content-between pt-1 border-top border-secondary border-opacity-25 fw-bold">
-                                    <span>Total Counted Cash:</span>
+                                <div class="d-flex justify-content-between py-1"><span class="text-secondary">Coins subtotal</span><span class="font-monospace">₱@CoinsSubtotal.ToString("N2")</span></div>
+                                <div class="d-flex justify-content-between py-1"><span class="text-secondary">Bills subtotal</span><span class="font-monospace">₱@BillsSubtotal.ToString("N2")</span></div>
+                                <div class="d-flex justify-content-between pt-2 mt-1 border-top fw-semibold" style="border-color: var(--pos-border-color) !important;">
+                                    <span>Total counted cash</span>
                                     <span class="text-success font-monospace">₱@TotalCountedCash.ToString("N2")</span>
                                 </div>
                             </div>
                         </div>
 
                         <div class="col-12 col-md-6">
-                            <div class="pos-shift-subpanel rounded-3 p-3 h-100">
-                                <div class="d-flex justify-content-between align-items-center mb-2">
-                                    <span class="fw-bold text-info text-uppercase" style="font-size: 0.72rem;">Declared Non-Cash Totals</span>
-                                    <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" @onclick='() => { reviewing = false; isDeclarationConfirmed = false; activeTab = "OTHER_PAYMENTS"; }'>Edit</button>
+                            <div class="pos-subpanel p-3 h-100">
+                                <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom" style="border-color: var(--pos-border-color) !important;">
+                                    <span class="fw-medium text-secondary small">Declared non-cash totals</span>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" @onclick='() => { reviewing = false; isDeclarationConfirmed = false; activeTab = "OTHER_PAYMENTS"; }'>Edit</button>
                                 </div>
                                 <div class="table-responsive">
-                                    <table class="table table-sm table-dark align-middle mb-0" style="font-size: 0.8rem;">
+                                    <table class="table table-sm align-middle mb-0">
                                         <thead>
-                                            <tr class="text-secondary">
-                                                <th>Payment Method</th>
-                                                <th class="text-end">Cashier-Declared Total</th>
+                                            <tr>
+                                                <th>Payment method</th>
+                                                <th class="text-end">Declared total</th>
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -302,14 +248,14 @@ else
                                             {
                                                 <tr>
                                                     <td>@d.PaymentMethodName</td>
-                                                    <td class="text-end font-monospace fw-bold">₱@d.DeclaredAmount.ToString("N2")</td>
+                                                    <td class="text-end font-monospace fw-semibold">₱@d.DeclaredAmount.ToString("N2")</td>
                                                 </tr>
                                             }
                                         </tbody>
                                         <tfoot>
-                                            <tr class="border-top border-secondary">
-                                                <th class="text-secondary">Total Non-Cash Declared</th>
-                                                <th class="text-end font-monospace text-info">₱@DeclaredNonCashTotal.ToString("N2")</th>
+                                            <tr class="border-top" style="border-color: var(--pos-border-color) !important;">
+                                                <td class="text-secondary fw-medium">Total non-cash declared</td>
+                                                <td class="text-end font-monospace fw-semibold text-info">₱@DeclaredNonCashTotal.ToString("N2")</td>
                                             </tr>
                                         </tfoot>
                                     </table>
@@ -319,31 +265,31 @@ else
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label small fw-semibold text-light">
-                            Optional General Notes
-                        </label>
-                        <textarea rows="2" maxlength="255" class="form-control rounded-3 bg-dark text-light border-secondary"
+                        <label class="form-label">Optional general notes</label>
+                        <textarea rows="2" maxlength="255" class="form-control"
                                   @bind="closingNotes" @bind:event="oninput" disabled="@busy"
-                                  placeholder="Optional general shift notes..."></textarea>
+                                  placeholder="Optional general shift notes…"></textarea>
                     </div>
 
-                    <div class="p-2 px-3 rounded-3 mb-3 border border-primary bg-primary bg-opacity-10 small text-light">
+                    <div class="pos-subpanel p-3 mb-3">
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" id="confirmMyShiftBlindCheck" @bind="isDeclarationConfirmed" disabled="@busy" />
-                            <label class="form-check-label fw-semibold text-warning" for="confirmMyShiftBlindCheck">
-                                I confirm that my cash counts (₱@TotalCountedCash.ToString("N2")) and non-cash declarations (₱@DeclaredNonCashTotal.ToString("N2")), including any ₱0.00 entries, are complete and accurate.
+                            <label class="form-check-label small text-light" for="confirmMyShiftBlindCheck">
+                                I confirm that my cash counts (<strong class="font-monospace">₱@TotalCountedCash.ToString("N2")</strong>) and non-cash declarations (<strong class="font-monospace">₱@DeclaredNonCashTotal.ToString("N2")</strong>), including any ₱0.00 entries, are complete and accurate.
                             </label>
                         </div>
                     </div>
 
-                    <div class="d-flex justify-content-between gap-2">
-                        <button type="button" class="btn btn-outline-light rounded-3 py-2 px-3" disabled="@busy" @onclick='() => { reviewing = false; isDeclarationConfirmed = false; activeTab = "OTHER_PAYMENTS"; }'>
-                            <i class="bi bi-arrow-left me-1"></i> Back: Other Payments
+                    <div class="d-flex flex-wrap justify-content-between gap-2">
+                        <button type="button" class="btn btn-outline-secondary" disabled="@busy" @onclick='() => { reviewing = false; isDeclarationConfirmed = false; activeTab = "OTHER_PAYMENTS"; }'>
+                            <i class="bi bi-arrow-left"></i>
+                            <span>Back: Other payments</span>
                         </button>
-                        <button type="button" class="btn btn-danger rounded-3 py-2 px-4 fw-bold"
+                        <button type="button" class="btn btn-danger"
                                 disabled="@(busy || !isDeclarationConfirmed || !TryParseCashAmount(countedText, out _) || shift.CashierId != Session.Username || shift.PendingApprovalsCount > 0)"
                                 @onclick="Close">
-                            @(busy ? "Submitting & Printing..." : "Submit Closing & Print Acknowledgment")
+                            <i class="bi bi-lock"></i>
+                            <span>@(busy ? "Submitting & printing…" : "Submit closing & print acknowledgment")</span>
                         </button>
                     </div>
                 </div>
@@ -351,23 +297,23 @@ else
         }
         else
         {
-            <div class="pos-shift-card rounded-4 p-4">
-                <p class="mb-2 text-light fw-semibold">No active shift. Open a shift in Cash Drawer or start New Sales to count and confirm the Admin-configured Initial Cash Fund.</p>
-                <div class="d-flex gap-2 mb-2">
-                    <a href="/cash-drawer" class="btn btn-sm btn-primary fw-bold rounded-3">Go to Cash Drawer</a>
-                    <a href="/" class="btn btn-sm btn-outline-light fw-semibold rounded-3">Go to New Sales</a>
+            <div class="pos-panel-card p-4">
+                <p class="mb-3 text-light">No active shift. Open a shift in Cash drawer or start New sale to count and confirm the initial cash fund.</p>
+                <div class="d-flex flex-wrap gap-2">
+                    <a href="/cash-drawer" class="btn btn-primary btn-sm">Go to cash drawer</a>
+                    <a href="/" class="btn btn-outline-secondary btn-sm">Go to dashboard</a>
                 </div>
                 @if (lastClosedShift != null)
                 {
-                    <div class="pos-shift-subpanel rounded-3 p-3 mt-3 small">
-                        <div class="d-flex justify-content-between align-items-center mb-2">
-                            <span class="fw-bold text-info">Last Closed Shift #@lastClosedShift.ShiftId (@lastClosedShift.CashierId)</span>
-                            <span class="badge bg-primary">LOCKED &amp; SUBMITTED</span>
+                    <div class="pos-subpanel p-3 mt-3 small">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                            <span class="fw-semibold text-light">Last closed shift #@lastClosedShift.ShiftId (@lastClosedShift.CashierId)</span>
+                            <span class="badge bg-primary">Locked &amp; submitted</span>
                         </div>
-                        <div>Total Counted Cash: ₱@((lastClosedShift.ActualCountedBalance ?? 0m).ToString("N2")) • Total Non-Cash Declared: ₱@lastClosedShift.TotalNonCashDeclared.ToString("N2")</div>
+                        <div class="text-secondary font-monospace">Counted cash: ₱@((lastClosedShift.ActualCountedBalance ?? 0m).ToString("N2")) • Non-cash declared: ₱@lastClosedShift.TotalNonCashDeclared.ToString("N2")</div>
                         @if (!string.IsNullOrWhiteSpace(lastClosedShift.Notes))
                         {
-                            <div class="text-light mt-1">General Notes: @lastClosedShift.Notes</div>
+                            <div class="text-light mt-1">Notes: @lastClosedShift.Notes</div>
                         }
                     </div>
                 }
@@ -376,50 +322,8 @@ else
     </div>
 }
 
-<style>
-    .pos-myshift-page { color: #f8fafc; overflow-x: hidden; }
-    .pos-shift-card { background-color: #1e293b; border: 1px solid #334155; }
-    .pos-shift-subpanel { background-color: #0f172a; border: 1px solid #334155; }
-    .pos-tabs-wrapper { max-width: 100%; overflow: hidden; }
-    .pos-tabs-nav {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-        overflow-x: auto;
-        white-space: nowrap;
-        flex-wrap: nowrap;
-        padding: 0.45rem;
-        background-color: #0f172a;
-        border: 1px solid #334155;
-        border-radius: 0.85rem;
-    }
-    .pos-tab-btn {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.5rem;
-        padding: 0.55rem 0.95rem;
-        border-radius: 0.65rem;
-        border: 1px solid transparent;
-        background-color: transparent;
-        color: #94a3b8;
-        font-weight: 600;
-        font-size: 0.88rem;
-        cursor: pointer;
-        flex-shrink: 0;
-    }
-    .pos-tab-btn.active {
-        background-color: #1e293b;
-        color: #f8fafc;
-        border-color: #3b82f6;
-    }
-    .pos-tab-btn:focus-visible {
-        outline: 2px solid #38bdf8;
-        outline-offset: 2px;
-    }
-</style>
-
 @code {
-    private sealed class DenomItem
+    private sealed class DenomItem : IDenominationCounterRow
     {
         public string Type { get; init; } = "BILL";
         public decimal Denomination { get; init; }
@@ -472,7 +376,6 @@ else
     private bool printing;
     private bool isOffline;
     private string? error;
-    private string? successMessage;
     private string? printWarning;
 
     protected override async Task OnInitializedAsync()
@@ -482,6 +385,7 @@ else
             Session.Terminal == null || Session.Terminal.TerminalId <= 0 || Session.Terminal.BranchId <= 0)
         {
             error = "Cashier session or assigned terminal is invalid. Please sign in again.";
+            Toast.Error(error, "Invalid session");
             return;
         }
         ResetDenominations();
@@ -513,11 +417,13 @@ else
                             return;
                         }
                         error = tokenResult.ErrorMessage ?? "Online session authorization was denied (HTTP 403 Forbidden). Please re-authenticate online.";
+                        Toast.Error(error, "Authorization denied");
                         return;
                     }
                     if (tokenResult.RejectionStatus is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.BadRequest)
                     {
                         error = tokenResult.ErrorMessage ?? $"Online session authorization was rejected (HTTP {(int)tokenResult.RejectionStatus.Value}). Please sign in again online.";
+                        Toast.Error(error, "Authorization rejected");
                         return;
                     }
                     if (tokenResult.IsTransientError || !DeviceActivationService.HasValidOnlineBearerToken(Http, Session))
@@ -583,13 +489,13 @@ else
         }
         catch (Microsoft.Data.Sqlite.SqliteException ex)
         {
-            error = $"Unable to read local shift database: {ex.Message}.";
+            error = "Unable to read local shift database.";
+            Toast.ErrorFromException(ex, error, "Shift load failed");
         }
         catch (Exception ex)
         {
-            error = string.IsNullOrWhiteSpace(ex.Message)
-                ? "Unable to load shift details. Please check your session or drawer status and retry."
-                : ex.Message;
+            error = "Unable to load shift details.";
+            Toast.ErrorFromException(ex, "Unable to load shift details. Check your session or drawer status and retry.", "Shift load failed");
         }
     }
 
@@ -653,7 +559,7 @@ else
         error = null;
         if (denominationRows.Any(r => r.HasError))
         {
-            error = "All denomination quantities must be non-negative whole numbers.";
+            Toast.Warning("All denomination quantities must be non-negative whole numbers.", "Invalid count");
             activeTab = "CASH_COUNT";
             return;
         }
@@ -663,8 +569,18 @@ else
     private void StartReview()
     {
         error = null;
-        if (denominationRows.Any(r => r.HasError)) { error = "All denomination quantities must be non-negative whole numbers."; activeTab = "CASH_COUNT"; return; }
-        if (nonCashDeclarations.Any(d => d.HasError)) { error = "All cashier-declared payment amounts must be valid non-negative decimals (up to 2 decimal places)."; activeTab = "OTHER_PAYMENTS"; return; }
+        if (denominationRows.Any(r => r.HasError))
+        {
+            Toast.Warning("All denomination quantities must be non-negative whole numbers.", "Invalid count");
+            activeTab = "CASH_COUNT";
+            return;
+        }
+        if (nonCashDeclarations.Any(d => d.HasError))
+        {
+            Toast.Warning("All cashier-declared payment amounts must be valid non-negative decimals (up to 2 decimal places).", "Invalid amount");
+            activeTab = "OTHER_PAYMENTS";
+            return;
+        }
         countedText = TotalCountedCash.ToString("0.00", CultureInfo.InvariantCulture);
         reviewing = true;
         activeTab = "REVIEW_CLOSE";
@@ -675,17 +591,17 @@ else
         if (busy || shift == null || shift.CashierId != Session.Username) return;
         if (!TryParseCashAmount(countedText, out var amount))
         {
-            error = "Enter counted cash from 0 to 9999999999999999.99 using up to two decimal places.";
+            Toast.Warning("Enter counted cash from 0 to 9999999999999999.99 using up to two decimal places.", "Invalid amount");
             return;
         }
         if (denominationRows.Any(r => r.HasError) || nonCashDeclarations.Any(d => d.HasError))
         {
-            error = "Resolve invalid denomination quantities or payment declaration amounts before closing.";
+            Toast.Warning("Resolve invalid denomination quantities or payment declaration amounts before closing.", "Validation required");
             return;
         }
         if (!isDeclarationConfirmed)
         {
-            error = "Explicitly confirm your blind closing declaration before submitting.";
+            Toast.Warning("Confirm your blind closing declaration before submitting.", "Confirmation required");
             return;
         }
         busy = true;
@@ -726,7 +642,14 @@ else
             reviewing = false;
             isDeclarationConfirmed = false;
             clientCloseId = Guid.NewGuid().ToString("N");
-            successMessage = $"Shift #{closed.ShiftId} declaration submitted and shift closed.";
+            if (isOffline)
+            {
+                Toast.Info($"Shift #{closed.ShiftId} declaration saved locally (offline). Pending server sync.", "Shift closed locally");
+            }
+            else
+            {
+                Toast.Success($"Shift #{closed.ShiftId} declaration submitted and shift closed.", "Shift closed");
+            }
 
             if (closed.CashierDeclaration != null)
             {
@@ -737,7 +660,9 @@ else
                 }
                 catch (Exception pEx)
                 {
-                    printWarning = $"Shift is closed and saved, but Declaration Acknowledgment printing failed ({pEx.Message}). Use Reprint to try again without creating another declaration.";
+                    printWarning = $"Shift is closed and saved, but Declaration Acknowledgment printing failed ({pEx.Message}).";
+                    Toast.Warning("Shift closed and saved, but Declaration Acknowledgment printing failed. Check printer.", "Printer notice");
+                    System.Diagnostics.Debug.WriteLine($"[MyShift] Declaration print error: {pEx}");
                 }
                 finally { printing = false; }
             }
@@ -746,7 +671,11 @@ else
             Http.DefaultRequestHeaders.Authorization = null;
             Navigation.NavigateTo("/login", replace: true);
         }
-        catch (Exception ex) { error = ex.Message; }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+            Toast.ErrorFromException(ex, "Unable to close shift. Please review your count and try again.", "Close shift failed");
+        }
         finally { busy = false; }
     }
 
@@ -759,11 +688,12 @@ else
         {
             await ReceiptPrinter.PrintCashierDeclarationAsync(lastClosedShift.CashierDeclaration, Session.Terminal?.ReceiptPrinterName);
             printWarning = null;
-            successMessage = $"Reprinted Cashier Declaration Acknowledgment for Shift #{lastClosedShift.ShiftId}.";
+            Toast.Success($"Reprinted Cashier Declaration Acknowledgment for Shift #{lastClosedShift.ShiftId}.", "Declaration printed");
         }
         catch (Exception ex)
         {
             printWarning = $"Reprint failed: {ex.Message}. Saved closing record remains intact.";
+            Toast.ErrorFromException(ex, "Declaration reprint failed. Saved closing record remains intact.", "Print failed");
         }
         finally { printing = false; }
     }

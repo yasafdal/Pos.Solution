@@ -8,217 +8,184 @@
 @inject IProductService ProductService
 @inject SweetAlertService Swal
 
-<PageTitle>Product Modifiers - POS</PageTitle>
+<PageTitle>Product Modifiers — AGRES</PageTitle>
 
-<div class="w-100 py-2">
-    <!-- Header Toolbar -->
-    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-3 mb-3">
+<div>
+    <div class="agres-page-header">
         <div>
-            <h2 class="fw-bolder mb-1 text-dark" style="letter-spacing: -0.5px;">Product Modifiers</h2>
-            <span class="text-secondary" style="font-size: 0.95rem;">Manage modifier groups (Size, Sugar Level, Add-ons) and their options</span>
+            <h1 class="agres-page-title">Product Modifiers</h1>
+            <p class="agres-page-subtitle">Manage modifier groups and selectable add-on options</p>
         </div>
-        
-        <div>
-            <button class="btn btn-primary rounded px-4 py-2 fw-bold shadow-sm text-nowrap" @onclick="OpenNewGroupModal">
-                Add Modifier Group
+        <div class="agres-page-actions">
+            <button type="button" class="btn btn-primary text-nowrap" @onclick="OpenNewGroupModal">
+                <i class="bi bi-plus-lg me-1"></i>Add Modifier Group
             </button>
         </div>
     </div>
 
-    <!-- Search Row (Right Aligned) -->
-    <div class="d-flex justify-content-end mb-3">
-        <div class="position-relative" style="width: 280px;">
-            <i class="bi bi-search position-absolute text-muted" style="left: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; font-size: 0.85rem;"></i>
-            <input type="search" class="form-control form-control-sm rounded ps-4 bg-white shadow-none border"
-                   placeholder="Search modifier groups..."
+    <div class="agres-toolbar justify-content-end">
+        <div class="agres-search-box">
+            <i class="bi bi-search agres-search-icon"></i>
+            <input type="search" class="form-control form-control-sm"
+                   placeholder="Search modifier groups"
                    @bind="searchTerm"
                    @bind:event="oninput" />
         </div>
     </div>
 
-    <!-- Main Grid -->
     <div class="w-100">
         @if (modifierGroups == null)
         {
-            <div class="text-center py-5 text-muted">
+            <div class="agres-loading-state">
                 <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
                 Loading modifier groups...
             </div>
         }
+        else if (FilteredGroups == null || !FilteredGroups.Any())
+        {
+            <div class="agres-empty-state">
+                <i class="bi bi-ui-checks-grid"></i>
+                <h5>No modifier groups found</h5>
+                <p class="mb-3">@(string.IsNullOrWhiteSpace(searchTerm) ? "Create a modifier group for sizes, add-ons, or preparation options." : $"No groups match \"{searchTerm}\".")</p>
+                <button type="button" class="btn btn-primary btn-sm" @onclick="OpenNewGroupModal">Add Modifier Group</button>
+            </div>
+        }
         else
         {
-            <div class="commercial-grid table-responsive w-100">
-                <QuickGrid Items="@FilteredGroups" Pagination="@pagination" Theme="commercial">
-                    <!-- Col 1: Name -->
-                    <PropertyColumn Property="@(g => g.Name)" Title="Group Name" Sortable="true" Align="Align.Left" />
+            <div class="agres-table-card">
+                <div class="commercial-grid table-responsive w-100">
+                    <QuickGrid Items="@FilteredGroups" Pagination="@pagination" Theme="commercial">
+                        <TemplateColumn Context="group" Title="Group Name" SortBy="@(GridSort<ModifierGroupDto>.ByAscending(g => g.Name))" Sortable="true" Align="Align.Left">
+                            <span class="fw-medium">@group.Name</span>
+                        </TemplateColumn>
 
-                    <!-- Col 2: Required / Optional -->
-                    <TemplateColumn Context="group" Title="Requirement" Align="Align.Center">
-                        @if (group.IsRequired)
-                        {
-                            <span class="requirement-badge required">
-                                <i class="bi bi-asterisk me-1" style="font-size: 0.65rem;"></i>Required
-                            </span>
-                        }
-                        else
-                        {
-                            <span class="requirement-badge optional">
-                                Optional
-                            </span>
-                        }
-                    </TemplateColumn>
+                        <TemplateColumn Context="group" Title="Requirement" Align="Align.Center">
+                            @if (group.IsRequired)
+                            {
+                                <span class="requirement-badge required">Required</span>
+                            }
+                            else
+                            {
+                                <span class="requirement-badge optional">Optional</span>
+                            }
+                        </TemplateColumn>
 
-                    <!-- Col 3: Options Summary -->
-                    <TemplateColumn Context="group" Title="Options" Align="Align.Center">
-                        @if (group.Options != null && group.Options.Any())
-                        {
-                            <div class="options-container d-flex flex-column align-items-center gap-1 py-1">
-                                @foreach (var chunk in group.Options.Chunk(2))
-                                {
-                                    <div class="d-flex align-items-center justify-content-center gap-1 options-row">
-                                        @foreach (var opt in chunk)
-                                        {
-                                            <span class="modifier-option-chip" title="@opt.Name (@(opt.Price > 0 ? $"+₱{opt.Price:N2}" : "Free"))">
-                                                <span>@opt.Name</span>
-                                                @if (opt.Price > 0)
-                                                {
-                                                    <span class="price-tag">+₱@opt.Price.ToString("N2")</span>
-                                                }
-                                                else
-                                                {
-                                                    <span class="free-tag">Free</span>
-                                                }
-                                            </span>
-                                        }
-                                    </div>
-                                }
-                            </div>
-                        }
-                        else
-                        {
-                            <span class="text-muted fst-italic small">No options configured</span>
-                        }
-                    </TemplateColumn>
+                        <TemplateColumn Context="group" Title="Options" Align="Align.Left">
+                            @if (group.Options != null && group.Options.Any())
+                            {
+                                <div class="d-flex flex-wrap gap-1">
+                                    @foreach (var opt in group.Options)
+                                    {
+                                        <span class="modifier-option-chip" title="@opt.Name (@(opt.Price > 0 ? $"+{CurrencyFormat.Peso(opt.Price)}" : "Free"))">
+                                            <span>@opt.Name</span>
+                                            @if (opt.Price > 0)
+                                            {
+                                                <span class="price-tag">+@CurrencyFormat.Peso(opt.Price)</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="free-tag">Free</span>
+                                            }
+                                        </span>
+                                    }
+                                </div>
+                            }
+                            else
+                            {
+                                <span class="small" style="color: var(--agres-text-muted);">No options configured</span>
+                            }
+                        </TemplateColumn>
 
-                    <!-- Col 4: Status -->
-                    <TemplateColumn Context="group" Title="Status" Align="Align.Center">
-                        @if (group.IsActive)
-                        {
-                            <span class="status-badge active">Active</span>
-                        }
-                        else
-                        {
-                            <span class="status-badge inactive">Inactive</span>
-                        }
-                    </TemplateColumn>
+                        <TemplateColumn Context="group" Title="Status" Align="Align.Center">
+                            @if (group.IsActive)
+                            {
+                                <span class="status-badge active">Active</span>
+                            }
+                            else
+                            {
+                                <span class="status-badge inactive">Inactive</span>
+                            }
+                        </TemplateColumn>
 
-                    <!-- Col 5: Actions -->
-                    <TemplateColumn Context="group" Title="Actions" Align="Align.Right">
-                        <HeaderTemplate>
-                            <div class="actions-header-wrap">
-                                <span class="actions-header-text">Actions</span>
-                            </div>
-                        </HeaderTemplate>
-                        <ChildContent>
-                            <div class="actions-cell-wrap d-flex justify-content-end gap-2">
-                                <button type="button" class="btn btn-sm btn-primary text-white" @onclick="() => OpenOptionsModal(group)" title="Manage Options" aria-label="Manage Options">
-                                    <i class="bi bi-sliders"></i>
-                                </button>
-                                <button type="button" class="btn btn-sm btn-warning text-dark" @onclick="() => OpenEditGroupModal(group)" title="Edit Group" aria-label="Edit Group">
-                                    <i class="bi bi-pencil"></i>
-                                </button>
-                                <button type="button" class="btn btn-sm btn-danger text-white" @onclick="() => DeleteGroup(group.ModifierGroupId)" title="Delete Group" aria-label="Delete Group">
-                                    <i class="bi bi-trash"></i>
-                                </button>
-                            </div>
-                        </ChildContent>
-                    </TemplateColumn>
-                </QuickGrid>
-            </div>
-
-            <!-- Pagination Bar -->
-            <div class="d-flex flex-column flex-sm-row justify-content-between align-items-center pt-3 mt-1 border-top gap-3">
-                <div class="text-secondary small fw-medium">
-                    @GetShowingRangeText()
+                        <TemplateColumn Context="group" Title="Actions" Align="Align.Right">
+                            <HeaderTemplate>
+                                <div class="actions-header-wrap">
+                                    <span class="actions-header-text">Actions</span>
+                                </div>
+                            </HeaderTemplate>
+                            <ChildContent>
+                                <div class="actions-cell-wrap">
+                                    <button type="button" class="btn btn-sm btn-outline-primary" @onclick="() => OpenOptionsModal(group)" title="Manage Options" aria-label="Manage Options">
+                                        <i class="bi bi-sliders"></i>
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => OpenEditGroupModal(group)" title="Edit Group" aria-label="Edit Group">
+                                        <i class="bi bi-pencil"></i>
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-danger" @onclick="() => DeleteGroup(group.ModifierGroupId)" title="Delete Group" aria-label="Delete Group">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </div>
+                            </ChildContent>
+                        </TemplateColumn>
+                    </QuickGrid>
                 </div>
 
-                <nav aria-label="Modifier groups pagination">
-                    <ul class="pagination mb-0">
-                        <li class="page-item @(pagination.CurrentPageIndex == 0 ? "disabled" : "")">
-                            <button type="button" class="page-link" @onclick="() => GoToPage(pagination.CurrentPageIndex - 1)" disabled="@(pagination.CurrentPageIndex == 0)" aria-label="Previous">
-                                Previous
-                            </button>
-                        </li>
-
-                        @for (int i = 0; i < TotalPages; i++)
-                        {
-                            var pageIndex = i;
-                            var isActive = pagination.CurrentPageIndex == pageIndex;
-                            <li class="page-item @(isActive ? "active" : "")" aria-current="@(isActive ? "page" : null)">
-                                <button type="button" class="page-link" @onclick="() => GoToPage(pageIndex)">
-                                    @(pageIndex + 1)
-                                </button>
-                            </li>
-                        }
-
-                        <li class="page-item @(pagination.CurrentPageIndex >= TotalPages - 1 ? "disabled" : "")">
-                            <button type="button" class="page-link" @onclick="() => GoToPage(pagination.CurrentPageIndex + 1)" disabled="@(pagination.CurrentPageIndex >= TotalPages - 1)" aria-label="Next">
-                                Next
-                            </button>
-                        </li>
-                    </ul>
-                </nav>
+                <GridPagination CurrentPageIndex="@pagination.CurrentPageIndex"
+                                TotalItems="@(FilteredGroups?.Count() ?? 0)"
+                                ItemsPerPage="@pagination.ItemsPerPage"
+                                ItemLabel="groups"
+                                AriaLabel="Modifier groups pagination"
+                                OnPageChanged="GoToPage" />
             </div>
         }
     </div>
 </div>
 
-<!-- Modal: Add / Edit Modifier Group -->
 @if (isGroupModalOpen)
 {
-    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(15, 23, 42, 0.5); backdrop-filter: blur(3px);" role="dialog" aria-modal="true">
+    <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true">
         <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-            <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
+            <div class="modal-content">
                 <EditForm Model="@currentGroup" OnValidSubmit="SaveGroup">
                     <DataAnnotationsValidator />
-                    
-                    <div class="modal-header border-bottom px-4 py-3 d-flex justify-content-between align-items-center">
+
+                    <div class="modal-header">
                         <div>
-                            <h5 class="fw-bold text-dark mb-0">@(isEditingGroup ? "Edit Modifier Group" : "New Modifier Group")</h5>
-                            <small class="text-secondary" style="font-size: 0.85rem;">
-                                @(isEditingGroup ? "Update group rules and selection limits" : "Configure group rules like required selections and limits")
-                            </small>
+                            <h5 class="modal-title mb-0">@(isEditingGroup ? "Edit Modifier Group" : "New Modifier Group")</h5>
+                            <div class="small" style="color: var(--agres-text-muted);">
+                                @(isEditingGroup ? "Update group rules and selection limits" : "Configure selection rules and display order")
+                            </div>
                         </div>
                         <button type="button" class="btn-close shadow-none" @onclick="CloseGroupModal" aria-label="Close"></button>
                     </div>
-                    
-                    <div class="modal-body px-4 py-3">
+
+                    <div class="modal-body">
                         <div class="row g-3">
                             <div class="col-12">
-                                <label class="form-label text-dark fw-semibold small mb-1">Group Name <span class="text-danger">*</span></label>
-                                <InputText @bind-Value="currentGroup.Name" class="form-control rounded-3" placeholder="e.g. Size, Sugar Level, Add-ons" />
+                                <label class="form-label">Group Name <span class="text-danger">*</span></label>
+                                <InputText @bind-Value="currentGroup.Name" class="form-control" placeholder="Size, Sugar Level, Add-ons" />
                                 <ValidationMessage For="@(() => currentGroup.Name)" />
                             </div>
                             <div class="col-12 col-md-4">
-                                <label class="form-label text-dark fw-semibold small mb-1">Min Selections</label>
-                                <InputNumber @bind-Value="currentGroup.MinSelections" class="form-control rounded-3" min="0" />
-                                <div class="form-text text-muted" style="font-size: 0.75rem;">0 for optional</div>
+                                <label class="form-label">Min Selections</label>
+                                <InputNumber @bind-Value="currentGroup.MinSelections" class="form-control agres-num" min="0" />
+                                <div class="form-text">0 for optional</div>
                             </div>
                             <div class="col-12 col-md-4">
-                                <label class="form-label text-dark fw-semibold small mb-1">Max Selections</label>
-                                <InputNumber @bind-Value="currentGroup.MaxSelections" class="form-control rounded-3" min="1" />
-                                <div class="form-text text-muted" style="font-size: 0.75rem;">Allowed picks</div>
+                                <label class="form-label">Max Selections</label>
+                                <InputNumber @bind-Value="currentGroup.MaxSelections" class="form-control agres-num" min="1" />
+                                <div class="form-text">Allowed picks</div>
                             </div>
                             <div class="col-12 col-md-4">
-                                <label class="form-label text-dark fw-semibold small mb-1">Display Order</label>
-                                <InputNumber @bind-Value="currentGroup.DisplayOrder" class="form-control rounded-3" min="0" />
-                                <div class="form-text text-muted" style="font-size: 0.75rem;">POS view sort</div>
+                                <label class="form-label">Display Order</label>
+                                <InputNumber @bind-Value="currentGroup.DisplayOrder" class="form-control agres-num" min="0" />
+                                <div class="form-text">POS sort order</div>
                             </div>
                             <div class="col-12 col-md-6">
-                                <div class="p-3 bg-light rounded-3 border d-flex align-items-center justify-content-between h-100">
+                                <div class="p-3 bg-light rounded border d-flex align-items-center justify-content-between h-100">
                                     <div>
-                                        <label class="form-check-label fw-semibold text-dark mb-0 d-block" for="groupRequired">Required Selection</label>
-                                        <small class="text-secondary" style="font-size: 0.78rem;">Customer must choose an option</small>
+                                        <label class="form-check-label fw-medium mb-0 d-block" for="groupRequired">Required Selection</label>
+                                        <small style="color: var(--agres-text-muted);">Customer must choose an option</small>
                                     </div>
                                     <div class="form-check form-switch mb-0">
                                         <InputCheckbox class="form-check-input" id="groupRequired" @bind-Value="currentGroup.IsRequired" />
@@ -226,10 +193,10 @@
                                 </div>
                             </div>
                             <div class="col-12 col-md-6">
-                                <div class="p-3 bg-light rounded-3 border d-flex align-items-center justify-content-between h-100">
+                                <div class="p-3 bg-light rounded border d-flex align-items-center justify-content-between h-100">
                                     <div>
-                                        <label class="form-check-label fw-semibold text-dark mb-0 d-block" for="groupActive">Active in POS</label>
-                                        <small class="text-secondary" style="font-size: 0.78rem;">Visible during order taking</small>
+                                        <label class="form-check-label fw-medium mb-0 d-block" for="groupActive">Active in POS</label>
+                                        <small style="color: var(--agres-text-muted);">Visible during order taking</small>
                                     </div>
                                     <div class="form-check form-switch mb-0">
                                         <InputCheckbox class="form-check-input" id="groupActive" @bind-Value="currentGroup.IsActive" />
@@ -238,12 +205,10 @@
                             </div>
                         </div>
                     </div>
-                    
-                    <div class="modal-footer border-top bg-light px-4 py-3 d-flex justify-content-end align-items-center gap-2">
-                        <button type="button" class="btn btn-outline-secondary rounded px-4 fw-medium" @onclick="CloseGroupModal">
-                            Cancel
-                        </button>
-                        <button type="submit" class="btn @(isEditingGroup ? "btn-warning text-dark" : "btn-primary") rounded px-4 fw-bold shadow-sm" disabled="@isSaving">
+
+                    <div class="modal-footer d-flex justify-content-end align-items-center gap-2">
+                        <button type="button" class="btn btn-outline-secondary" @onclick="CloseGroupModal">Cancel</button>
+                        <button type="submit" class="btn btn-primary" disabled="@isSaving">
                             @if (isSaving)
                             {
                                 <span class="spinner-border spinner-border-sm me-1" role="status"></span>
@@ -257,36 +222,26 @@
     </div>
 }
 
-<!-- Modal: Manage Options for a Group -->
 @if (isOptionsModalOpen && selectedGroup != null)
 {
-    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(15, 23, 42, 0.5); backdrop-filter: blur(3px);" role="dialog" aria-modal="true">
+    <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true">
         <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
-            <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
-                <div class="modal-header border-bottom px-4 py-3 d-flex justify-content-between align-items-center">
-                    <div class="d-flex align-items-center gap-2">
-                        <div class="d-flex align-items-center justify-content-center bg-primary bg-opacity-10 text-primary rounded-3" style="width: 38px; height: 38px;">
-                            <i class="bi bi-sliders fs-5"></i>
-                        </div>
-                        <div>
-                            <h5 class="fw-bold text-dark mb-0">Manage Options: @selectedGroup.Name</h5>
-                            <small class="text-secondary" style="font-size: 0.85rem;">Configure selectable choices, prices, and status for this group</small>
-                        </div>
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div>
+                        <h5 class="modal-title mb-0">Options — @selectedGroup.Name</h5>
+                        <div class="small" style="color: var(--agres-text-muted);">Configure selectable choices, add-on prices, and inventory links</div>
                     </div>
                     <button type="button" class="btn-close shadow-none" @onclick="CloseOptionsModal" aria-label="Close"></button>
                 </div>
-                
-                <div class="modal-body px-4 py-3">
-                    <!-- Add / Edit Option Form Inline -->
-                    <div class="card border rounded-3 mb-3 bg-white shadow-sm overflow-hidden">
-                        <div class="card-header bg-light border-bottom py-2 px-3 d-flex justify-content-between align-items-center">
-                            <span class="fw-bold text-dark small">
-                                <i class="bi @(isEditingOption ? "bi-pencil-square text-warning" : "bi-plus-circle text-primary") me-1"></i>
-                                @(isEditingOption ? "Edit Option" : "Add New Option")
-                            </span>
+
+                <div class="modal-body">
+                    <div class="card mb-3">
+                        <div class="card-header py-2 px-3 d-flex justify-content-between align-items-center">
+                            <span class="fw-medium small">@(isEditingOption ? "Edit Option" : "Add Option")</span>
                             @if (isEditingOption)
                             {
-                                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle" style="font-size: 0.72rem;">Editing Mode</span>
+                                <span class="agres-status is-warning">Editing</span>
                             }
                         </div>
                         <div class="card-body p-3">
@@ -294,86 +249,77 @@
                                 <DataAnnotationsValidator />
                                 <div class="row g-2 align-items-end">
                                     <div class="col-12 col-md-4">
-                                        <label class="form-label small fw-semibold text-dark mb-1 text-nowrap">Option Name <span class="text-danger">*</span></label>
-                                        <InputText @bind-Value="currentOption.Name" class="form-control form-control-sm rounded" placeholder="e.g. Regular, Coke, Extra Spicy" />
+                                        <label class="form-label">Option Name <span class="text-danger">*</span></label>
+                                        <InputText @bind-Value="currentOption.Name" class="form-control form-control-sm" placeholder="Regular, Extra Shot" />
                                     </div>
                                     <div class="col-12 col-md-4">
-                                        <label class="form-label small fw-semibold text-dark mb-1 text-nowrap">
-                                            Linked Product <span class="text-muted fw-normal">(Optional for Inventory)</span>
-                                        </label>
-                                        <select class="form-select form-select-sm rounded" value="@currentOption.ProductId" @onchange="OnLinkedProductChanged">
-                                            <option value="">-- None (Non-Inventory Option) --</option>
+                                        <label class="form-label">Linked Product (Optional)</label>
+                                        <select class="form-select form-select-sm" value="@currentOption.ProductId" @onchange="OnLinkedProductChanged">
+                                            <option value="">None (Non-Inventory)</option>
                                             @if (allProducts != null)
                                             {
                                                 @foreach (var prod in allProducts.Where(p => p.IsActive))
                                                 {
-                                                    <option value="@prod.ProductId">@prod.Name (@prod.Price.ToString("C"))</option>
+                                                    <option value="@prod.ProductId">@prod.Name (@CurrencyFormat.Peso(prod.Price))</option>
                                                 }
                                             }
                                         </select>
                                     </div>
-                                    <div class="col-6 col-sm-4 col-md-2">
-                                        <label class="form-label small fw-semibold text-dark mb-1 text-nowrap">Additional Price</label>
+                                    <div class="col-6 col-md-2">
+                                        <label class="form-label">Add-on Price</label>
                                         <div class="input-group input-group-sm">
-                                            <span class="input-group-text bg-light text-secondary border">₱</span>
-                                            <InputNumber @bind-Value="currentOption.Price" class="form-control rounded-end" min="0" step="0.25" placeholder="0.00" />
+                                            <span class="input-group-text">₱</span>
+                                            <InputNumber @bind-Value="currentOption.Price" class="form-control agres-num" min="0" step="0.25" placeholder="0.00" />
                                         </div>
                                     </div>
-                                    <div class="col-6 col-sm-2 col-md-2">
-                                        <label class="form-label small fw-semibold text-dark mb-1 text-nowrap">Display Order</label>
-                                        <InputNumber @bind-Value="currentOption.DisplayOrder" class="form-control form-control-sm rounded" min="0" />
+                                    <div class="col-6 col-md-2">
+                                        <label class="form-label">Order</label>
+                                        <InputNumber @bind-Value="currentOption.DisplayOrder" class="form-control form-control-sm agres-num" min="0" />
                                     </div>
-                                    <div class="col-6 col-sm-3 col-md-2">
-                                        <label class="form-label small fw-semibold text-dark mb-1 text-nowrap">Status</label>
-                                        <div class="form-check form-switch d-flex align-items-center ps-0 mb-0" style="height: 31px;">
-                                            <InputCheckbox class="form-check-input ms-0 me-2 mt-0" id="optActive" @bind-Value="currentOption.IsActive" style="cursor: pointer;" />
-                                            <label class="form-check-label small fw-semibold text-dark mb-0" for="optActive" style="cursor: pointer;">
+                                    <div class="col-6 col-md-4">
+                                        <div class="form-check form-switch d-flex align-items-center gap-2 ps-0 pt-1 mb-0">
+                                            <InputCheckbox class="form-check-input m-0" id="optActive" @bind-Value="currentOption.IsActive" style="cursor: pointer;" />
+                                            <label class="form-check-label small mb-0" for="optActive" style="cursor: pointer;">
                                                 @(currentOption.IsActive ? "Active" : "Inactive")
                                             </label>
                                         </div>
                                     </div>
-                                    <div class="col-6 col-sm-3 col-md-2">
-                                        <div class="d-flex gap-1" style="height: 31px;">
-                                            <button type="submit" class="btn btn-sm @(isEditingOption ? "btn-warning text-dark" : "btn-primary") fw-bold flex-grow-1" disabled="@isSavingOption">
-                                                @if (isSavingOption)
-                                                {
-                                                    <span class="spinner-border spinner-border-sm me-1" role="status"></span>
-                                                }
-                                                @(isEditingOption ? "Save" : "Add")
-                                            </button>
-                                            @if (isEditingOption)
+                                    <div class="col-6 col-md-8 d-flex justify-content-end gap-2">
+                                        @if (isEditingOption)
+                                        {
+                                            <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="CancelEditOption">Cancel</button>
+                                        }
+                                        <button type="submit" class="btn btn-sm btn-primary" disabled="@isSavingOption">
+                                            @if (isSavingOption)
                                             {
-                                                <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="CancelEditOption" title="Cancel Editing">
-                                                    <i class="bi bi-x-lg"></i>
-                                                </button>
+                                                <span class="spinner-border spinner-border-sm me-1" role="status"></span>
                                             }
-                                        </div>
+                                            @(isEditingOption ? "Save Option" : "Add Option")
+                                        </button>
                                     </div>
                                 </div>
                             </EditForm>
                         </div>
                     </div>
 
-                    <!-- Options List Table -->
-                    <div class="card border rounded-3 overflow-hidden shadow-sm">
+                    <div class="agres-table-card">
                         <div class="table-responsive mb-0">
-                            <table class="table table-hover align-middle mb-0 options-sub-table">
+                            <table class="table agres-table align-middle mb-0 options-sub-table">
                                 <thead>
                                     <tr>
-                                        <th style="padding-left: 1rem;">Option Name</th>
-                                        <th class="text-center" style="width: 130px;">Price</th>
-                                        <th class="text-center" style="width: 90px;">Order</th>
-                                        <th class="text-center" style="width: 100px;">Status</th>
-                                        <th class="text-end pe-3" style="width: 100px;">Actions</th>
+                                        <th>Option Name</th>
+                                        <th class="text-end" style="width: 120px;">Price</th>
+                                        <th class="text-center" style="width: 84px;">Order</th>
+                                        <th class="text-center" style="width: 96px;">Status</th>
+                                        <th class="text-end" style="width: 96px;">Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     @if (groupOptions == null || !groupOptions.Any())
                                     {
                                         <tr>
-                                            <td colspan="5" class="text-center py-4 text-muted fst-italic">
-                                                <i class="bi bi-inbox fs-4 d-block mb-1 text-secondary opacity-50"></i>
-                                                No options found for this group yet. Add one above.
+                                            <td colspan="5" class="text-center py-4 small" style="color: var(--agres-text-muted);">
+                                                No options configured for this group yet.
                                             </td>
                                         </tr>
                                     }
@@ -382,44 +328,35 @@
                                         @foreach (var opt in groupOptions)
                                         {
                                             <tr>
-                                                <td style="padding-left: 1rem;">
-                                                    <span class="fw-semibold text-dark">@opt.Name</span>
+                                                <td>
+                                                    <span class="fw-medium">@opt.Name</span>
                                                     @if (opt.ProductId.HasValue)
                                                     {
-                                                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle ms-1" title="Deducts product inventory on sale">
-                                                            <i class="bi bi-box-seam me-1"></i>@(string.IsNullOrWhiteSpace(opt.ProductName) ? $"Product #{opt.ProductId}" : opt.ProductName)
+                                                        <span class="agres-status is-accent ms-2" title="Deducts product inventory on sale">
+                                                            @(string.IsNullOrWhiteSpace(opt.ProductName) ? $"Product #{opt.ProductId}" : opt.ProductName)
                                                         </span>
                                                     }
                                                 </td>
-                                                <td class="text-center">
+                                                <td class="text-end agres-mono">
                                                     @if (opt.Price > 0)
                                                     {
-                                                        <span class="fw-bold text-dark">+₱@opt.Price.ToString("N2")</span>
+                                                        <span>+@CurrencyFormat.Peso(opt.Price)</span>
                                                     }
                                                     else
                                                     {
-                                                        <span class="badge bg-success-subtle text-success border border-success-subtle">Free</span>
+                                                        <span style="color: var(--agres-text-muted);">Free</span>
                                                     }
                                                 </td>
-                                                <td class="text-center text-secondary">
-                                                    @opt.DisplayOrder
-                                                </td>
+                                                <td class="text-center agres-mono" style="color: var(--agres-text-secondary);">@opt.DisplayOrder</td>
                                                 <td class="text-center">
-                                                    @if (opt.IsActive)
-                                                    {
-                                                        <span class="status-badge active" style="font-size: 0.72rem; padding: 0.2rem 0.5rem;">Active</span>
-                                                    }
-                                                    else
-                                                    {
-                                                        <span class="status-badge inactive" style="font-size: 0.72rem; padding: 0.2rem 0.5rem;">Inactive</span>
-                                                    }
+                                                    <span class="status-badge @(opt.IsActive ? "active" : "inactive")">@(opt.IsActive ? "Active" : "Inactive")</span>
                                                 </td>
-                                                <td class="text-end pe-3">
-                                                    <div class="d-inline-flex gap-1">
-                                                        <button type="button" class="btn btn-sm btn-warning text-dark sub-action-btn" @onclick="() => EditOption(opt)" title="Edit Option" aria-label="Edit Option">
+                                                <td class="text-end">
+                                                    <div class="actions-cell-wrap">
+                                                        <button type="button" class="btn btn-sm btn-outline-secondary sub-action-btn" @onclick="() => EditOption(opt)" title="Edit Option" aria-label="Edit Option">
                                                             <i class="bi bi-pencil"></i>
                                                         </button>
-                                                        <button type="button" class="btn btn-sm btn-danger text-white sub-action-btn" @onclick="() => DeleteOption(opt.ModifierOptionId)" title="Delete Option" aria-label="Delete Option">
+                                                        <button type="button" class="btn btn-sm btn-outline-danger sub-action-btn" @onclick="() => DeleteOption(opt.ModifierOptionId)" title="Delete Option" aria-label="Delete Option">
                                                             <i class="bi bi-trash"></i>
                                                         </button>
                                                     </div>
@@ -432,11 +369,9 @@
                         </div>
                     </div>
                 </div>
-                
-                <div class="modal-footer border-top bg-light px-4 py-3 d-flex justify-content-end">
-                    <button type="button" class="btn btn-outline-secondary rounded px-4 fw-medium" @onclick="CloseOptionsModal">
-                        Close
-                    </button>
+
+                <div class="modal-footer d-flex justify-content-end">
+                    <button type="button" class="btn btn-outline-secondary" @onclick="CloseOptionsModal">Close</button>
                 </div>
             </div>
         </div>
@@ -595,11 +530,11 @@
         var result = await Swal.FireAsync(new SweetAlertOptions
         {
             Title = "Are you sure?",
-            Text = "You are about to delete this modifier group and all its options!",
+            Text = "You are about to delete this modifier group and all its options.",
             Icon = SweetAlertIcon.Warning,
             ShowCancelButton = true,
             ConfirmButtonColor = "#d33",
-            ConfirmButtonText = "Yes, delete it!"
+            ConfirmButtonText = "Delete group"
         });
 
         if (result.IsConfirmed)
@@ -609,7 +544,7 @@
                 if (await ModifierService.DeleteModifierGroupAsync(id))
                 {
                     await LoadGroups();
-                    await Swal.FireAsync("Deleted!", "Modifier group removed.", SweetAlertIcon.Success);
+                    await Swal.FireAsync("Deleted", "Modifier group removed.", SweetAlertIcon.Success);
                 }
                 else
                 {
@@ -752,7 +687,7 @@
                 {
                     await LoadGroupOptions(selectedGroup.ModifierGroupId);
                     await LoadGroups();
-                    await Swal.FireAsync("Deleted!", "Option removed.", SweetAlertIcon.Success);
+                    await Swal.FireAsync("Deleted", "Option removed.", SweetAlertIcon.Success);
                 }
                 else
                 {

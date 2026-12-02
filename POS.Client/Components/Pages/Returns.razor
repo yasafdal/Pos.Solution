@@ -8,13 +8,25 @@
 }
 else
 {
-    <div class="p-4">
-        <h3 class="fw-bold text-dark mb-1">Returns</h3>
-        <p class="text-muted small">Process customer refunds and item exchanges</p>
-        <div class="card p-4 border-0 shadow-sm rounded-3 mt-3">
-            <div class="text-center py-5 text-muted">
-                <i class="bi bi-arrow-counterclockwise fs-1 text-secondary mb-2 d-block"></i>
-                <p class="mb-0 fw-medium">Ready to process item return by receipt number.</p>
+    <div>
+        <PosPageHeader Title="Returns"
+                       Subtitle="Process customer refunds and item exchanges by receipt">
+            <Actions>
+                @if (Session.CanViewTransactionHistory)
+                {
+                    <button type="button" class="btn btn-primary btn-sm" @onclick='() => Navigation.NavigateTo("/transactions")'>
+                        <i class="bi bi-receipt"></i>
+                        <span>Open transaction history</span>
+                    </button>
+                }
+            </Actions>
+        </PosPageHeader>
+
+        <div class="pos-panel-card p-4">
+            <div class="text-center py-4">
+                <i class="bi bi-arrow-counterclockwise fs-2 text-muted mb-2 d-block"></i>
+                <p class="mb-2 text-light fw-medium">Ready to process item returns by receipt number.</p>
+                <p class="small text-secondary mb-0">Select a paid receipt in Transaction history to choose return quantities and restock dispositions.</p>
             </div>
         </div>
     </div>

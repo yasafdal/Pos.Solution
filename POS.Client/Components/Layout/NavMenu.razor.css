@@ -1,85 +1,157 @@
-/* NavMenu — Dark Modern Slate Login Console Styling */
+/* NavMenu — Dense Ink-Graphite Drawer Navigation (4px Grid) */
 .top-row {
-    min-height: 4rem;
-    height: 4rem;
-    background-color: var(--pos-bg-surface, #0f172a);
-    border-bottom: 1px solid var(--pos-border-color, #334155);
+    width: 100%;
+    min-width: 0;
+    min-height: 56px;
+    height: 56px;
+    flex-shrink: 0;
+    box-sizing: border-box;
+    background-color: var(--pos-bg-deep);
+    border-bottom: 1px solid var(--pos-border-color);
 }
 
-.nav-logo-icon {
+.nav-logo-box {
     width: 32px;
     height: 32px;
     border-radius: 8px;
-    background: var(--pos-primary-gradient, linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%));
+    background-color: var(--pos-bg-surface);
+    border: 1px solid var(--pos-border-color);
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 4px 10px rgba(59, 130, 246, 0.4);
 }
 
 .navbar-brand {
-    font-size: 1.1rem;
-    color: var(--pos-text-primary, #f8fafc);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--pos-text-primary);
     text-decoration: none;
-    letter-spacing: -0.01em;
+    letter-spacing: 0.01em;
 }
 
 .sidebar-close-btn {
     width: 36px;
     height: 36px;
     border-radius: 8px;
+    border: 1px solid transparent;
+    background: transparent;
     display: flex;
     align-items: center;
     justify-content: center;
-    color: var(--pos-text-secondary, #94a3b8) !important;
-    text-decoration: none !important;
-    transition: all 0.15s ease;
+    color: var(--pos-text-secondary);
+    cursor: pointer;
+    transition: background-color 140ms var(--pos-ease), color 140ms var(--pos-ease);
 }
 
 .sidebar-close-btn:hover {
-    background: var(--pos-bg-surface-hover, #334155);
-    color: #ffffff !important;
+    background-color: var(--pos-bg-surface);
+    color: var(--pos-text-primary);
+}
+
+.nav-section-label {
+    padding: 24px 16px 8px;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--pos-text-muted);
+    letter-spacing: 0.01em;
+}
+
+.nav-section-label.nav-section-first {
+    padding-top: 12px;
+}
+
+.nav-scrollable {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    min-width: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    box-sizing: border-box;
+}
+
+.nav-scrollable .nav {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.nav-item {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    margin-bottom: 4px;
 }
 
 .nav-icon {
-    margin-right: 0.85rem;
+    width: 20px;
+    margin-right: 10px;
+    font-size: 1rem;
+    text-align: center;
     flex-shrink: 0;
-    opacity: 0.9;
+    color: var(--pos-text-muted);
 }
 
 .nav-text {
-    font-weight: 600;
-    font-size: 0.95rem;
+    font-weight: 400;
+    font-size: 0.875rem;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .nav-item ::deep .nav-link {
-    color: var(--pos-text-secondary, #94a3b8);
+    color: var(--pos-text-secondary);
     background: transparent;
-    border: none;
-    border-radius: 10px;
-    height: 3rem;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    height: 38px;
     display: flex;
     align-items: center;
-    padding: 0 1rem;
+    padding: 0 12px;
     width: 100%;
-    transition: all 0.15s ease-in-out;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    transition: background-color 140ms var(--pos-ease), color 140ms var(--pos-ease), border-color 140ms var(--pos-ease);
 }
 
 .nav-item ::deep a.active {
-    background: var(--pos-primary-gradient, linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%));
-    color: #ffffff;
-    font-weight: 700;
-    box-shadow: 0 4px 12px rgba(59, 130, 246, 0.35);
+    background-color: var(--pos-bg-surface);
+    border-color: var(--pos-border-light);
+    color: var(--pos-text-primary);
 }
 
-.nav-item ::deep a.active:hover {
-    background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
-    color: #ffffff;
+.nav-item ::deep a.active .nav-text {
+    font-weight: 500;
+}
+
+.nav-item ::deep a.active .nav-icon {
+    color: var(--pos-primary-light);
 }
 
 .nav-item ::deep .nav-link:hover:not(.active) {
-    background-color: var(--pos-bg-surface-hover, #334155);
-    color: #ffffff;
+    background-color: var(--pos-hover-tint);
+    color: var(--pos-text-primary);
+}
+
+.nav-footer-note {
+    width: 100%;
+    box-sizing: border-box;
+    overflow-wrap: anywhere;
+    padding: 12px;
+    border-radius: 8px;
+    background-color: var(--pos-bg-deep);
+    border: 1px solid var(--pos-border-color);
+    font-size: 0.75rem;
+    line-height: 1.45;
+    color: var(--pos-text-secondary);
+}
+
+.nav-note-icon {
+    color: var(--pos-text-muted);
+    margin-right: 6px;
 }
 
 .nav-scrollable.collapse {

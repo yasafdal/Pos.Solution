@@ -4,10 +4,18 @@
 
 @attribute [Authorize]
 
-<PageTitle>Auth</PageTitle>
+<PageTitle>Account Session — AGRES</PageTitle>
 
-<h1>You are authenticated</h1>
+<div class="agres-page-header">
+    <div>
+        <h1 class="agres-page-title">Authenticated Session</h1>
+        <p class="agres-page-subtitle">Active session verification</p>
+    </div>
+</div>
 
-<AuthorizeView>
-    Hello @context.User.Identity?.Name!
-</AuthorizeView>
+<div class="card p-4" style="max-width: 480px;">
+    <AuthorizeView>
+        <div class="small" style="color: var(--agres-text-secondary);">Signed in as</div>
+        <div class="fw-medium mt-1">@context.User.Identity?.Name</div>
+    </AuthorizeView>
+</div>

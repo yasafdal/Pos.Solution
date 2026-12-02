@@ -449,18 +449,22 @@ public class OfflineTransactionSyncService : IOfflineTransactionSyncService
                         UnitPrice = i.UnitPrice,
                         LineTotal = i.LineTotal,
                         PricingMethod = i.PricingMethod ?? payloadItem?.PricingMethod,
+                        TargetAmount = (i.IsComplimentary || (payloadItem?.IsComplimentary ?? false))
+                            ? null
+                            : (i.TargetAmount ?? payloadItem?.TargetAmount),
                         IsComplimentary = i.IsComplimentary || (payloadItem?.IsComplimentary ?? false),
                         ParentProductId = i.ParentProductId ?? payloadItem?.ParentProductId,
                         TaxName = i.TaxName,
                         SpecialInstructions = CartItem.NormalizeSpecialInstructions(
                             !string.IsNullOrWhiteSpace(i.SpecialInstructions) ? i.SpecialInstructions : payloadItem?.SpecialInstructions),
-                        Modifiers = itemMods?.Select(m => new OfflineModifierDto
+                        Modifiers = OfflineCheckoutService.ConsolidateCreateModifiers(itemMods).Select(m => new OfflineModifierDto
                         {
                             OptionId = m.ModifierOptionId,
                             ProductId = m.ProductId,
                             Name = m.ModifierName ?? string.Empty,
-                            AdditionalPrice = m.AdditionalPrice
-                        }).ToList() ?? new()
+                            AdditionalPrice = m.AdditionalPrice,
+                            Quantity = m.EffectiveQuantity
+                        }).ToList()
                     };
                 }).ToList(),
                 Payments = localPayments.Select(p => new OfflinePaymentDto

@@ -211,6 +211,7 @@ public static partial class Program
         await RunTestAsync("WM-COMP-01. ReceiptPresentationHelper.ShouldShowFreeModifierLabel Truth Table", TestWeightComplimentary01_ShouldShowFreeModifierLabelTruthTable);
         await RunTestAsync("WM-COMP-02. CartService Weight-Based Unlinked & Linked Complimentary Modifiers + Note Isolation", TestWeightComplimentary02_CartWeightModifiersAndUpdateNotesNoCollapse);
         await RunTestAsync("WM-COMP-03. Receipt, ESC/POS 58mm/80mm, Prep Tickets & Offline Checkout Pipeline for Unlinked/Linked Weight Complimentary Items", TestWeightComplimentary03_ReceiptPrepTicketsAndOfflineCheckoutPipeline);
+        await RunTestAsync("WM-COMP-04. Manual Weight Complimentary Selection: No Auto-Inclusion, Php950 Set Thresholds (300/500/949/950/1500/1900/2850), Increase/Decrease Trim, Paid Separation & Offline Sync", TestWeightComplimentary04_ManualSelectionThresholdsTrimmingCartInventoryKitchenAndSync);
         await RunTestAsync("UPD-01. Database Preservation & Versioned Migration: V0 -> V2 upgrade preserves unsynced orders, outbox, sequences, printer config & creates pre-migration backup", TestUpdate01_LegacyV0ToV2MigrationPreservesOfflineDataAndCreatesBackup);
         await RunTestAsync("UPD-02. Migration Safety: Failed migration rollback restores backup intact & downgrade guard blocks older APK on newer schema", TestUpdate02_FailedMigrationRollbackAndDowngradeProtection);
         await RunTestAsync("UPD-03. Accidental Uninstall Recovery: AES-GCM encrypted survivable backup (.agresbak) restores DeviceUuid, license & unsynced sales and rejects tampering", TestUpdate03_SurvivableEncryptedBackupAndAccidentalUninstallRestore);
@@ -245,6 +246,12 @@ public static partial class Program
         await RunTestAsync("AGRES-01. Identity Separation: AGRES System Admin isolated from Client Users, cross-org BOLA blocked, privilege escalation & role spoofing rejected", TestAgres01_IdentityIsolationUsersTableCrossTenantAndPrivilegeEscalation);
         await RunTestAsync("AGRES-02. JWT Scope & Policy Enforcement: Client JWT blocked on Licensing/Activation/Platform APIs, AGRES JWT blocked on Cashier Ops, Offline SQLite excludes AGRES accounts", TestAgres02_JwtScopePoliciesLicensingActivationOfflineSyncAndMigrationIntegrity);
         await RunTestAsync("PROD-01. Production Hardening: Config validator blocks UAT secrets/short JWT/test bypass, CORS normalization, sanitized 503 health & Production AppReleases manifest", TestProd01_ProductionConfigValidationHealthSanitizationAndReleaseManifest);
+        await RunTestAsync("DUP-MOD-01. Duplicate Product Modifiers: Stepper 1->2->3->2->0 lifecycle, Burger ₱155 modifier subtotal, parent-qty non-double-multiply, MaxSelections guard & Held Sale SQLite restart", TestDupMod01_StepperLifecycleCartMathLimitsAndHeldSaleRestart);
+        await RunTestAsync("DUP-MOD-02. Duplicate Product Modifiers E2E: Offline SQLite persistence & restart, Sync + retry idempotency, linked modifier stock (parentQty*modQty), Void restock, Receipt & Transaction reports", TestDupMod02_OfflineSqliteRestartSyncRetryInventoryVoidAndReceipts);
+        await RunTestAsync("ACK-RCPT-01. Acknowledgement Receipt Layout: Client Scenario (POS01-000003/YASER/LECHON W RICE), Removed/Retained Fields, Cash Exact/Change & Non-Cash Matrix", TestAckReceipt01_ClientScenarioRemovedRetainedFieldsAndPaymentMatrix);
+        await RunTestAsync("ACK-RCPT-02. Acknowledgement Receipt Complex Cases: Multi-Item, Modifiers, Long Names 58mm/80mm Wrapping & USB/Ethernet Byte Parity", TestAckReceipt02_MultipleItemsModifiersLongNamesAndUsbEthernetParity);
+        await RunTestAsync("PREP-RCPT-01. Kitchen & Bar Preparation Receipts: Unified Sales Receipt Design, Logo/Font B, Order/Date Split, No Cashier, Routing, Modifiers, Notes & USB/Ethernet Parity", TestPrepTicket01_UnifiedSalesDesignRoutingModifiersNotesAndUsbEthernetParity);
+        await RunTestAsync("PREP-RCPT-02. Kitchen Receipt Weight-Based Matrix: By Amount (Php500/Php1,000), By Weight (0.5/1/2/1.25/5 kg), No Total Weight & Cart->SQLite->Sync->API Parity", TestPrepTicket02_WeightByAmountVsByWeightMatrixAndEndToEndPipeline);
 
         Console.WriteLine($"\n=== Summary: {_passed} passed, {_failed} failed ===");
         return _failed == 0 ? 0 : 1;
@@ -2691,22 +2698,22 @@ public static partial class Program
             Assert(receiptReprintFalse != null && receiptReprintFalse.IsReprint && !receiptReprintFalse.ShowCustomerDetailsOnReceipt,
                 "ReceiptService reprint must also respect ShowCustomerDetailsOnReceipt = false.");
 
-            // 5. Customer-facing ReceiptHtmlFormatter & EscPosReceiptBuilder suppress VAT breakdown and Customer Information when OFF, and show them when ON
+            // 5. Acknowledgement receipt omits VAT breakdown and Customer Information regardless of branch toggles while preserving ReceiptDto data
             string htmlSuppressed = POS.Client.Services.ReceiptHtmlFormatter.Format(receiptFalse!);
             Assert(!htmlSuppressed.Contains("Vatable Sales", StringComparison.Ordinal) &&
                    !htmlSuppressed.Contains("VAT-Exempt Sales", StringComparison.Ordinal) &&
                    !htmlSuppressed.Contains("Zero-Rated Sales", StringComparison.Ordinal) &&
                    !htmlSuppressed.Contains("VAT (12%):", StringComparison.Ordinal),
-                "ReceiptHtmlFormatter must hide all VAT breakdown rows when VatDisplay = false.");
+                "ReceiptHtmlFormatter must omit VAT breakdown rows on Acknowledgement Receipt.");
             Assert(!htmlSuppressed.Contains("[CUSTOMER INFORMATION]", StringComparison.Ordinal) &&
                    !htmlSuppressed.Contains("Customer:", StringComparison.Ordinal) &&
                    !htmlSuppressed.Contains("Juan Dela Cruz", StringComparison.Ordinal) &&
                    !htmlSuppressed.Contains("Bus. Style:", StringComparison.Ordinal),
-                "ReceiptHtmlFormatter must hide [CUSTOMER INFORMATION] section without empty labels when ShowCustomerDetailsOnReceipt = false.");
-            Assert(htmlSuppressed.Contains("Subtotal", StringComparison.Ordinal) &&
+                "ReceiptHtmlFormatter must omit [CUSTOMER INFORMATION] section on Acknowledgement Receipt.");
+            Assert(htmlSuppressed.Contains("ACKNOWLEDGEMENT RECEIPT", StringComparison.Ordinal) &&
                    htmlSuppressed.Contains("TOTAL", StringComparison.Ordinal) &&
                    htmlSuppressed.Contains("112.00", StringComparison.Ordinal),
-                "ReceiptHtmlFormatter must still display Subtotal and TOTAL when VatDisplay = false.");
+                "ReceiptHtmlFormatter must display ACKNOWLEDGEMENT RECEIPT and TOTAL.");
 
             var hwConfig80 = new POS.Client.Data.LocalPrinterHardwareConfig { PaperWidthMm = 80 };
             string escPosSuppressed = Encoding.ASCII.GetString(POS.Client.Services.EscPosReceiptBuilder.BuildReceipt(receiptFalse!, hwConfig80));
@@ -2714,29 +2721,20 @@ public static partial class Program
                    !escPosSuppressed.Contains("Customer:", StringComparison.Ordinal) &&
                    !escPosSuppressed.Contains("Juan Dela Cruz", StringComparison.Ordinal) &&
                    !escPosSuppressed.Contains("Bus. Style:", StringComparison.Ordinal),
-                "EscPosReceiptBuilder must hide [CUSTOMER INFORMATION] section when ShowCustomerDetailsOnReceipt = false.");
+                "EscPosReceiptBuilder must omit [CUSTOMER INFORMATION] section on Acknowledgement Receipt.");
 
             receiptFalse!.VatDisplay = true;
             receiptFalse.ShowCustomerDetailsOnReceipt = true;
             string htmlDisplayed = POS.Client.Services.ReceiptHtmlFormatter.Format(receiptFalse);
-            Assert(htmlDisplayed.Contains("Vatable Sales", StringComparison.Ordinal) &&
-                   htmlDisplayed.Contains("100.00", StringComparison.Ordinal) &&
-                   htmlDisplayed.Contains("VAT (12%):", StringComparison.Ordinal) &&
-                   htmlDisplayed.Contains("12.00", StringComparison.Ordinal),
-                "ReceiptHtmlFormatter must display Vatable Sales and VAT (12%) when VatDisplay = true.");
-            Assert(htmlDisplayed.Contains("[CUSTOMER INFORMATION]", StringComparison.Ordinal) &&
-                   htmlDisplayed.Contains("Juan Dela Cruz", StringComparison.Ordinal) &&
-                   htmlDisplayed.Contains("Makati City", StringComparison.Ordinal) &&
-                   htmlDisplayed.Contains("123-456-789-000", StringComparison.Ordinal) &&
-                   htmlDisplayed.Contains("Retail Trading", StringComparison.Ordinal),
-                "ReceiptHtmlFormatter must display [CUSTOMER INFORMATION] and customer values when ShowCustomerDetailsOnReceipt = true.");
+            Assert(!htmlDisplayed.Contains("Vatable Sales", StringComparison.Ordinal) &&
+                   !htmlDisplayed.Contains("[CUSTOMER INFORMATION]", StringComparison.Ordinal) &&
+                   htmlDisplayed.Contains("112.00", StringComparison.Ordinal),
+                "Acknowledgement Receipt stays clean even when branch VatDisplay/ShowCustomerDetailsOnReceipt flags are enabled.");
 
             string escPosDisplayed = Encoding.ASCII.GetString(POS.Client.Services.EscPosReceiptBuilder.BuildReceipt(receiptFalse, hwConfig80));
-            Assert(escPosDisplayed.Contains("[CUSTOMER INFORMATION]", StringComparison.Ordinal) &&
-                   escPosDisplayed.Contains("Juan Dela Cruz", StringComparison.Ordinal) &&
-                   escPosDisplayed.Contains("123-456-789-000", StringComparison.Ordinal) &&
-                   escPosDisplayed.Contains("Retail Trading", StringComparison.Ordinal),
-                "EscPosReceiptBuilder must display [CUSTOMER INFORMATION] and customer values when ShowCustomerDetailsOnReceipt = true.");
+            Assert(!escPosDisplayed.Contains("[CUSTOMER INFORMATION]", StringComparison.Ordinal) &&
+                   escPosDisplayed.Contains("ACKNOWLEDGEMENT RECEIPT", StringComparison.Ordinal),
+                "EscPosReceiptBuilder Acknowledgement Receipt stays clean when branch flags are enabled.");
 
             // 6. Local SQLite LocalBranches table creation, backfill, and offline checkout preservation
             string tempSqlitePath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"pos_vat_branch_test_{Guid.NewGuid():N}.db");
@@ -3992,25 +3990,30 @@ public static partial class Program
         Assert(!html.Contains("Branch Code", StringComparison.OrdinalIgnoreCase), "Receipt HTML must not contain Branch Code label.");
         Assert(!html.Contains("BR-99", StringComparison.Ordinal), "Receipt HTML must not contain BranchCode value.");
 
-        // Company info centered in footer in exact order
-        Assert(html.Contains("text-align: center;", StringComparison.Ordinal) && html.Contains(".company-info", StringComparison.Ordinal),
-            "Receipt HTML must include centered company-info styling.");
-        string expectedFooterCompany =
-            "<div class=\"company-info\">" +
-            "<p class=\"company-name\">AGRES Business Solution</p>" +
-            "<p class=\"company-detail\">agressolutionsph@gmail.com</p>" +
-            "<p class=\"company-detail\">Sta. Rosa, Laguna, Philippines, 4026</p>" +
-            "</div>";
-        int footerIdx = html.IndexOf("<div class=\"footer\">", StringComparison.Ordinal);
-        int companyIdx = html.IndexOf(expectedFooterCompany, StringComparison.Ordinal);
-        Assert(footerIdx >= 0 && companyIdx > footerIdx, "Company info must appear inside .footer at the bottom of the receipt.");
+        // Acknowledgement Receipt title and minimal footer (company info & BIR disclaimers removed from receipt output)
+        Assert(html.Contains("<p class=\"doc-title\">ACKNOWLEDGEMENT RECEIPT</p>", StringComparison.Ordinal),
+            "Receipt HTML must display centered ACKNOWLEDGEMENT RECEIPT title.");
+        Assert(!html.Contains("SALES RECEIPT", StringComparison.OrdinalIgnoreCase),
+            "Receipt HTML must not contain old SALES RECEIPT title.");
+        Assert(html.Contains("<div class=\"footer\"><p>Thank you for your purchase!</p></div>", StringComparison.Ordinal),
+            "Receipt footer must contain only 'Thank you for your purchase!'.");
+        Assert(!html.Contains("NOT A BIR TAX INVOICE", StringComparison.OrdinalIgnoreCase) &&
+               !html.Contains("For transaction reference only", StringComparison.OrdinalIgnoreCase) &&
+               !html.Contains(POS.Shared.Constants.ReceiptCompanyInfo.CompanyName, StringComparison.OrdinalIgnoreCase) &&
+               !html.Contains(POS.Shared.Constants.ReceiptCompanyInfo.Email, StringComparison.OrdinalIgnoreCase) &&
+               !html.Contains(POS.Shared.Constants.ReceiptCompanyInfo.Address, StringComparison.OrdinalIgnoreCase),
+            "Acknowledgement Receipt footer must omit BIR disclaimer and AGRES company details.");
+        Assert(!html.Contains("Invoice:", StringComparison.Ordinal) &&
+               !html.Contains("Type:", StringComparison.Ordinal) &&
+               !html.Contains("Terminal:", StringComparison.Ordinal),
+            "Acknowledgement Receipt must omit Invoice, Type, and Terminal fields.");
 
         // Preserved elements & 80mm paper dimensions
         Assert(html.Contains("size: 80mm auto;", StringComparison.Ordinal) && html.Contains("width: 64mm;", StringComparison.Ordinal),
             "80mm receipt width must remain intact.");
         Assert(html.Contains("Test Store", StringComparison.Ordinal) && html.Contains("Best in Town", StringComparison.Ordinal),
             "BranchName and BranchTagline must remain intact.");
-        Assert(html.Contains("** REPRINT **", StringComparison.Ordinal) && html.Contains("PHP 100.00", StringComparison.Ordinal),
+        Assert(html.Contains("** REPRINT **", StringComparison.Ordinal) && html.Contains("Php100.00", StringComparison.Ordinal),
             "Reprint notice and totals must remain intact.");
 
         return Task.CompletedTask;

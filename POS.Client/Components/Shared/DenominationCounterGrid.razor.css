@@ -1,0 +1,156 @@
+.denom-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.denom-column {
+    display: flex;
+    flex-direction: column;
+    background-color: var(--pos-bg-deep);
+    border: 1px solid var(--pos-border-color);
+    border-radius: var(--pos-radius-md);
+    padding: 12px;
+}
+
+.denom-column-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 4px 8px;
+    margin-bottom: 8px;
+    border-bottom: 1px solid var(--pos-border-color);
+}
+
+.denom-column-title {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--pos-text-primary);
+}
+
+.denom-column-meta {
+    font-size: 0.75rem;
+    color: var(--pos-text-muted);
+}
+
+.denom-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.denom-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 4px 8px;
+    border-radius: var(--pos-radius-xs);
+    background-color: var(--pos-bg-card);
+    border: 1px solid transparent;
+}
+
+.denom-row.has-error {
+    border-color: var(--pos-danger);
+}
+
+.denom-label {
+    min-width: 72px;
+    font-family: var(--pos-font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--pos-text-primary);
+}
+
+.denom-stepper {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.denom-step-btn {
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+    border-radius: var(--pos-radius-xs);
+    border: 1px solid var(--pos-border-light);
+    background-color: var(--pos-bg-surface);
+    color: var(--pos-text-primary);
+    font-size: 1.125rem;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    user-select: none;
+    touch-action: manipulation;
+    transition: background-color 120ms var(--pos-ease), border-color 120ms var(--pos-ease), transform 100ms var(--pos-ease);
+}
+
+.denom-step-btn:hover:not(:disabled) {
+    background-color: var(--pos-bg-surface-hover);
+    border-color: var(--pos-border-strong);
+}
+
+.denom-step-btn:active:not(:disabled) {
+    transform: scale(0.96);
+}
+
+.denom-step-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.denom-qty-input {
+    width: 68px;
+    height: 38px;
+    border-radius: var(--pos-radius-xs);
+    border: 1px solid var(--pos-border-light);
+    background-color: var(--pos-bg-input);
+    color: var(--pos-text-primary);
+    text-align: center;
+    font-family: var(--pos-font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    padding: 0 6px;
+}
+
+.denom-qty-input:focus {
+    border-color: var(--pos-border-focus);
+    outline: none;
+    box-shadow: 0 0 0 2px var(--pos-focus-ring);
+}
+
+.denom-qty-input.is-invalid {
+    border-color: var(--pos-danger);
+}
+
+.denom-total-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: auto;
+    padding-top: 12px;
+    border-top: 1px solid var(--pos-border-color);
+}
+
+.denom-total-label {
+    font-size: 0.8125rem;
+    color: var(--pos-text-secondary);
+}
+
+.denom-total-value {
+    font-family: var(--pos-font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 1.125rem;
+    font-weight: 600;
+    color: var(--pos-success-text);
+}
+
+@media (max-width: 767.98px) {
+    .denom-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

@@ -8,32 +8,45 @@
 @inject POS.Web.Auth.CustomAuthStateProvider AuthStateProvider
 @attribute [AllowAnonymous]
 
-<div class="d-flex justify-content-center align-items-center vh-100 bg-light">
-    <div class="card shadow border-0 p-4" style="width: 25rem; border-radius: 1rem;">
-        <h3 class="text-center fw-bold mb-4 text-dark">POS Login</h3>
+<PageTitle>Sign in — AGRES</PageTitle>
+
+<div class="w-100" style="max-width: 384px;">
+    <div class="card p-4">
+        <div class="d-flex align-items-center gap-2 mb-4">
+            <div class="d-inline-flex align-items-center justify-content-center rounded" style="width: 40px; height: 40px; background-color: var(--agres-sidebar-bg);">
+                <AgresBrandMark Size="24" />
+            </div>
+            <div>
+                <h1 class="h5 mb-0" style="font-weight: 600;">AGRES Business Solution</h1>
+            </div>
+        </div>
 
         @if (!string.IsNullOrEmpty(errorMessage))
         {
-            <div class="alert alert-danger small py-2" role="alert">@errorMessage</div>
+            <div class="alert alert-danger py-2 px-3 small mb-3" role="alert">@errorMessage</div>
         }
 
         <EditForm Model="loginModel" OnValidSubmit="HandleLogin">
             <DataAnnotationsValidator />
 
             <div class="mb-3">
-                <label class="form-label small fw-semibold">Username</label>
-                <InputText @bind-Value="loginModel.Username" class="form-control" autocomplete="username" />
+                <label class="form-label" for="login-username">Username</label>
+                <InputText id="login-username" @bind-Value="loginModel.Username" class="form-control" autocomplete="username" />
             </div>
 
             <div class="mb-4">
-                <label class="form-label small fw-semibold">Password</label>
-                <InputText @bind-Value="loginModel.Password" type="password" class="form-control" autocomplete="current-password" />
+                <label class="form-label" for="login-password">Password</label>
+                <InputText id="login-password" @bind-Value="loginModel.Password" type="password" class="form-control" autocomplete="current-password" />
             </div>
 
-            <button type="submit" class="btn btn-primary w-100 fw-bold" disabled="@isLoading">
-                @(isLoading ? "Authenticating..." : "Sign In")
+            <button type="submit" class="btn btn-primary w-100" disabled="@isLoading">
+                @(isLoading ? "Signing in..." : "Sign in")
             </button>
         </EditForm>
+    </div>
+
+    <div class="text-center mt-3 small" style="color: var(--agres-text-muted);">
+        &copy; 2026 AGRES Business Solution
     </div>
 </div>
 

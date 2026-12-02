@@ -8,7 +8,8 @@ namespace POS.Client.Services;
 
 /// <summary>
 /// 80 mm thermal preparation ticket formatter for Kitchen and Bar stations.
-/// Separate from BIR tax receipts.
+/// Compact header (no logo or store name) with enlarged working-distance typography
+/// for scannable quantities, items, modifiers, and preparation notes.
 /// </summary>
 public static class PreparationTicketHtmlFormatter
 {
@@ -16,12 +17,13 @@ public static class PreparationTicketHtmlFormatter
     {
         ArgumentNullException.ThrowIfNull(ticket);
 
+        var stationName = (ticket.Station ?? "KITCHEN").ToUpperInvariant();
         var html = new StringBuilder("""
             <!doctype html>
             <html lang="en"><head><meta charset="utf-8">
             <meta name="viewport" content="width=device-width, initial-scale=1">
             <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-            <title>Preparation ticket</title>
+            <title>Preparation Ticket</title>
             <style>
             @page {
                 size: 80mm auto;
@@ -44,116 +46,166 @@ public static class PreparationTicketHtmlFormatter
             body {
                 font-family: 'Consolas', 'Courier New', 'Lucida Console', monospace;
                 font-size: 10px;
-                line-height: 1.25;
-                letter-spacing: -0.2px;
+                line-height: 1.28;
+                font-variant-numeric: tabular-nums;
             }
             .ticket-container {
                 width: 64mm;
                 max-width: 64mm;
                 margin-left: 2mm;
                 margin-right: auto;
-                padding: 1.5mm 0.5mm 0 0.5mm;
+                padding: 0.5mm 0.5mm 0 0.5mm;
                 background: #fff;
                 color: #000;
             }
-            .header, .footer {
+            .header {
                 text-align: center;
+                margin-bottom: 0.8mm;
             }
             .station-title {
-                font-size: 13.5px;
-                font-weight: 600;
-                letter-spacing: 0.5px;
+                font-size: 12.5px;
+                font-weight: 700;
+                letter-spacing: 0.35px;
+                margin: 0.2mm 0 0.4mm;
                 text-align: center;
-                margin: 0.8mm 0;
                 text-transform: uppercase;
             }
             .table-callout {
-                font-size: 11.5px;
-                font-weight: 600;
+                font-size: 11px;
+                font-weight: 700;
                 text-align: center;
-                letter-spacing: 0.3px;
-                padding: 1mm 0;
-                border-top: 1px dashed #555;
-                border-bottom: 1px dashed #555;
-                margin: 1mm 0;
+                letter-spacing: 0.25px;
+                padding: 0.9mm 0;
+                border-top: 1px dashed #333;
+                border-bottom: 1px dashed #333;
+                margin: 0.8mm 0;
+                word-break: break-word;
             }
             hr.dash {
                 border: 0;
-                border-top: 1px dashed #555;
-                margin: 1.2mm 0;
+                border-top: 1px dashed #333;
+                margin: 1.1mm 0;
             }
-            .order-meta {
-                font-size: 9.5px;
-                line-height: 1.35;
-                margin: 0.8mm 0;
-            }
-            .meta-row {
+            .meta-split {
                 display: flex;
-                gap: 1.5mm;
-                margin: 0.2mm 0;
-            }
-            .meta-label {
-                color: #222;
-                white-space: nowrap;
-                flex: 0 0 18mm;
-                font-weight: normal;
-            }
-            .meta-val {
-                flex: 1 1 auto;
-                word-break: break-word;
-                font-weight: normal;
-            }
-            .items-section {
-                margin: 1mm 0;
-            }
-            .item-row {
-                margin-bottom: 1.6mm;
-                break-inside: avoid;
-                page-break-inside: avoid;
-            }
-            .item-main {
-                display: flex;
+                justify-content: space-between;
                 align-items: flex-start;
-                gap: 2mm;
-                font-size: 11px;
-                line-height: 1.25;
+                gap: 1.5mm;
+                font-size: 9px;
+                line-height: 1.3;
+                margin: 0.6mm 0;
             }
-            .item-qty {
-                flex: 0 0 7mm;
-                text-align: right;
-                font-variant-numeric: tabular-nums;
-                font-weight: 600;
-            }
-            .item-name {
+            .meta-left {
                 flex: 1 1 auto;
                 min-width: 0;
-                word-break: break-word;
                 text-align: left;
-                font-weight: 600;
-            }
-            .modifier-line {
-                font-size: 9px;
-                padding-left: 9mm;
-                color: #333;
-                margin-top: 0.3mm;
-                font-weight: normal;
-            }
-            .note-line {
-                font-size: 9.5px;
-                padding-left: 9mm;
-                color: #000;
-                margin-top: 0.4mm;
-                font-weight: 600;
                 word-break: break-word;
                 overflow-wrap: anywhere;
-                line-height: 1.25;
+            }
+            .meta-right {
+                flex: 0 0 auto;
+                text-align: right;
+                white-space: nowrap;
+                font-variant-numeric: tabular-nums;
+            }
+            .meta-label {
+                color: #111;
+                font-weight: 700;
+            }
+            .order-note {
+                font-size: 9.5px;
+                font-weight: 700;
+                margin: 0.5mm 0 0.6mm;
+                word-break: break-word;
+                overflow-wrap: anywhere;
+            }
+            .items-section {
+                margin: 0.6mm 0;
+            }
+            .items-table {
+                width: 100%;
+                border-collapse: collapse;
+                font-size: 10px;
+                line-height: 1.28;
+            }
+            .items-table thead th {
+                font-size: 9px;
+                font-weight: 700;
+                padding: 0 0 0.8mm 0;
+                border-bottom: 1px dashed #333;
+                vertical-align: bottom;
+            }
+            .items-table .col-qty {
+                width: 1%;
+                text-align: right;
+                white-space: nowrap;
+                padding-right: 2mm;
+                font-variant-numeric: tabular-nums;
+            }
+            .items-table .col-item {
+                width: auto;
+                text-align: left;
+                word-break: break-word;
+                overflow-wrap: break-word;
+            }
+            .kitchen-items-table .col-qty {
+                width: 8mm;
+                text-align: left;
+                white-space: nowrap;
+                padding-right: 1.5mm;
+                font-variant-numeric: tabular-nums;
+            }
+            .kitchen-items-table .col-item {
+                width: auto;
+                text-align: left;
+                word-break: break-word;
+                overflow-wrap: break-word;
+                padding-right: 2mm;
+            }
+            .kitchen-items-table .col-details {
+                width: 1%;
+                text-align: right;
+                white-space: nowrap;
+                padding-left: 1.5mm;
+                font-variant-numeric: tabular-nums;
+            }
+            .items-table tbody .item-row td {
+                padding: 1.2mm 0 0.3mm 0;
+                vertical-align: top;
+                font-size: 11px;
+                font-weight: 700;
+            }
+            .items-table tbody .item-row td.col-qty {
+                font-size: 11.5px;
+            }
+            .items-table tbody .modifier-row td {
+                padding: 0.2mm 0 0.3mm 0;
+                vertical-align: top;
+                font-size: 9.5px;
+                color: #111;
+                font-weight: 400;
+                word-break: break-word;
+                overflow-wrap: break-word;
+            }
+            .items-table tbody .modifier-row td.col-qty {
+                font-weight: 600;
+                white-space: nowrap;
+                font-variant-numeric: tabular-nums;
+            }
+            .items-table tbody .note-row td {
+                padding: 0.25mm 0 0.35mm 0;
+                vertical-align: top;
+                font-size: 10px;
+                color: #000;
+                font-weight: 700;
+                word-break: break-word;
+                overflow-wrap: anywhere;
             }
             .footer {
-                margin-top: 1.5mm;
-                font-size: 8.5px;
-                color: #444;
-                line-height: 1.3;
+                margin-top: 1.6mm;
                 text-align: center;
+                font-size: 8.5px;
+                line-height: 1.3;
                 break-inside: avoid;
                 page-break-inside: avoid;
             }
@@ -166,13 +218,12 @@ public static class PreparationTicketHtmlFormatter
             <div class="ticket-container">
             """);
 
-        // Station Header
+        // Station Header (compact — no logo or store name)
         html.Append("<div class=\"header\">");
-        var stationName = (ticket.Station ?? "KITCHEN").ToUpperInvariant();
-        html.Append("<div class=\"station-title\">*** ").Append(Encode(stationName)).Append(" ORDER ***</div>");
+        html.Append("<p class=\"station-title\">*** ").Append(Encode(stationName)).Append(" ORDER ***</p>");
         html.Append("</div>");
 
-        // Table & Service Mode Callout
+        // Service Mode & Table Callout
         var mode = string.IsNullOrWhiteSpace(ticket.OrderType) ? "DINING" : ticket.OrderType.ToUpperInvariant();
         var tableText = !string.IsNullOrWhiteSpace(ticket.TableNumber) ? "TABLE: " + ticket.TableNumber : string.Empty;
         var guestText = ticket.HeadCount.HasValue && ticket.HeadCount.Value > 0 ? " (" + ticket.HeadCount.Value + " Guests)" : string.Empty;
@@ -186,65 +237,144 @@ public static class PreparationTicketHtmlFormatter
             html.Append("<div class=\"table-callout\">").Append(Encode(mode)).Append("</div>");
         }
 
-        // Meta Info (aligned tabular columns with clean regular font)
-        html.Append("<div class=\"order-meta\">");
-        MetaRow(html, "Order #:", ticket.OrderNumber);
-        if (!string.IsNullOrWhiteSpace(ticket.InvoiceNumber))
+        // Order (left) and Date (right) side by side — no Cashier displayed
+        var stamp = POS.Shared.Services.BusinessDayClock.ToManilaTime(ticket.CreatedAt)
+            .ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+        html.Append("<div class=\"meta-split\">")
+            .Append("<span class=\"meta-left\"><span class=\"meta-label\">Order:</span> ")
+            .Append(Encode(ticket.OrderNumber))
+            .Append("</span>")
+            .Append("<span class=\"meta-right\"><span class=\"meta-label\">Date:</span> ")
+            .Append(Encode(stamp))
+            .Append("</span>")
+            .Append("</div>");
+
+        if (!string.IsNullOrWhiteSpace(ticket.Notes))
         {
-            MetaRow(html, "Invoice #:", ticket.InvoiceNumber);
+            html.Append("<p class=\"order-note\"><span class=\"meta-label\">Notes:</span> ")
+                .Append(Encode(ticket.Notes.Trim()))
+                .Append("</p>");
         }
-        MetaRow(html, "Terminal:", ticket.TerminalName);
-        MetaRow(html, "Server:", ticket.CashierId);
-        MetaRow(html, "Time:", POS.Shared.Services.BusinessDayClock.ToManilaTime(ticket.CreatedAt).ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture));
-        html.Append("</div>");
+
         html.Append("<hr class=\"dash\">");
 
-        // Items Section
-        html.Append("<div class=\"items-section\">");
-        foreach (var item in ticket.Items)
+        // Kitchen uses 3-column (Qty | Item | Details); Bar preserves existing 2-column (Qty | Item)
+        bool isKitchen = string.Equals(stationName, "KITCHEN", StringComparison.OrdinalIgnoreCase);
+        html.Append("<div class=\"items-section\" aria-label=\"Items\">");
+        if (isKitchen)
         {
-            var displayName = !string.IsNullOrWhiteSpace(item.ProductShortCode)
-                ? item.ProductShortCode
-                : item.ProductName;
+            html.Append("<table class=\"items-table kitchen-items-table\"><thead><tr>")
+                .Append("<th class=\"col-qty\">Qty</th>")
+                .Append("<th class=\"col-item\">Item</th>")
+                .Append("<th class=\"col-details\">Details</th>")
+                .Append("</tr></thead><tbody>");
 
-            html.Append("<div class=\"item-row\">");
-            html.Append("<div class=\"item-main\">");
-            html.Append("<span class=\"item-qty\">").Append(item.Quantity.ToString("0.###", CultureInfo.InvariantCulture)).Append("x</span>");
-            html.Append("<span class=\"item-name\">").Append(Encode(displayName)).Append("</span>");
-            html.Append("</div>");
-
-            if (item.Modifiers != null)
+            foreach (var item in ticket.Items)
             {
-                foreach (var mod in item.Modifiers)
+                var displayName = !string.IsNullOrWhiteSpace(item.ProductShortCode)
+                    ? item.ProductShortCode
+                    : item.ProductName;
+                var qtyText = item.FormatKitchenQuantity();
+                var detailsText = item.FormatKitchenDetails();
+
+                html.Append("<tr class=\"item-row\">")
+                    .Append("<td class=\"col-qty\">").Append(Encode(qtyText)).Append("</td>")
+                    .Append("<td class=\"col-item\">").Append(Encode(displayName)).Append("</td>")
+                    .Append("<td class=\"col-details\">").Append(Encode(detailsText)).Append("</td>")
+                    .Append("</tr>");
+
+                if (item.Modifiers != null)
                 {
-                    if (!string.IsNullOrWhiteSpace(mod))
+                    foreach (var mod in item.Modifiers)
                     {
-                        html.Append("<div class=\"modifier-line\">+ ").Append(Encode(mod)).Append("</div>");
+                        if (!string.IsNullOrWhiteSpace(mod))
+                        {
+                            var (modQty, modCleanName) = POS.Shared.Services.ReceiptPresentationHelper.ResolveModifierQuantityAndName(mod);
+                            html.Append("<tr class=\"modifier-row\">")
+                                .Append("<td class=\"col-qty mod-qty\">").Append(modQty.ToString(CultureInfo.InvariantCulture)).Append("</td>")
+                                .Append("<td class=\"col-item modifier-line\">+ ").Append(Encode(modCleanName)).Append("</td>")
+                                .Append("<td class=\"col-details\"></td>")
+                                .Append("</tr>");
+                        }
+                    }
+                }
+
+                if (!string.IsNullOrWhiteSpace(item.SpecialInstructions))
+                {
+                    var notes = item.SpecialInstructions.Split(
+                        new[] { '\r', '\n', ',' },
+                        StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                    foreach (var note in notes)
+                    {
+                        if (!string.IsNullOrWhiteSpace(note))
+                        {
+                            html.Append("<tr class=\"note-row\"><td class=\"col-qty\"></td><td class=\"col-item note-line\" colspan=\"2\">- ")
+                                .Append(Encode(note))
+                                .Append("</td></tr>");
+                        }
                     }
                 }
             }
-            if (!string.IsNullOrWhiteSpace(item.SpecialInstructions))
-            {
-                var notes = item.SpecialInstructions.Split(
-                    new[] { '\r', '\n', ',' },
-                    StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-                foreach (var note in notes)
-                {
-                    if (!string.IsNullOrWhiteSpace(note))
-                    {
-                        html.Append("<div class=\"note-line\">- ").Append(Encode(note)).Append("</div>");
-                    }
-                }
-            }
-            html.Append("</div>");
         }
-        html.Append("</div>");
+        else
+        {
+            html.Append("<table class=\"items-table\"><thead><tr>")
+                .Append("<th class=\"col-qty\">Qty</th>")
+                .Append("<th class=\"col-item\">Item</th>")
+                .Append("</tr></thead><tbody>");
 
-        // Footer
+            foreach (var item in ticket.Items)
+            {
+                var displayName = !string.IsNullOrWhiteSpace(item.ProductShortCode)
+                    ? item.ProductShortCode
+                    : item.ProductName;
+                var qtyText = item.Quantity.ToString("0.###", CultureInfo.InvariantCulture) + "x";
+
+                html.Append("<tr class=\"item-row\">")
+                    .Append("<td class=\"col-qty\">").Append(Encode(qtyText)).Append("</td>")
+                    .Append("<td class=\"col-item\">").Append(Encode(displayName)).Append("</td>")
+                    .Append("</tr>");
+
+                if (item.Modifiers != null)
+                {
+                    foreach (var mod in item.Modifiers)
+                    {
+                        if (!string.IsNullOrWhiteSpace(mod))
+                        {
+                            var (modQty, modCleanName) = POS.Shared.Services.ReceiptPresentationHelper.ResolveModifierQuantityAndName(mod);
+                            html.Append("<tr class=\"modifier-row\">")
+                                .Append("<td class=\"col-qty mod-qty\">").Append(modQty.ToString(CultureInfo.InvariantCulture)).Append("x</td>")
+                                .Append("<td class=\"col-item modifier-line\">+ ").Append(Encode(modCleanName)).Append("</td>")
+                                .Append("</tr>");
+                        }
+                    }
+                }
+
+                if (!string.IsNullOrWhiteSpace(item.SpecialInstructions))
+                {
+                    var notes = item.SpecialInstructions.Split(
+                        new[] { '\r', '\n', ',' },
+                        StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                    foreach (var note in notes)
+                    {
+                        if (!string.IsNullOrWhiteSpace(note))
+                        {
+                            html.Append("<tr class=\"note-row\"><td></td><td class=\"note-line\">- ")
+                                .Append(Encode(note))
+                                .Append("</td></tr>");
+                        }
+                    }
+                }
+            }
+        }
+
+        html.Append("</tbody></table></div>");
+
+        // Footer & Trailing Cutter Feed
         html.Append("<hr class=\"dash\">");
         html.Append("<div class=\"footer\">");
-        html.Append("PREPARATION TICKET — NOT A BIR TAX INVOICE<br>");
-        html.Append("Station: ").Append(Encode(stationName));
+        html.Append("<p>PREPARATION TICKET</p>");
+        html.Append("<p>Station: ").Append(Encode(stationName)).Append("</p>");
         html.Append("</div>");
         html.Append("<div class=\"cut-feed\"></div>");
 
@@ -253,12 +383,4 @@ public static class PreparationTicketHtmlFormatter
     }
 
     private static string Encode(string? text) => WebUtility.HtmlEncode(text ?? string.Empty);
-
-    private static void MetaRow(StringBuilder html, string label, string? value)
-    {
-        html.Append("<div class=\"meta-row\">")
-            .Append("<span class=\"meta-label\">").Append(Encode(label)).Append("</span>")
-            .Append("<span class=\"meta-val\">").Append(Encode(value ?? string.Empty)).Append("</span>")
-            .Append("</div>");
-    }
 }

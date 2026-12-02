@@ -1,6 +1,7 @@
 @page "/"
 @using POS.Shared.Interfaces
 @using POS.Shared.Models
+@using System.Globalization
 @using System.Security.Claims
 @inject ISalesReportService SalesReportService
 @inject ICategoryService CategoryService
@@ -8,332 +9,348 @@
 @inject IBranchService BranchService
 @inject Microsoft.AspNetCore.Components.Authorization.AuthenticationStateProvider AuthStateProvider
 
-<PageTitle>Dashboard — POS Admin</PageTitle>
+<PageTitle>Dashboard — AGRES</PageTitle>
 
-<!-- Content Header -->
-<div class="app-content-header mb-3">
-    <div class="container-fluid px-0">
-        <div class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-2">
-            <div>
-                <h3 class="mb-0 fw-bold text-dark">
-                    <i class="bi bi-speedometer2 text-primary me-2"></i>Executive POS Dashboard
-                </h3>
-                <small class="text-secondary">Commercial sales performance, trends, and category product rankings</small>
-            </div>
-            <div class="d-flex align-items-center gap-2">
-                @if (branches.Count > 1 && !lockedBranchId.HasValue)
+<div class="agres-page-header">
+    <div>
+        <h1 class="agres-page-title">Sales Overview</h1>
+        <p class="agres-page-subtitle">Daily, monthly, and annual sales across active branches</p>
+    </div>
+    <div class="agres-page-actions">
+        @if (branches.Count > 1 && !lockedBranchId.HasValue)
+        {
+            <select class="form-select form-select-sm" style="width: auto; min-width: 176px;" value="@(selectedBranchId?.ToString() ?? "")" @onchange="OnBranchChanged" aria-label="Filter by branch">
+                <option value="">All Branches</option>
+                @foreach (var b in branches)
                 {
-                    <select class="form-select form-select-sm rounded-3 shadow-sm" value="@(selectedBranchId?.ToString() ?? "")" @onchange="OnBranchChanged">
-                        <option value="">All Branches</option>
-                        @foreach (var b in branches)
-                        {
-                            <option value="@b.BranchId">@b.Name</option>
-                        }
-                    </select>
+                    <option value="@b.BranchId">@b.Name</option>
                 }
-                <button class="btn btn-outline-primary btn-sm rounded-3 px-3 shadow-sm text-nowrap" @onclick="LoadDashboardDataAsync" disabled="@loading">
-                    <i class="bi bi-arrow-repeat me-1 @(loading ? "spin" : "")"></i> Refresh
-                </button>
-            </div>
-        </div>
+            </select>
+        }
+        <button type="button" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1" @onclick="LoadDashboardDataAsync" disabled="@loading">
+            <i class="bi bi-arrow-clockwise @(loading ? "agres-spin" : "")"></i>
+            <span>Refresh</span>
+        </button>
     </div>
 </div>
 
+@if (!string.IsNullOrEmpty(loadError))
+{
+    <div class="alert alert-danger d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3" role="alert">
+        <span>@loadError</span>
+        <button type="button" class="btn btn-outline-danger btn-sm" @onclick="LoadDashboardDataAsync">Retry</button>
+    </div>
+}
+
 @if (loading && summary == null)
 {
-    <div class="text-center py-5">
-        <div class="spinner-border text-primary" role="status"></div>
-        <div class="text-muted small mt-2">Loading executive dashboard metrics...</div>
+    <div class="agres-loading-state">
+        <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
+        <span>Loading sales overview...</span>
     </div>
 }
 else if (summary != null)
 {
-    <!-- Stat Cards: Daily, Monthly, Yearly & Order Metrics -->
+    <!-- Primary KPI Strip (Numbers Only) -->
     <div class="row g-3 mb-4">
-        <!-- Today's Sales Card -->
         <div class="col-xl-3 col-sm-6">
-            <div class="card border-0 shadow-sm rounded-4 h-100 p-3 bg-white border-start border-4 border-primary">
-                <div class="d-flex justify-content-between align-items-start">
-                    <div>
-                        <span class="text-uppercase text-secondary fw-semibold fs-7 tracking-wide">Today's Sales</span>
-                        <h3 class="fw-bolder text-dark mb-1 font-monospace mt-1">₱@summary.TodaySales.ToString("N2")</h3>
-                        <span class="badge bg-primary-subtle text-primary border rounded-pill">
-                            <i class="bi bi-cart-check me-1"></i>@summary.TodayOrdersCount Order(s)
-                        </span>
-                    </div>
-                    <div class="p-3 bg-primary-subtle text-primary rounded-4">
-                        <i class="bi bi-cash-stack fs-3"></i>
-                    </div>
-                </div>
+            <div class="agres-kpi-card agres-kpi-accent">
+                <span class="agres-kpi-label">Today's sales</span>
+                <div class="agres-kpi-value">@CurrencyFormat.Peso(summary.TodaySales)</div>
+                <span class="agres-kpi-meta">@FormatOrderCount(summary.TodayOrdersCount)</span>
             </div>
         </div>
-
-        <!-- This Month's Sales Card -->
         <div class="col-xl-3 col-sm-6">
-            <div class="card border-0 shadow-sm rounded-4 h-100 p-3 bg-white border-start border-4 border-success">
-                <div class="d-flex justify-content-between align-items-start">
-                    <div>
-                        <span class="text-uppercase text-secondary fw-semibold fs-7 tracking-wide">This Month's Sales</span>
-                        <h3 class="fw-bolder text-success mb-1 font-monospace mt-1">₱@summary.ThisMonthSales.ToString("N2")</h3>
-                        <span class="badge bg-success-subtle text-success border rounded-pill">
-                            <i class="bi bi-calendar3 me-1"></i>@summary.ThisMonthOrdersCount Order(s)
-                        </span>
-                    </div>
-                    <div class="p-3 bg-success-subtle text-success rounded-4">
-                        <i class="bi bi-calendar-check-fill fs-3"></i>
-                    </div>
-                </div>
+            <div class="agres-kpi-card">
+                <span class="agres-kpi-label">This month</span>
+                <div class="agres-kpi-value">@CurrencyFormat.Peso(summary.ThisMonthSales)</div>
+                <span class="agres-kpi-meta">@FormatOrderCount(summary.ThisMonthOrdersCount)</span>
             </div>
         </div>
-
-        <!-- This Year's Sales Card -->
         <div class="col-xl-3 col-sm-6">
-            <div class="card border-0 shadow-sm rounded-4 h-100 p-3 bg-white border-start border-4 border-info">
-                <div class="d-flex justify-content-between align-items-start">
-                    <div>
-                        <span class="text-uppercase text-secondary fw-semibold fs-7 tracking-wide">This Year's Sales</span>
-                        <h3 class="fw-bolder text-info mb-1 font-monospace mt-1">₱@summary.ThisYearSales.ToString("N2")</h3>
-                        <span class="badge bg-info-subtle text-info border rounded-pill">
-                            <i class="bi bi-graph-up me-1"></i>@summary.ThisYearOrdersCount Order(s)
-                        </span>
-                    </div>
-                    <div class="p-3 bg-info-subtle text-info rounded-4">
-                        <i class="bi bi-bar-chart-line-fill fs-3"></i>
-                    </div>
-                </div>
+            <div class="agres-kpi-card">
+                <span class="agres-kpi-label">This year</span>
+                <div class="agres-kpi-value">@CurrencyFormat.Peso(summary.ThisYearSales)</div>
+                <span class="agres-kpi-meta">@FormatOrderCount(summary.ThisYearOrdersCount)</span>
             </div>
         </div>
-
-        <!-- Average Ticket & Products Card -->
         <div class="col-xl-3 col-sm-6">
-            <div class="card border-0 shadow-sm rounded-4 h-100 p-3 bg-white border-start border-4 border-warning">
-                <div class="d-flex justify-content-between align-items-start">
-                    <div>
-                        <span class="text-uppercase text-secondary fw-semibold fs-7 tracking-wide">Average Ticket</span>
-                        <h3 class="fw-bolder text-warning mb-1 font-monospace mt-1">₱@summary.AverageOrderValue.ToString("N2")</h3>
-                        <span class="text-muted small">
-                            @summary.ActiveProductsCount Products in @summary.ActiveCategoriesCount Categories
-                        </span>
-                    </div>
-                    <div class="p-3 bg-warning-subtle text-warning rounded-4">
-                        <i class="bi bi-receipt-cutoff fs-3"></i>
-                    </div>
-                </div>
+            <div class="agres-kpi-card">
+                <span class="agres-kpi-label">Average ticket</span>
+                <div class="agres-kpi-value">@CurrencyFormat.Peso(summary.AverageOrderValue)</div>
+                <span class="agres-kpi-meta">@summary.ActiveProductsCount products &middot; @summary.ActiveCategoriesCount categories</span>
             </div>
         </div>
     </div>
 
-    <!-- Sales Trends (Daily, Monthly, Yearly) Card -->
-    <div class="card border-0 shadow-sm rounded-4 mb-4 bg-white overflow-hidden">
-        <div class="card-header bg-white py-3 px-4 border-bottom d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-2">
-            <div>
-                <h5 class="fw-bold mb-0 text-dark">
-                    <i class="bi bi-graph-up-arrow text-primary me-2"></i>Sales Performance Trends
-                </h5>
-                <small class="text-muted">Periodic sales volume and completed order counts</small>
-            </div>
-            <!-- Trend Period Tabs -->
-            <ul class="nav nav-pills gap-1" role="tablist">
-                <li class="nav-item">
-                    <button class="nav-link btn-sm py-1 px-3 rounded-pill @(trendPeriod == "DAILY" ? "active bg-dark text-white" : "bg-light text-dark")"
-                            @onclick='() => trendPeriod = "DAILY"'>
-                        Daily (Last 7 Days)
-                    </button>
-                </li>
-                <li class="nav-item">
-                    <button class="nav-link btn-sm py-1 px-3 rounded-pill @(trendPeriod == "MONTHLY" ? "active bg-dark text-white" : "bg-light text-dark")"
-                            @onclick='() => trendPeriod = "MONTHLY"'>
-                        Monthly (This Year)
-                    </button>
-                </li>
-                <li class="nav-item">
-                    <button class="nav-link btn-sm py-1 px-3 rounded-pill @(trendPeriod == "YEARLY" ? "active bg-dark text-white" : "bg-light text-dark")"
-                            @onclick='() => trendPeriod = "YEARLY"'>
-                        Yearly (Multi-Year)
-                    </button>
-                </li>
-            </ul>
-        </div>
-        <div class="card-body p-4">
-            @{
-                var activeTrend = trendPeriod switch
-                {
-                    "MONTHLY" => summary.MonthlySalesTrend,
-                    "YEARLY" => summary.YearlySalesTrend,
-                    _ => summary.DailySalesTrend
-                };
-                decimal maxSales = activeTrend.Count > 0 ? Math.Max(1m, activeTrend.Max(x => x.NetSales)) : 1m;
-            }
-
-            @if (activeTrend.Count == 0)
-            {
-                <div class="text-center py-4 text-muted">
-                    <i class="bi bi-calendar-x fs-2 d-block mb-2 text-muted"></i>
-                    No sales recorded for this period.
+    <!-- Main Analytical Row: 2/3 Trend Chart + 1/3 Quick Operations Rail -->
+    <div class="row g-3 mb-4">
+        <div class="col-xl-8">
+            <div class="card h-100">
+                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div>
+                        <h2 class="agres-table-card-title">Sales trend</h2>
+                        <div class="small" style="color: var(--agres-text-muted);">Net revenue by period</div>
+                    </div>
+                    <div class="agres-segmented" role="tablist" aria-label="Trend period">
+                        <button type="button"
+                                class="agres-segmented-btn @(trendPeriod == "DAILY" ? "active" : "")"
+                                @onclick='() => SetTrendPeriod("DAILY")'>
+                            7 days
+                        </button>
+                        <button type="button"
+                                class="agres-segmented-btn @(trendPeriod == "MONTHLY" ? "active" : "")"
+                                @onclick='() => SetTrendPeriod("MONTHLY")'>
+                            Monthly
+                        </button>
+                        <button type="button"
+                                class="agres-segmented-btn @(trendPeriod == "YEARLY" ? "active" : "")"
+                                @onclick='() => SetTrendPeriod("YEARLY")'>
+                            Yearly
+                        </button>
+                    </div>
                 </div>
-            }
-            else
-            {
-                <div class="row g-3">
-                    @foreach (var point in activeTrend)
+                <div class="card-body p-4">
+                    @{
+                        var activeTrend = GetActiveTrend();
+                    }
+
+                    @if (activeTrend.Count == 0)
                     {
-                        var pct = Math.Clamp((int)((point.NetSales / maxSales) * 100), 2, 100);
-                        <div class="col-md-6 col-lg-4">
-                            <div class="p-3 border rounded-3 bg-light">
-                                <div class="d-flex justify-content-between align-items-center mb-1">
-                                    <strong class="text-dark">@point.Label</strong>
-                                    <span class="badge bg-white text-secondary border">@point.TransactionCount order(s)</span>
-                                </div>
-                                <div class="progress mb-2" style="height: 8px;">
-                                    <div class="progress-bar bg-primary" role="progressbar" style="width: @(pct)%;" aria-valuenow="@pct" aria-valuemin="0" aria-valuemax="100"></div>
-                                </div>
-                                <div class="d-flex justify-content-between small">
-                                    <span class="text-muted">Net Revenue:</span>
-                                    <span class="font-monospace fw-bold text-dark">₱@point.NetSales.ToString("N2")</span>
-                                </div>
+                        <div class="text-center py-5" style="color: var(--agres-text-muted);">
+                            <i class="bi bi-bar-chart d-block mb-2" style="font-size: 1.5rem;"></i>
+                            <div class="small">No sales recorded for this period.</div>
+                        </div>
+                    }
+                    else
+                    {
+                        var periodTotal = activeTrend.Sum(x => x.NetSales);
+                        var periodOrders = activeTrend.Sum(x => x.TransactionCount);
+                        var peakPoint = activeTrend.OrderByDescending(x => x.NetSales).First();
+                        var highlightedIndex = selectedBarIndex is >= 0 && selectedBarIndex < activeTrend.Count
+                            ? selectedBarIndex.Value
+                            : activeTrend.Count - 1;
+                        var activePoint = activeTrend[highlightedIndex];
+                        var rawMax = activeTrend.Max(x => x.NetSales);
+                        var chartMax = ComputeNiceCeiling(rawMax);
+
+                        <div class="dash-chart-meta mb-3">
+                            <div class="dash-chart-stat">
+                                <span class="dash-chart-stat-label">Period total</span>
+                                <span class="dash-chart-stat-val agres-mono">@CurrencyFormat.Peso(periodTotal)</span>
                             </div>
+                            <div class="dash-chart-stat">
+                                <span class="dash-chart-stat-label">Orders</span>
+                                <span class="dash-chart-stat-val agres-mono">@periodOrders.ToString("N0")</span>
+                            </div>
+                            <div class="dash-chart-stat">
+                                <span class="dash-chart-stat-label">@activePoint.Label</span>
+                                <span class="dash-chart-stat-val agres-mono" style="color: var(--agres-accent);">
+                                    @CurrencyFormat.Peso(activePoint.NetSales)
+                                    <span class="dash-chart-stat-sub">(@FormatOrderCount(activePoint.TransactionCount))</span>
+                                </span>
+                            </div>
+                        </div>
+
+                        <div class="dash-chart-wrap">
+                            <svg class="dash-chart-svg" viewBox="0 0 680 264" role="img" aria-label="Sales performance trend chart">
+                                @{
+                                    const double plotLeft = 72;
+                                    const double plotRight = 664;
+                                    const double plotTop = 16;
+                                    const double plotBottom = 224;
+                                    const double plotWidth = plotRight - plotLeft;
+                                    const double plotHeight = plotBottom - plotTop;
+                                }
+
+                                @for (int step = 0; step <= 4; step++)
+                                {
+                                    var ratio = step / 4.0;
+                                    var y = plotBottom - (plotHeight * ratio);
+                                    var tickVal = chartMax * (decimal)ratio;
+                                    <line x1="@Fmt(plotLeft)" y1="@Fmt(y)" x2="@Fmt(plotRight)" y2="@Fmt(y)"
+                                          stroke="@(step == 0 ? "#cbd2dc" : "#edf0f4")"
+                                          stroke-width="1" />
+                                    @((MarkupString)$"<text x=\"{Fmt(plotLeft - 10)}\" y=\"{Fmt(y + 4)}\" text-anchor=\"end\" class=\"dash-axis-label\">{FormatCompactPeso(tickVal)}</text>")
+                                }
+
+                                @{
+                                    var count = activeTrend.Count;
+                                    var slotWidth = plotWidth / count;
+                                    var barWidth = Math.Min(42.0, Math.Max(14.0, slotWidth * 0.52));
+                                }
+
+                                @for (int idx = 0; idx < count; idx++)
+                                {
+                                    var currentIdx = idx;
+                                    var pt = activeTrend[idx];
+                                    var heightRatio = chartMax > 0m ? (double)(pt.NetSales / chartMax) : 0.0;
+                                    var barHeight = pt.NetSales > 0m ? Math.Max(4.0, heightRatio * plotHeight) : 2.0;
+                                    var x = plotLeft + (idx * slotWidth) + ((slotWidth - barWidth) / 2.0);
+                                    var y = plotBottom - barHeight;
+                                    var centerX = plotLeft + (idx * slotWidth) + (slotWidth / 2.0);
+                                    var isSelected = idx == highlightedIndex;
+                                    var isPeak = pt == peakPoint && pt.NetSales > 0m;
+                                    var fill = isSelected ? "#2563eb" : (isPeak ? "#93c5fd" : "#cbd5e1");
+
+                                    <g class="dash-bar-group" @onclick="() => selectedBarIndex = currentIdx">
+                                        <title>@pt.Label: @CurrencyFormat.Peso(pt.NetSales) (@FormatOrderCount(pt.TransactionCount))</title>
+                                        <rect x="@Fmt(plotLeft + (idx * slotWidth))"
+                                              y="@Fmt(plotTop)"
+                                              width="@Fmt(slotWidth)"
+                                              height="@Fmt(plotHeight + 28)"
+                                              fill="transparent" />
+                                        <rect x="@Fmt(x)"
+                                              y="@Fmt(y)"
+                                              width="@Fmt(barWidth)"
+                                              height="@Fmt(barHeight)"
+                                              rx="4"
+                                              ry="4"
+                                              fill="@fill"
+                                              class="dash-bar" />
+                                        @((MarkupString)$"<text x=\"{Fmt(centerX)}\" y=\"{Fmt(plotBottom + 20)}\" text-anchor=\"middle\" class=\"dash-axis-label {(isSelected ? "is-active" : "")}\">{ShortLabel(pt.Label)}</text>")
+                                    </g>
+                                }
+                            </svg>
                         </div>
                     }
                 </div>
-            }
+            </div>
+        </div>
+
+        <div class="col-xl-4">
+            <div class="card h-100">
+                <div class="card-header">
+                    <h2 class="agres-table-card-title">Daily operations</h2>
+                    <div class="small" style="color: var(--agres-text-muted);">Direct shortcuts to core workflows</div>
+                </div>
+                <div class="dash-rail-list">
+                    <a href="sales-reports" class="dash-rail-item">
+                        <i class="bi bi-bar-chart dash-rail-icon"></i>
+                        <div class="dash-rail-copy">
+                            <span class="dash-rail-title">Sales Reports</span>
+                            <span class="dash-rail-sub">VAT, terminal attribution, shift reconciliation</span>
+                        </div>
+                        <i class="bi bi-chevron-right dash-rail-arrow"></i>
+                    </a>
+                    <a href="z-reading-audit" class="dash-rail-item">
+                        <i class="bi bi-file-earmark-lock dash-rail-icon"></i>
+                        <div class="dash-rail-copy">
+                            <span class="dash-rail-title">Z-Reading Archive</span>
+                            <span class="dash-rail-sub">Finalized BIR end-of-day snapshots</span>
+                        </div>
+                        <i class="bi bi-chevron-right dash-rail-arrow"></i>
+                    </a>
+                    <a href="sales-history" class="dash-rail-item">
+                        <i class="bi bi-receipt dash-rail-icon"></i>
+                        <div class="dash-rail-copy">
+                            <span class="dash-rail-title">Transaction History</span>
+                            <span class="dash-rail-sub">Completed orders and invoice reprints</span>
+                        </div>
+                        <i class="bi bi-chevron-right dash-rail-arrow"></i>
+                    </a>
+                    <a href="manage-products" class="dash-rail-item">
+                        <i class="bi bi-box-seam dash-rail-icon"></i>
+                        <div class="dash-rail-copy">
+                            <span class="dash-rail-title">Product Catalog</span>
+                            <span class="dash-rail-sub">Pricing, recipes, and station routing</span>
+                        </div>
+                        <i class="bi bi-chevron-right dash-rail-arrow"></i>
+                    </a>
+                    <a href="manage-categories" class="dash-rail-item">
+                        <i class="bi bi-tags dash-rail-icon"></i>
+                        <div class="dash-rail-copy">
+                            <span class="dash-rail-title">Categories</span>
+                            <span class="dash-rail-sub">Menu taxonomy and display order</span>
+                        </div>
+                        <i class="bi bi-chevron-right dash-rail-arrow"></i>
+                    </a>
+                    <a href="inventory" class="dash-rail-item">
+                        <i class="bi bi-clipboard-data dash-rail-icon"></i>
+                        <div class="dash-rail-copy">
+                            <span class="dash-rail-title">Inventory &amp; Stock</span>
+                            <span class="dash-rail-sub">Branch stock levels and adjustments</span>
+                        </div>
+                        <i class="bi bi-chevron-right dash-rail-arrow"></i>
+                    </a>
+                </div>
+            </div>
         </div>
     </div>
 
-    <!-- Top Selling Products Per Category Section -->
-    <div class="card border-0 shadow-sm rounded-4 mb-4 bg-white overflow-hidden">
-        <div class="card-header bg-white py-3 px-4 border-bottom d-flex justify-content-between align-items-center">
-            <div>
-                <h5 class="fw-bold mb-0 text-dark">
-                    <i class="bi bi-trophy-fill text-warning me-2"></i>Top Selling Products per Category
-                </h5>
-                <small class="text-muted">Fastest-moving items ranked by unit volume and gross revenue within each category</small>
-            </div>
-            <a href="sales-reports" class="btn btn-outline-dark btn-sm rounded-pill px-3 shadow-sm">
-                Full Sales Reports <i class="bi bi-arrow-right ms-1"></i>
-            </a>
+    <!-- Top Selling Products per Category -->
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <div>
+            <h2 class="agres-table-card-title">Top selling products by category</h2>
+            <div class="small" style="color: var(--agres-text-muted);">Ranked by units sold and gross revenue</div>
         </div>
-        <div class="card-body p-4 bg-light">
-            @if (summary.TopSellingProductsPerCategory.Count == 0)
-            {
-                <div class="text-center py-5 text-muted bg-white rounded-3">
-                    <i class="bi bi-inbox fs-2 d-block mb-2 text-muted"></i>
-                    No product sales recorded yet. Ring up sales on POS.Client to see live rankings.
-                </div>
-            }
-            else
-            {
-                <div class="row g-4">
-                    @foreach (var cat in summary.TopSellingProductsPerCategory)
-                    {
-                        <div class="col-xl-6">
-                            <div class="card border-0 shadow-sm rounded-4 h-100 bg-white overflow-hidden">
-                                <div class="card-header bg-white py-3 px-4 border-bottom d-flex justify-content-between align-items-center">
-                                    <div class="d-flex align-items-center gap-2">
-                                        <span class="rounded-circle d-inline-block shadow-sm" style="width: 14px; height: 14px; background-color: @(string.IsNullOrEmpty(cat.CategoryColorHex) ? "#3b82f6" : cat.CategoryColorHex);"></span>
-                                        <h6 class="fw-bold mb-0 text-dark">@cat.CategoryName</h6>
-                                    </div>
-                                    <span class="badge bg-light text-dark border">@cat.TopProducts.Count top items</span>
-                                </div>
-                                <div class="table-responsive">
-                                    <table class="table table-sm table-hover align-middle mb-0">
-                                        <thead class="table-light fs-7 text-uppercase text-secondary">
-                                            <tr>
-                                                <th class="ps-3" style="width: 50px;">Rank</th>
-                                                <th>Product</th>
-                                                <th class="text-center">Units Sold</th>
-                                                <th class="text-end pe-3">Revenue</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            @{ int rank = 1; }
-                                            @foreach (var prod in cat.TopProducts)
-                                            {
-                                                <tr>
-                                                    <td class="ps-3">
-                                                        <span class="badge @(rank == 1 ? "bg-warning text-dark" : rank == 2 ? "bg-secondary text-white" : rank == 3 ? "bg-dark text-white" : "bg-light text-muted border") rounded-pill">
-                                                            #@rank
-                                                        </span>
-                                                    </td>
-                                                    <td>
-                                                        <div class="fw-semibold text-dark">@prod.ProductName</div>
-                                                        @if (!string.IsNullOrEmpty(prod.ProductShortCode))
-                                                        {
-                                                            <small class="text-muted font-monospace">@prod.ProductShortCode</small>
-                                                        }
-                                                    </td>
-                                                    <td class="text-center font-monospace fw-bold">@prod.QuantitySold.ToString("0.###")</td>
-                                                    <td class="text-end pe-3 font-monospace fw-bold text-success">₱@prod.TotalRevenue.ToString("N2")</td>
-                                                </tr>
-                                                rank++;
-                                            }
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </div>
-                        </div>
-                    }
-                </div>
-            }
-        </div>
+        <a href="sales-reports" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1">
+            <span>Full sales reports</span>
+            <i class="bi bi-arrow-right"></i>
+        </a>
     </div>
+
+    @if (summary.TopSellingProductsPerCategory.Count == 0)
+    {
+        <div class="agres-empty-state">
+            <i class="bi bi-inbox"></i>
+            <h5>No product sales recorded yet</h5>
+            <p>Completed POS transactions will populate category rankings here.</p>
+        </div>
+    }
+    else
+    {
+        <div class="row g-3">
+            @foreach (var cat in summary.TopSellingProductsPerCategory)
+            {
+                <div class="col-xl-6">
+                    <div class="agres-table-card h-100">
+                        <div class="agres-table-card-header">
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="dash-cat-dot" style="background-color: @(string.IsNullOrEmpty(cat.CategoryColorHex) ? "#2563eb" : cat.CategoryColorHex);"></span>
+                                <h3 class="agres-table-card-title">@cat.CategoryName</h3>
+                            </div>
+                            <span class="agres-mono small" style="color: var(--agres-text-muted);">@cat.TopProducts.Count items</span>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="table agres-table align-middle mb-0">
+                                <thead>
+                                    <tr>
+                                        <th style="width: 56px;">Rank</th>
+                                        <th>Product</th>
+                                        <th class="text-end" style="width: 96px;">Units</th>
+                                        <th class="text-end" style="width: 136px;">Revenue</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @{ int rank = 1; }
+                                    @foreach (var prod in cat.TopProducts)
+                                    {
+                                        <tr>
+                                            <td class="agres-mono" style="color: @(rank == 1 ? "var(--agres-accent)" : "var(--agres-text-muted)"); font-weight: @(rank == 1 ? "600" : "400");">
+                                                @rank
+                                            </td>
+                                            <td>
+                                                <div class="fw-medium">@prod.ProductName</div>
+                                                @if (!string.IsNullOrEmpty(prod.ProductShortCode))
+                                                {
+                                                    <div class="agres-mono small" style="color: var(--agres-text-muted);">@prod.ProductShortCode</div>
+                                                }
+                                            </td>
+                                            <td class="text-end agres-mono">@prod.QuantitySold.ToString("0.###")</td>
+                                            <td class="text-end agres-mono fw-medium">@CurrencyFormat.Peso(prod.TotalRevenue)</td>
+                                        </tr>
+                                        rank++;
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
 }
-
-<!-- Quick Actions Toolbar -->
-<div class="row g-3 mb-4">
-    <div class="col-md-3 col-sm-6">
-        <a href="manage-products" class="card border-0 shadow-sm rounded-4 p-3 bg-white text-decoration-none text-dark hover-lift d-flex flex-row align-items-center gap-3">
-            <div class="p-3 bg-primary-subtle text-primary rounded-4">
-                <i class="bi bi-box-seam-fill fs-4"></i>
-            </div>
-            <div>
-                <h6 class="fw-bold mb-0">Manage Products</h6>
-                <small class="text-muted">Menu pricing & routing</small>
-            </div>
-        </a>
-    </div>
-    <div class="col-md-3 col-sm-6">
-        <a href="manage-categories" class="card border-0 shadow-sm rounded-4 p-3 bg-white text-decoration-none text-dark hover-lift d-flex flex-row align-items-center gap-3">
-            <div class="p-3 bg-success-subtle text-success rounded-4">
-                <i class="bi bi-tags-fill fs-4"></i>
-            </div>
-            <div>
-                <h6 class="fw-bold mb-0">Manage Categories</h6>
-                <small class="text-muted">Color badges & taxonomy</small>
-            </div>
-        </a>
-    </div>
-    <div class="col-md-3 col-sm-6">
-        <a href="sales-reports" class="card border-0 shadow-sm rounded-4 p-3 bg-white text-decoration-none text-dark hover-lift d-flex flex-row align-items-center gap-3">
-            <div class="p-3 bg-info-subtle text-info rounded-4">
-                <i class="bi bi-bar-chart-fill fs-4"></i>
-            </div>
-            <div>
-                <h6 class="fw-bold mb-0">Sales Reports</h6>
-                <small class="text-muted">Reconciliation & taxes</small>
-            </div>
-        </a>
-    </div>
-    <div class="col-md-3 col-sm-6">
-        <a href="z-reading-audit" class="card border-0 shadow-sm rounded-4 p-3 bg-white text-decoration-none text-dark hover-lift d-flex flex-row align-items-center gap-3">
-            <div class="p-3 bg-warning-subtle text-warning rounded-4">
-                <i class="bi bi-file-earmark-lock-fill fs-4"></i>
-            </div>
-            <div>
-                <h6 class="fw-bold mb-0">Z-Reading Archive</h6>
-                <small class="text-muted">Finalized BIR snapshots</small>
-            </div>
-        </a>
-    </div>
-</div>
-
-<style>
-    .tracking-wide { letter-spacing: 0.5px; }
-    .fs-7 { font-size: 0.8rem; }
-    .hover-lift { transition: transform 0.15s ease, box-shadow 0.15s ease; }
-    .hover-lift:hover { transform: translateY(-3px); box-shadow: 0 0.5rem 1rem rgba(0,0,0,0.1) !important; }
-    .spin { animation: spin 1s linear infinite; }
-    @@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-</style>
 
 @code {
     private DashboardSalesSummaryDto? summary;
@@ -341,7 +358,9 @@ else if (summary != null)
     private int? selectedBranchId;
     private int? lockedBranchId;
     private string trendPeriod = "DAILY";
+    private int? selectedBarIndex;
     private bool loading = true;
+    private string? loadError;
 
     protected override async Task OnInitializedAsync()
     {
@@ -377,23 +396,69 @@ else if (summary != null)
         {
             selectedBranchId = null;
         }
+        selectedBarIndex = null;
         await LoadDashboardDataAsync();
+    }
+
+    private void SetTrendPeriod(string period)
+    {
+        trendPeriod = period;
+        selectedBarIndex = null;
+    }
+
+    private List<SalesReportGroupItemDto> GetActiveTrend()
+    {
+        if (summary == null) return [];
+        return trendPeriod switch
+        {
+            "MONTHLY" => summary.MonthlySalesTrend,
+            "YEARLY" => summary.YearlySalesTrend,
+            _ => summary.DailySalesTrend
+        };
     }
 
     private async Task LoadDashboardDataAsync()
     {
         loading = true;
+        loadError = null;
         try
         {
             summary = await SalesReportService.GetDashboardSummaryAsync(selectedBranchId);
         }
         catch (Exception ex)
         {
-            Console.WriteLine("Failed to load dashboard summary: " + ex.Message);
+            loadError = "Unable to load dashboard metrics. " + ex.Message;
         }
         finally
         {
             loading = false;
         }
+    }
+
+    private static string FormatOrderCount(int count) => count == 1 ? "1 order" : $"{count:N0} orders";
+
+    private static string Fmt(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+
+    private static decimal ComputeNiceCeiling(decimal rawMax)
+    {
+        if (rawMax <= 0m) return 1000m;
+        double magnitude = Math.Pow(10, Math.Floor(Math.Log10((double)rawMax)));
+        double normalized = (double)rawMax / magnitude;
+        double nice = normalized <= 1.2 ? 1.2 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10;
+        return (decimal)(nice * magnitude);
+    }
+
+    private static string FormatCompactPeso(decimal value)
+    {
+        if (value == 0m) return "₱0";
+        if (value >= 1_000_000m) return $"₱{(value / 1_000_000m).ToString("0.#", CultureInfo.InvariantCulture)}M";
+        if (value >= 1_000m) return $"₱{(value / 1_000m).ToString("0.#", CultureInfo.InvariantCulture)}k";
+        return $"₱{value.ToString("0", CultureInfo.InvariantCulture)}";
+    }
+
+    private static string ShortLabel(string label)
+    {
+        if (string.IsNullOrWhiteSpace(label)) return "";
+        return label.Length <= 10 ? label : label[..10];
     }
 }

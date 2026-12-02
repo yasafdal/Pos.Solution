@@ -203,6 +203,7 @@ public class TransactionsController(PosDbContext context, IReceiptService receip
                         ? i.PricingMethod
                         : (!i.IsComplimentary ? prod?.PricingMethod : null),
                     UnitOfMeasure = prod?.UnitOfMeasure,
+                    TargetAmount = i.TargetAmount,
                     IsComplimentary = i.IsComplimentary,
                     ParentProductId = i.ParentProductId,
                     VatType = i.VatType,
@@ -217,7 +218,8 @@ public class TransactionsController(PosDbContext context, IReceiptService receip
                         ProductId = m.ProductId,
                         ProductName = m.Product != null ? m.Product.Name : null,
                         ModifierName = m.ModifierName,
-                        AdditionalPrice = m.AdditionalPrice
+                        AdditionalPrice = m.AdditionalPrice,
+                        Quantity = m.Quantity > 0 ? m.Quantity : 1
                     }).ToList()
                 };
             }).ToList(),

@@ -18,13 +18,21 @@ namespace POS.Client.Workers
     public class OfflineBackgroundSyncManager : BackgroundService, IOfflineBackgroundSyncService
     {
         private readonly IServiceProvider _serviceProvider;
+        private readonly IToastService _toastService;
         private readonly TimeSpan _pollInterval = TimeSpan.FromSeconds(30);
         private readonly SemaphoreSlim _syncLock = new(1, 1);
         private TerminalConnectivityState _lastConnectivityState = TerminalConnectivityState.Unknown;
+        private int _lastReportedFailedOutboxCount = 0;
 
-        public OfflineBackgroundSyncManager(IServiceProvider serviceProvider)
+        public OfflineBackgroundSyncManager(IServiceProvider serviceProvider, IToastService toastService)
         {
             _serviceProvider = serviceProvider;
+            _toastService = toastService;
+        }
+
+        private void SafeNotify(Action action)
+        {
+            try { action(); } catch { }
         }
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -97,6 +105,8 @@ namespace POS.Client.Workers
                 }
 
                 bool allOutboxSucceeded = true;
+                int uploadedCount = 0;
+                int failedCount = 0;
                 var pendingItems = await syncService.GetPendingOutboxItemsAsync();
                 foreach (var item in pendingItems)
                 {
@@ -107,16 +117,43 @@ namespace POS.Client.Workers
                         if (await coordinator.AcquireLeaseAsync(item.OutboxId, "OfflineBackgroundSyncManager", TimeSpan.FromMinutes(2)))
                         {
                             bool uploaded = await syncService.UploadTransactionAsync(item, httpClient);
-                            if (!uploaded)
+                            if (uploaded)
                             {
+                                uploadedCount++;
+                            }
+                            else
+                            {
+                                failedCount++;
                                 allOutboxSucceeded = false;
                             }
                         }
                     }
                     catch
                     {
+                        failedCount++;
                         allOutboxSucceeded = false;
                     }
+                }
+
+                if (uploadedCount > 0 && failedCount == 0)
+                {
+                    _lastReportedFailedOutboxCount = 0;
+                    SafeNotify(() => _toastService.Success(
+                        $"Synchronized {uploadedCount} pending {(uploadedCount == 1 ? "record" : "records")} with server.",
+                        "Sync complete",
+                        dedupeKey: "bg-sync-result"));
+                }
+                else if (failedCount > 0 && (resetFailedItems || failedCount != _lastReportedFailedOutboxCount))
+                {
+                    _lastReportedFailedOutboxCount = failedCount;
+                    string syncMsg = uploadedCount > 0
+                        ? $"Synchronized {uploadedCount} record(s); {failedCount} item(s) could not sync and will retry."
+                        : $"{failedCount} pending {(failedCount == 1 ? "item" : "items")} could not sync and will retry automatically.";
+                    SafeNotify(() => _toastService.Warning(syncMsg, "Sync incomplete", dedupeKey: "bg-sync-result"));
+                }
+                else if (pendingItems.Count == 0)
+                {
+                    _lastReportedFailedOutboxCount = 0;
                 }
 
                 int terminalId = session.Terminal?.TerminalId ?? 0;

@@ -218,6 +218,7 @@ public partial class PosDbContext
             entity.Property(e => e.ProductShortCode).HasColumnName("ProductShortCode").HasMaxLength(30);
             entity.Property(e => e.SpecialInstructions).HasColumnName("SpecialInstructions").HasMaxLength(250);
             entity.Property(e => e.PricingMethod).HasColumnName("PricingMethod").HasMaxLength(20);
+            entity.Property(e => e.TargetAmount).HasColumnName("TargetAmount").HasPrecision(18, 2);
             entity.Property(e => e.Quantity).HasColumnName("Quantity").HasPrecision(18, 6);
             entity.Property(e => e.BasePrice).HasColumnName("BasePrice").HasPrecision(18, 2);
             entity.Property(e => e.ModifierTotal).HasColumnName("ModifierTotal").HasPrecision(18, 2).HasDefaultValue(0.00m);
@@ -249,6 +250,7 @@ public partial class PosDbContext
             entity.Property(e => e.ProductId).HasColumnName("ProductId").IsRequired(false);
             entity.Property(e => e.ModifierName).HasColumnName("ModifierName").HasMaxLength(100).IsRequired();
             entity.Property(e => e.AdditionalPrice).HasColumnName("AdditionalPrice").HasPrecision(18, 2);
+            entity.Property(e => e.Quantity).HasColumnName("Quantity").HasDefaultValue(1);
 
             entity.HasOne(d => d.OrderItem)
                 .WithMany(p => p.OrderItemModifiers)
@@ -404,8 +406,10 @@ public partial class PosDbContext
             entity.Property(e => e.HeldSaleItemModifierId).HasColumnName("HeldSaleItemModifierId");
             entity.Property(e => e.HeldSaleItemId).HasColumnName("HeldSaleItemId");
             entity.Property(e => e.ModifierOptionId).HasColumnName("ModifierOptionId");
+            entity.Property(e => e.ProductId).HasColumnName("ProductId").IsRequired(false);
             entity.Property(e => e.ModifierName).HasColumnName("ModifierName").HasMaxLength(100).IsRequired();
             entity.Property(e => e.AdditionalPrice).HasColumnName("AdditionalPrice").HasColumnType("numeric(18,2)");
+            entity.Property(e => e.Quantity).HasColumnName("Quantity").HasDefaultValue(1);
 
             entity.HasOne(d => d.HeldSaleItem)
                 .WithMany(p => p.HeldSaleItemModifiers)

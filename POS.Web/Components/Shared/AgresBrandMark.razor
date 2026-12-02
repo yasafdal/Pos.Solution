@@ -1,0 +1,21 @@
+@namespace POS.Web.Components.Shared
+
+<svg class="agres-mark-svg @CssClass"
+     width="@Size"
+     height="@Size"
+     viewBox="200 248 622 520"
+     xmlns="http://www.w3.org/2000/svg"
+     role="img"
+     aria-label="AGRES">
+    <polygon points="566,260 802,758 680,758 507,385" fill="#1e3a8a" />
+    <polygon points="446,260 566,260 329,758 209,758" fill="#2563eb" />
+    <path d="M209,758 C320,672 426,568 504,581 L398,685 L329,758 Z" fill="#1d4ed8" />
+    <polygon points="504,581 682,439 660,400 814,384 752,548 722,511 504,685 398,685" fill="#ea580c" />
+    <polygon points="504,581 504,685 398,685" fill="#c2410c" />
+    <polygon points="504,581 682,439 660,400 814,384 504,631" fill="#f97316" />
+</svg>
+
+@code {
+    [Parameter] public int Size { get; set; } = 24;
+    [Parameter] public string? CssClass { get; set; }
+}

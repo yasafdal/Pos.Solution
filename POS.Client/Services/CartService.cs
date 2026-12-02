@@ -135,7 +135,7 @@ namespace POS.Client.Services
                     Quantity = ci.Quantity,
                     UnitPrice = ci.IsComplimentary ? 0m : ci.BasePrice,
                     TargetAmount = ci.IsComplimentary ? 0m : ci.TargetAmount,
-                    ModifierTotal = ci.IsComplimentary ? 0m : ci.SelectedModifiers.Sum(m => m.Price),
+                    ModifierTotal = ci.IsComplimentary ? 0m : ci.SelectedModifiers.Sum(m => m.Subtotal),
                     IsComplimentary = ci.IsComplimentary,
                     TaxName = ci.TaxName ?? "VATable",
                     IsEligibleForStatutoryDiscount = true
@@ -210,14 +210,63 @@ namespace POS.Client.Services
             }
         }
 
+        public static List<ModifierOptionDto> ConsolidateModifiers(IEnumerable<ModifierOptionDto>? modifiers)
+        {
+            if (modifiers == null) return new();
+
+            var result = new List<ModifierOptionDto>();
+            var byOptionId = new Dictionary<int, ModifierOptionDto>();
+
+            foreach (var mod in modifiers)
+            {
+                if (mod == null) continue;
+                int qty = mod.EffectiveQuantity;
+
+                if (mod.ModifierOptionId > 0 && byOptionId.TryGetValue(mod.ModifierOptionId, out var existing))
+                {
+                    existing.Quantity += qty;
+                    existing.ProductId ??= mod.ProductId;
+                    existing.ProductName ??= mod.ProductName;
+                }
+                else
+                {
+                    var clone = new ModifierOptionDto
+                    {
+                        ModifierOptionId = mod.ModifierOptionId,
+                        ModifierGroupId = mod.ModifierGroupId,
+                        ProductId = mod.ProductId,
+                        ProductName = mod.ProductName,
+                        Name = mod.Name,
+                        Price = mod.Price,
+                        Quantity = qty,
+                        DisplayOrder = mod.DisplayOrder,
+                        IsActive = mod.IsActive
+                    };
+                    result.Add(clone);
+                    if (clone.ModifierOptionId > 0)
+                    {
+                        byOptionId[clone.ModifierOptionId] = clone;
+                    }
+                }
+            }
+
+            return result;
+        }
+
         private static bool ModifiersEqual(List<ModifierOptionDto> a, List<ModifierOptionDto> b)
         {
-            var list1 = a ?? new();
-            var list2 = b ?? new();
+            var list1 = ConsolidateModifiers(a);
+            var list2 = ConsolidateModifiers(b);
             if (list1.Count != list2.Count) return false;
-            var ids1 = list1.Select(x => x.ModifierOptionId).OrderBy(id => id).ToList();
-            var ids2 = list2.Select(x => x.ModifierOptionId).OrderBy(id => id).ToList();
-            return ids1.SequenceEqual(ids2);
+            var sig1 = list1
+                .OrderBy(x => x.ModifierOptionId)
+                .ThenBy(x => x.Name, StringComparer.Ordinal)
+                .Select(x => (x.ModifierOptionId, x.Name, x.Price, x.EffectiveQuantity));
+            var sig2 = list2
+                .OrderBy(x => x.ModifierOptionId)
+                .ThenBy(x => x.Name, StringComparer.Ordinal)
+                .Select(x => (x.ModifierOptionId, x.Name, x.Price, x.EffectiveQuantity));
+            return sig1.SequenceEqual(sig2);
         }
 
         private static bool NotesEqual(string? a, string? b)
@@ -234,14 +283,14 @@ namespace POS.Client.Services
 
         public void AddItem(ProductDto product, int quantity, List<ModifierOptionDto>? selectedModifiers, string? specialInstructions = null)
         {
-            selectedModifiers ??= new();
+            var consolidatedModifiers = ConsolidateModifiers(selectedModifiers);
             if (quantity <= 0 || (decimal)quantity > (decimal)int.MaxValue - TotalItems)
                 throw new ArgumentOutOfRangeException(nameof(quantity), "Quantity must be positive and fit the current order.");
 
             var normalizedInstructions = CartItem.NormalizeSpecialInstructions(specialInstructions);
             var existing = _items.FirstOrDefault(i =>
                 i.ProductId == product.ProductId &&
-                ModifiersEqual(i.SelectedModifiers, selectedModifiers) &&
+                ModifiersEqual(i.SelectedModifiers, consolidatedModifiers) &&
                 NotesEqual(i.SpecialInstructions, normalizedInstructions));
 
             if (existing != null)
@@ -257,7 +306,7 @@ namespace POS.Client.Services
                     ProductName = product.Name,
                     ProductShortCode = product.ShortCode,
                     BasePrice = product.Price,
-                    SelectedModifiers = selectedModifiers,
+                    SelectedModifiers = consolidatedModifiers,
                     Quantity = quantity,
                     ImageUrl = product.ImageUrl,
                     UnitOfMeasure = product.UnitOfMeasure,
@@ -293,7 +342,7 @@ namespace POS.Client.Services
                 PricingMethod = product.PricingMethod,
                 Quantity = weight,
                 TargetAmount = targetAmount,
-                SelectedModifiers = selectedModifiers ?? new(),
+                SelectedModifiers = ConsolidateModifiers(selectedModifiers),
                 ImageUrl = product.ImageUrl,
                 UnitOfMeasure = product.UnitOfMeasure ?? "kg",
                 TaxName = product.TaxName ?? "VATable",
@@ -338,14 +387,15 @@ namespace POS.Client.Services
                 (bool IsKitchenItem, bool IsBarItem, string? UnitOfMeasure, string? PricingMethod) meta = default;
                 bool hasMeta = catalogLookup != null && catalogLookup.TryGetValue(item.ProductId, out meta);
 
-                var mods = (item.Modifiers ?? new()).Select(m => new ModifierOptionDto
+                var mods = ConsolidateModifiers((item.Modifiers ?? new()).Select(m => new ModifierOptionDto
                 {
                     ModifierOptionId = m.ModifierOptionId,
                     ProductId = m.ProductId,
                     ProductName = m.ProductName,
                     Name = m.ModifierName,
-                    Price = m.AdditionalPrice
-                }).ToList();
+                    Price = m.AdditionalPrice,
+                    Quantity = m.EffectiveQuantity
+                }));
 
                 string? resolvedPricing = !string.IsNullOrWhiteSpace(item.PricingMethod)
                     ? item.PricingMethod

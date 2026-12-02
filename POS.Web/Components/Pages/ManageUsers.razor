@@ -11,42 +11,37 @@
 @inject SweetAlertService Swal
 @attribute [Authorize(Policy = PosPermissions.ClientUserManagementPolicy)]
 
-<PageTitle>Users - POS</PageTitle>
+<PageTitle>Users — AGRES</PageTitle>
 
-<div class="w-100 py-2">
-    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-3 mb-3">
+<div>
+    <div class="agres-page-header">
         <div>
-            <h2 class="fw-bolder mb-1 text-dark" style="letter-spacing: -0.5px;">Client Users</h2>
-            <span class="text-secondary" style="font-size: 0.95rem;">Manage cashier, manager, and client admin accounts for your organization</span>
+            <h1 class="agres-page-title">Client Users</h1>
+            <p class="agres-page-subtitle">Manage cashier, manager, and client admin accounts for your organization</p>
         </div>
-        <div>
-            <button class="btn btn-primary rounded px-4 py-2 fw-bold shadow-sm text-nowrap" disabled="@busy" @onclick="OpenAddModal">
-                Add User
+        <div class="agres-page-actions">
+            <button type="button" class="btn btn-primary text-nowrap" disabled="@busy" @onclick="OpenAddModal">
+                <i class="bi bi-plus-lg me-1"></i>Add User
             </button>
         </div>
     </div>
 
     @if (loadError != null)
     {
-        <div class="alert alert-danger d-flex align-items-center justify-content-between rounded-3 py-2 px-3 mb-3" role="alert">
-            <div class="d-flex align-items-center gap-2">
-                <i class="bi bi-exclamation-triangle-fill"></i>
-                <span>@loadError</span>
-            </div>
-            <button class="btn btn-sm btn-outline-danger fw-semibold" @onclick="LoadUsers">
-                <i class="bi bi-arrow-clockwise me-1"></i> Retry
-            </button>
+        <div class="alert alert-danger d-flex align-items-center justify-content-between py-2 px-3 mb-3" role="alert">
+            <span>@loadError</span>
+            <button type="button" class="btn btn-sm btn-outline-danger" @onclick="LoadUsers">Retry</button>
         </div>
     }
 
-    <div class="d-flex justify-content-between align-items-center mb-3 gap-2 flex-wrap">
-        <span class="badge bg-light text-secondary border px-3 py-2 fw-semibold">
-            @FilteredUsers.Count() organization user(s)
+    <div class="agres-toolbar">
+        <span class="small" style="color: var(--agres-text-secondary);">
+            <span class="agres-mono fw-medium">@FilteredUsers.Count()</span> organization @(FilteredUsers.Count() == 1 ? "user" : "users")
         </span>
-        <div class="position-relative" style="width: 280px;">
-            <i class="bi bi-search position-absolute text-muted" style="left: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; font-size: 0.85rem;"></i>
-            <input type="search" class="form-control form-control-sm rounded ps-4 bg-white shadow-none border"
-                   placeholder="Search username or role..."
+        <div class="agres-search-box">
+            <i class="bi bi-search agres-search-icon"></i>
+            <input type="search" class="form-control form-control-sm"
+                   placeholder="Search username or role"
                    aria-label="Search client users"
                    @bind="search"
                    @bind:event="oninput"
@@ -57,152 +52,136 @@
     <div class="w-100">
         @if (isLoading)
         {
-            <div class="text-center py-5 text-muted">
+            <div class="agres-loading-state">
                 <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
                 Loading organization users...
             </div>
         }
         else if (!FilteredUsers.Any())
         {
-            <div class="card border rounded-3 p-5 text-center bg-white shadow-sm">
-                <div class="text-muted mb-3">
-                    <i class="bi bi-people fs-1 text-secondary"></i>
-                </div>
-                <h5 class="fw-bold text-dark mb-1">No Users Found</h5>
-                <p class="text-secondary small mb-3">
+            <div class="agres-empty-state">
+                <i class="bi bi-people"></i>
+                <h5>No users found</h5>
+                <p class="mb-3">
                     @(string.IsNullOrWhiteSpace(search) ? "No organization users have been created yet." : $"No users match \"{search}\".")
                 </p>
-                <div>
+                <div class="d-flex justify-content-center gap-2">
                     @if (!string.IsNullOrWhiteSpace(search))
                     {
-                        <button class="btn btn-outline-secondary btn-sm rounded px-3 me-2" @onclick="ClearSearch">Clear Search</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="ClearSearch">Clear Search</button>
                     }
-                    <button class="btn btn-primary btn-sm rounded px-3" disabled="@busy" @onclick="OpenAddModal">Add User</button>
+                    <button type="button" class="btn btn-primary btn-sm" disabled="@busy" @onclick="OpenAddModal">Add User</button>
                 </div>
             </div>
         }
         else
         {
-            <div class="commercial-grid table-responsive w-100">
-                <QuickGrid Items="@FilteredUsers" Pagination="@pagination" Theme="commercial">
-                    <PropertyColumn Property="@(u => u.UserId)" Title="ID" Sortable="true" Align="Align.Left" />
-                    <PropertyColumn Property="@(u => u.Username)" Title="Username" Sortable="true" Align="Align.Left" />
+            <div class="agres-table-card">
+                <div class="commercial-grid table-responsive w-100">
+                    <QuickGrid Items="@FilteredUsers" Pagination="@pagination" Theme="commercial">
+                        <TemplateColumn Title="ID" Context="user" SortBy="@(GridSort<UserDto>.ByAscending(u => u.UserId))" Sortable="true" Align="Align.Left">
+                            <span class="agres-mono" style="color: var(--agres-text-secondary);">@user.UserId</span>
+                        </TemplateColumn>
+                        <TemplateColumn Title="Username" Context="user" SortBy="@(GridSort<UserDto>.ByAscending(u => u.Username))" Sortable="true" Align="Align.Left">
+                            <span class="fw-medium">@user.Username</span>
+                        </TemplateColumn>
 
-                    <TemplateColumn Title="Role" Context="user" Align="Align.Left">
-                        <span class="badge @(user.Role == "Admin" ? "bg-danger-subtle text-danger" : user.Role == "Manager" ? "bg-warning-subtle text-dark" : "bg-primary-subtle text-primary") border px-2 py-1">
-                            @user.Role
-                        </span>
-                    </TemplateColumn>
+                        <TemplateColumn Title="Role" Context="user" Align="Align.Left">
+                            <span class="agres-status @(user.Role == "Admin" ? "is-danger" : user.Role == "Manager" ? "is-warning" : "is-accent")">
+                                @user.Role
+                            </span>
+                        </TemplateColumn>
 
-                    <TemplateColumn Title="Quick PIN" Context="user" Align="Align.Center">
-                        @if (!string.IsNullOrEmpty(user.PinCode))
-                        {
-                            <span class="badge bg-light text-dark border font-monospace">Configured</span>
-                        }
-                        else
-                        {
-                            <span class="text-muted small">None</span>
-                        }
-                    </TemplateColumn>
+                        <TemplateColumn Title="Quick PIN" Context="user" Align="Align.Center">
+                            @if (!string.IsNullOrEmpty(user.PinCode))
+                            {
+                                <span class="agres-status is-neutral agres-mono">Configured</span>
+                            }
+                            else
+                            {
+                                <span class="small" style="color: var(--agres-text-muted);">None</span>
+                            }
+                        </TemplateColumn>
 
-                    <TemplateColumn Title="Status" Context="user" Align="Align.Center">
-                        <span class="badge @(user.IsActive ? "bg-success" : "bg-secondary")">
-                            @(user.IsActive ? "Active" : "Inactive")
-                        </span>
-                    </TemplateColumn>
+                        <TemplateColumn Title="Status" Context="user" Align="Align.Center">
+                            <span class="status-badge @(user.IsActive ? "active" : "inactive")">
+                                @(user.IsActive ? "Active" : "Inactive")
+                            </span>
+                        </TemplateColumn>
 
-                    <TemplateColumn Title="Actions" Context="user" Align="Align.Right">
-                        <HeaderTemplate>
-                            <div class="actions-header-wrap"><span class="actions-header-text">Actions</span></div>
-                        </HeaderTemplate>
-                        <ChildContent>
-                            <div class="actions-cell-wrap d-flex justify-content-end gap-2">
-                                @if (CanManageUser(user))
-                                {
-                                    <button type="button" class="btn btn-sm btn-warning text-dark" disabled="@busy" title="Edit User" aria-label="Edit User" @onclick="() => OpenEditModal(user)">
-                                        <i class="bi bi-pencil"></i>
-                                    </button>
-                                    <button type="button" class="btn btn-sm btn-danger text-white" disabled="@busy" title="Delete User" aria-label="Delete User" @onclick="() => DeleteUser(user)">
-                                        <i class="bi bi-trash"></i>
-                                    </button>
-                                }
-                            </div>
-                        </ChildContent>
-                    </TemplateColumn>
-                </QuickGrid>
-            </div>
+                        <TemplateColumn Title="Actions" Context="user" Align="Align.Right">
+                            <HeaderTemplate>
+                                <div class="actions-header-wrap"><span class="actions-header-text">Actions</span></div>
+                            </HeaderTemplate>
+                            <ChildContent>
+                                <div class="actions-cell-wrap">
+                                    @if (CanManageUser(user))
+                                    {
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@busy" title="Edit User" aria-label="Edit User" @onclick="() => OpenEditModal(user)">
+                                            <i class="bi bi-pencil"></i>
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-outline-danger" disabled="@busy" title="Delete User" aria-label="Delete User" @onclick="() => DeleteUser(user)">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    }
+                                </div>
+                            </ChildContent>
+                        </TemplateColumn>
+                    </QuickGrid>
+                </div>
 
-            <div class="d-flex flex-column flex-sm-row justify-content-between align-items-center pt-3 mt-1 border-top gap-3">
-                <div class="text-secondary small fw-medium">@GetShowingRangeText()</div>
-                <nav aria-label="Users pagination">
-                    <ul class="pagination mb-0">
-                        <li class="page-item @(pagination.CurrentPageIndex == 0 ? "disabled" : "")">
-                            <button type="button" class="page-link" @onclick="() => GoToPage(pagination.CurrentPageIndex - 1)" disabled="@(pagination.CurrentPageIndex == 0)">Previous</button>
-                        </li>
-                        @for (int i = 0; i < TotalPages; i++)
-                        {
-                            var idx = i;
-                            <li class="page-item @(pagination.CurrentPageIndex == idx ? "active" : "")">
-                                <button type="button" class="page-link" @onclick="() => GoToPage(idx)">@(idx + 1)</button>
-                            </li>
-                        }
-                        <li class="page-item @(pagination.CurrentPageIndex >= TotalPages - 1 ? "disabled" : "")">
-                            <button type="button" class="page-link" @onclick="() => GoToPage(pagination.CurrentPageIndex + 1)" disabled="@(pagination.CurrentPageIndex >= TotalPages - 1)">Next</button>
-                        </li>
-                    </ul>
-                </nav>
+                <GridPagination CurrentPageIndex="@pagination.CurrentPageIndex"
+                                TotalItems="@FilteredUsers.Count()"
+                                ItemsPerPage="@pagination.ItemsPerPage"
+                                ItemLabel="users"
+                                AriaLabel="Users pagination"
+                                OnPageChanged="GoToPage" />
             </div>
         }
     </div>
 </div>
 
-<!-- Create / Edit User Modal -->
 @if (isModalOpen)
 {
     <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="clientUserModalTitle">
         <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-            <EditForm Model="@formModel" OnValidSubmit="HandleSubmit" class="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
+            <EditForm Model="@formModel" OnValidSubmit="HandleSubmit" class="modal-content">
                 <DataAnnotationsValidator />
 
-                <div class="modal-header border-bottom px-4 py-3 d-flex justify-content-between align-items-center bg-white">
-                    <div class="d-flex align-items-center gap-3">
-                        <div class="d-flex align-items-center justify-content-center bg-primary bg-opacity-10 text-primary rounded-3" style="width: 42px; height: 42px;">
-                            <i class="bi bi-people fs-4"></i>
-                        </div>
-                        <div>
-                            <h5 id="clientUserModalTitle" class="fw-bold text-dark mb-0">@(editingUserId.HasValue ? "Edit Client User" : "Add Client User")</h5>
-                            <small class="text-secondary" style="font-size: 0.85rem;">
-                                @(editingUserId.HasValue ? $"Update role, PIN, or status for {formModel.Username}" : "Create a new organization user account")
-                            </small>
+                <div class="modal-header">
+                    <div>
+                        <h5 id="clientUserModalTitle" class="modal-title mb-0">@(editingUserId.HasValue ? "Edit Client User" : "Add Client User")</h5>
+                        <div class="small" style="color: var(--agres-text-muted);">
+                            @(editingUserId.HasValue ? $"Update role, PIN, or status for {formModel.Username}" : "Create an organization user account")
                         </div>
                     </div>
                     <button type="button" class="btn-close shadow-none" disabled="@busy" @onclick="CloseModal" aria-label="Close"></button>
                 </div>
 
-                <div class="modal-body px-4 py-3">
+                <div class="modal-body">
                     @if (!string.IsNullOrEmpty(modalError))
                     {
                         <div class="alert alert-danger py-2 small mb-3">@modalError</div>
                     }
 
                     <div class="mb-3">
-                        <label for="userUsername" class="form-label text-dark fw-semibold small mb-1">Username <span class="text-danger">*</span></label>
-                        <InputText id="userUsername" @bind-Value="formModel.Username" class="form-control rounded bg-white shadow-none border" placeholder="e.g. john_cashier" />
+                        <label for="userUsername" class="form-label">Username <span class="text-danger">*</span></label>
+                        <InputText id="userUsername" @bind-Value="formModel.Username" class="form-control" placeholder="john_cashier" />
                         <ValidationMessage For="@(() => formModel.Username)" class="text-danger small" />
                     </div>
 
                     <div class="mb-3">
-                        <label for="userPassword" class="form-label text-dark fw-semibold small mb-1">
+                        <label for="userPassword" class="form-label">
                             Password @if (!editingUserId.HasValue) { <span class="text-danger">*</span> }
                         </label>
-                        <InputText id="userPassword" @bind-Value="formModel.Password" type="password" class="form-control rounded bg-white shadow-none border" placeholder="@(editingUserId.HasValue ? "Leave blank to keep current password" : "At least 6 characters")" />
+                        <InputText id="userPassword" @bind-Value="formModel.Password" type="password" class="form-control" placeholder="@(editingUserId.HasValue ? "Leave blank to keep current password" : "At least 6 characters")" />
                         <ValidationMessage For="@(() => formModel.Password)" class="text-danger small" />
                     </div>
 
                     <div class="row g-3 mb-3">
-                        <div class="col-6">
-                            <label for="userRole" class="form-label text-dark fw-semibold small mb-1">Client Role <span class="text-danger">*</span></label>
-                            <InputSelect id="userRole" @bind-Value="formModel.Role" class="form-select rounded bg-white shadow-none border">
+                        <div class="col-12 col-sm-6">
+                            <label for="userRole" class="form-label">Client Role <span class="text-danger">*</span></label>
+                            <InputSelect id="userRole" @bind-Value="formModel.Role" class="form-select">
                                 <option value="Cashier">Cashier</option>
                                 <option value="Senior Cashier">Senior Cashier</option>
                                 <option value="Manager">Manager</option>
@@ -212,16 +191,16 @@
                                 }
                             </InputSelect>
                         </div>
-                        <div class="col-6">
-                            <label for="userPin" class="form-label text-dark fw-semibold small mb-1">Quick PIN (Optional)</label>
-                            <InputText id="userPin" @bind-Value="formModel.PinCode" type="password" class="form-control rounded bg-white shadow-none border" placeholder="@(editingUserId.HasValue ? "Enter new PIN to change" : "e.g. 1234")" maxlength="10" />
+                        <div class="col-12 col-sm-6">
+                            <label for="userPin" class="form-label">Quick PIN (Optional)</label>
+                            <InputText id="userPin" @bind-Value="formModel.PinCode" type="password" class="form-control" placeholder="@(editingUserId.HasValue ? "Enter new PIN to change" : "1234")" maxlength="10" />
                         </div>
                     </div>
 
                     @if (editingUserId.HasValue)
                     {
-                        <div class="p-3 bg-light rounded-3 border d-flex align-items-center justify-content-between">
-                            <label for="userActive" class="form-check-label fw-semibold text-dark small mb-0">Account Active</label>
+                        <div class="p-3 bg-light rounded border d-flex align-items-center justify-content-between">
+                            <label for="userActive" class="form-check-label fw-medium small mb-0">Account Active</label>
                             <div class="form-check form-switch mb-0">
                                 <InputCheckbox id="userActive" @bind-Value="formModel.IsActive" class="form-check-input" />
                             </div>
@@ -229,9 +208,9 @@
                     }
                 </div>
 
-                <div class="modal-footer border-top bg-light px-4 py-3 d-flex justify-content-end gap-2">
-                    <button type="button" class="btn btn-outline-secondary rounded px-4 fw-medium" disabled="@busy" @onclick="CloseModal">Cancel</button>
-                    <button type="submit" class="btn btn-primary rounded px-4 fw-bold shadow-sm" disabled="@busy">
+                <div class="modal-footer d-flex justify-content-end gap-2">
+                    <button type="button" class="btn btn-outline-secondary" disabled="@busy" @onclick="CloseModal">Cancel</button>
+                    <button type="submit" class="btn btn-primary" disabled="@busy">
                         @(busy ? "Saving..." : "Save")
                     </button>
                 </div>

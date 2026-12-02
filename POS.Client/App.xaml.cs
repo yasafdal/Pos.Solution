@@ -1,8 +1,11 @@
+using Microsoft.Extensions.DependencyInjection;
+using POS.Client.Services;
+
 namespace POS.Client
 {
     public partial class App : Application
     {
-        public App()
+        public App(PosThemeService themeService)
         {
 #if WINDOWS
             try
@@ -18,6 +21,8 @@ namespace POS.Client
             }
 #endif
             InitializeComponent();
+            RequestedThemeChanged += (_, _) => themeService.NotifyPlatformThemeChanged();
+            themeService.ApplyNativePlatformTheme();
         }
 
         protected override Window CreateWindow(IActivationState? activationState)

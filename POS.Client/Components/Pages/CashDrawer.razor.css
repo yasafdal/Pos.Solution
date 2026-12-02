@@ -1,0 +1,39 @@
+.pos-closing-page {
+    color: var(--pos-text-primary);
+    min-width: 0;
+    overflow-x: hidden;
+}
+
+.pos-kpi-card {
+    background-color: var(--pos-bg-card);
+    border: 1px solid var(--pos-border-color);
+    border-radius: var(--pos-radius-lg);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.pos-kpi-label {
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--pos-text-secondary);
+}
+
+.pos-kpi-value {
+    font-size: 1.1875rem;
+    font-weight: 600;
+    color: var(--pos-text-primary);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.25;
+}
+
+.pos-kpi-meta {
+    font-size: 0.75rem;
+    color: var(--pos-text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.pos-denom-row {
+    background-color: var(--pos-bg-card);
+    border: 1px solid var(--pos-border-subtle);
+}

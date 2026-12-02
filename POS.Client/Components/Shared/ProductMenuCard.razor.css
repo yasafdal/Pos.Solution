@@ -1,4 +1,4 @@
-/* Product Card Container */
+/* Product Card Container — Tactile Register Tile (4px Grid & Quiet Hairline) */
 .product-card {
     position: relative;
     display: flex;
@@ -7,36 +7,33 @@
     justify-content: center;
     width: 100%;
     aspect-ratio: 1 / 1;
-    min-height: 150px;
-    background-color: var(--category-color, #334155);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 14px;
+    min-height: 144px;
+    background-color: var(--category-color, #232836);
+    border: 1px solid var(--pos-tile-border, rgba(255, 255, 255, 0.12));
+    border-radius: 12px;
     text-align: center;
     color: #ffffff;
     cursor: pointer;
     user-select: none;
     touch-action: manipulation;
     overflow: hidden;
-    transition: transform 0.15s ease, filter 0.15s ease, box-shadow 0.15s ease;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    transition: border-color 140ms var(--pos-ease), transform 120ms var(--pos-ease), opacity 140ms var(--pos-ease);
+    box-shadow: var(--pos-tile-shadow, 0 2px 6px rgba(0, 0, 0, 0.28));
     content-visibility: auto;
-    contain-intrinsic-size: auto 150px;
+    contain-intrinsic-size: auto 144px;
     padding: 0;
 }
 
 .product-card:hover {
-    transform: translateY(-2px);
-    filter: brightness(1.06);
-    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+    border-color: var(--pos-tile-border-hover, rgba(255, 255, 255, 0.28));
 }
 
 .product-card:active {
-    transform: scale(0.97);
-    filter: brightness(0.94);
+    transform: scale(0.98);
 }
 
 .product-card.in-cart {
-    box-shadow: 0 0 0 3px #3b82f6, 0 8px 20px rgba(0, 0, 0, 0.45);
+    box-shadow: 0 0 0 2px var(--pos-primary-light, #60a5fa), 0 4px 12px rgba(0, 0, 0, 0.4);
 }
 
 .product-card:disabled,
@@ -48,7 +45,7 @@
 }
 
 .product-card:focus-visible {
-    outline: 3px solid #3b82f6;
+    outline: 2px solid var(--pos-border-focus, #3b82f6);
     outline-offset: 2px;
 }
 
@@ -58,72 +55,63 @@
     top: 8px;
     right: 8px;
     z-index: 5;
-    min-width: 26px;
+    min-width: 24px;
     max-width: calc(100% - 16px);
-    height: 26px;
-    padding: 0 0.4rem;
-    border-radius: 13px;
-    background: #ffffff;
-    color: #0f172a;
-    font-size: 0.85rem;
-    font-weight: 800;
-    line-height: 26px;
+    height: 24px;
+    padding: 0 8px;
+    border-radius: 6px;
+    background: var(--pos-qty-badge-bg, #f1f3f7);
+    color: var(--pos-qty-badge-fg, #0c0e12);
+    font-family: var(--pos-font-mono);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 24px;
     text-align: center;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
     font-variant-numeric: tabular-nums;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
-    border: 1.5px solid rgba(15, 23, 42, 0.15);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
 }
 
 /* --- IMAGE & TEXT MODE --- */
 .product-card.has-image {
-    background-color: #0f172a;
+    background-color: var(--pos-bg-card, #14171f);
 }
 
-/* Full Media Container occupying 100% of the card */
 .product-media-container {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
     overflow: hidden;
-    background: #0f172a;
+    background: var(--pos-bg-card, #14171f);
 }
 
-/* Product Image filling card without distortion */
 .product-image {
     display: block;
     width: 100%;
     height: 100%;
     object-fit: cover;
     object-position: center;
-    transition: transform 0.2s ease;
 }
 
-.product-card:hover .product-image {
-    transform: scale(1.04);
-}
-
-/* Fallback Placeholder when product has no image or image load fails */
 .product-placeholder {
     width: 100%;
     height: 100%;
     display: flex;
     align-items: center;
     justify-content: center;
-    background: linear-gradient(145deg, #1e293b 0%, #0f172a 100%);
-    border-top: 4px solid var(--category-color, #334155);
+    background-color: var(--pos-bg-card, #14171f);
+    border-top: 3px solid var(--category-color, #232836);
 }
 
 .placeholder-icon {
-    font-size: 2.75rem;
-    color: #64748b;
-    opacity: 0.6;
+    font-size: 2.25rem;
+    color: var(--pos-text-muted, #6e7687);
+    opacity: 0.55;
 }
 
-/* Bottom Product Name Overlay (Matching Reference Design) */
 .product-label-overlay {
     position: absolute;
     bottom: 0;
@@ -135,20 +123,19 @@
     justify-content: center;
     min-height: 44px;
     max-height: 50%;
-    padding: 0.45rem 0.65rem;
-    background: rgba(15, 23, 42, 0.88);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    border-top: 1px solid rgba(255, 255, 255, 0.12);
-    border-bottom: 3px solid var(--category-color, #334155);
+    padding: 8px 10px;
+    background: var(--pos-tile-overlay-bg, rgba(12, 14, 18, 0.90));
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    border-top: 1px solid var(--pos-border-color, rgba(255, 255, 255, 0.08));
+    border-bottom: 3px solid var(--category-color, #232836);
     text-align: center;
 }
 
-/* Product Name Text inside Overlay */
 .product-card.has-image .product-name {
-    color: #ffffff;
-    font-weight: 700;
-    font-size: 0.92rem;
+    color: var(--pos-text-primary, #f1f3f7);
+    font-weight: 500;
+    font-size: 0.875rem;
     line-height: 1.25;
     text-align: center;
     margin: 0;
@@ -160,18 +147,17 @@
     overflow: hidden;
     text-overflow: ellipsis;
     word-break: break-word;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
 }
 
 /* --- TEXT ONLY MODE --- */
 .product-card.text-only {
-    padding: 0.95rem 0.85rem;
-    background-color: var(--category-color, #334155);
+    padding: 12px;
+    background-color: var(--category-color, #232836);
 }
 
 .product-card.text-only .product-name {
-    font-weight: 700;
-    font-size: 1.05rem;
+    font-weight: 600;
+    font-size: 0.95rem;
     line-height: 1.3;
     color: #ffffff;
     text-align: center;
@@ -182,32 +168,32 @@
     overflow: hidden;
     overflow-wrap: anywhere;
     margin: 0;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
-/* --- RESPONSIVENESS (Desktop, Android Tablets, Mobile) --- */
+/* --- RESPONSIVENESS --- */
 @media (max-width: 768px) {
     .product-card {
-        min-height: 120px;
-        border-radius: 12px;
+        min-height: 116px;
+        border-radius: 10px;
     }
 
     .product-label-overlay {
-        min-height: 38px;
-        padding: 0.35rem 0.5rem;
+        min-height: 36px;
+        padding: 6px 8px;
     }
 
     .product-card.has-image .product-name {
-        font-size: 0.82rem;
+        font-size: 0.8125rem;
         line-height: 1.2;
     }
 
     .product-card.text-only .product-name {
-        font-size: 0.92rem;
+        font-size: 0.875rem;
     }
 
     .placeholder-icon {
-        font-size: 2rem;
+        font-size: 1.75rem;
     }
 
     .product-qty {
@@ -216,6 +202,6 @@
         min-width: 22px;
         height: 22px;
         line-height: 22px;
-        font-size: 0.78rem;
+        font-size: 0.75rem;
     }
 }

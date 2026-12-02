@@ -216,6 +216,7 @@ public class MigrationRunner
         string weightPricingMigrationSql = @"
             ALTER TABLE ""Products"" ADD COLUMN IF NOT EXISTS ""PricingMethod"" VARCHAR(20) DEFAULT 'Fixed';
             ALTER TABLE ""OrderItems"" ADD COLUMN IF NOT EXISTS ""PricingMethod"" VARCHAR(20) NULL;
+            ALTER TABLE ""OrderItems"" ADD COLUMN IF NOT EXISTS ""TargetAmount"" NUMERIC(18, 2) NULL;
             ALTER TABLE ""OrderItems"" ALTER COLUMN ""Quantity"" TYPE NUMERIC(18, 6);
         ";
         using (var weightCmd = new NpgsqlCommand(weightPricingMigrationSql, conn))
@@ -252,6 +253,8 @@ public class MigrationRunner
             END $$;
 
             ALTER TABLE ""HeldSaleItemModifiers"" ADD COLUMN IF NOT EXISTS ""ProductId"" INT NULL;
+            ALTER TABLE ""OrderItemModifiers"" ADD COLUMN IF NOT EXISTS ""Quantity"" INT NOT NULL DEFAULT 1;
+            ALTER TABLE ""HeldSaleItemModifiers"" ADD COLUMN IF NOT EXISTS ""Quantity"" INT NOT NULL DEFAULT 1;
 
             ALTER TABLE ""OrderItems"" ADD COLUMN IF NOT EXISTS ""IsComplimentary"" BOOLEAN NOT NULL DEFAULT FALSE;
             ALTER TABLE ""OrderItems"" ADD COLUMN IF NOT EXISTS ""ParentProductId"" INT NULL;

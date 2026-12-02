@@ -14,51 +14,47 @@
 @inject IJSRuntime JS
 @inject SweetAlertService SwalAlert
 
-<PageTitle>Sales & Terminal Reports - POS Admin</PageTitle>
+<PageTitle>Sales Reports — AGRES</PageTitle>
 
-<div class="w-100 py-2">
-    <!-- Header Toolbar -->
-    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-3 mb-3">
+<div>
+    <div class="agres-page-header">
         <div>
-            <h2 class="fw-bolder mb-1 text-dark" style="letter-spacing: -0.5px;">Sales, Terminal & Reconciliation Reports</h2>
-            <span class="text-secondary" style="font-size: 0.95rem;">Branch → Outlet → Terminal sales analytics, VAT & refund breakdown, and shift closing reconciliation</span>
+            <h1 class="agres-page-title">Sales &amp; Reconciliation Reports</h1>
+            <p class="agres-page-subtitle">Terminal sales analytics, VAT &amp; refund breakdowns, and shift closing reconciliation</p>
         </div>
-        <div class="d-flex gap-2 flex-wrap">
-            <button class="btn btn-outline-secondary rounded px-3 py-2 fw-semibold shadow-sm text-nowrap" @onclick="ExportCsvAsync" disabled="@(report == null)">
-                <i class="bi bi-download me-1"></i> Export CSV
+        <div class="agres-page-actions">
+            <button type="button" class="btn btn-outline-secondary btn-sm text-nowrap" @onclick="ExportCsvAsync" disabled="@(report == null)">
+                <i class="bi bi-download me-1"></i>Export CSV
             </button>
-            <button class="btn btn-outline-dark rounded px-3 py-2 fw-semibold shadow-sm text-nowrap" @onclick="PrintReportAsync" disabled="@(report == null)">
-                <i class="bi bi-printer me-1"></i> Print Report
+            <button type="button" class="btn btn-outline-secondary btn-sm text-nowrap" @onclick="PrintReportAsync" disabled="@(report == null)">
+                <i class="bi bi-printer me-1"></i>Print
             </button>
-            <button class="btn btn-primary rounded px-4 py-2 fw-bold shadow-sm text-nowrap" @onclick="LoadReport">
-                <i class="bi bi-arrow-repeat me-1"></i> Refresh Report
+            <button type="button" class="btn btn-outline-secondary btn-sm text-nowrap" @onclick="LoadReport">
+                <i class="bi bi-arrow-clockwise me-1"></i>Refresh
             </button>
         </div>
     </div>
 
-    <!-- Scope Distinction Banner -->
-    <div class="alert alert-light border rounded-4 py-2 px-3 mb-3 small text-secondary d-flex align-items-center justify-content-between flex-wrap gap-2">
+    <div class="agres-notice">
         <div>
-            <i class="bi bi-info-circle-fill text-primary me-1"></i>
-            <strong>Report Scope:</strong> Sales Revenue metrics below strictly exclude <strong>Opening Float</strong> and <strong>Cash Drawer Movements</strong> (Paid-In, Paid-Out, Petty Cash, Cash Drops). Use the <strong>Shift Closing Reconciliation</strong> tab to audit physical drawer counts, denominations, and cashier-declared non-cash totals.
+            <strong>Report scope:</strong> Sales revenue strictly excludes <strong>Opening Float</strong> and <strong>Cash Drawer Movements</strong> (Paid-In, Paid-Out, Petty Cash, Cash Drops). Use <strong>Shift Closing Reconciliation</strong> to audit drawer counts and declarations.
         </div>
-        <span class="badge bg-dark-subtle text-dark border">@GetSelectedHierarchySummary()</span>
+        <span class="agres-status is-neutral">@GetSelectedHierarchySummary()</span>
     </div>
 
-    <!-- Cascading Filter Card -->
-    <div class="card border-0 shadow-sm rounded-4 p-3 mb-4 bg-white">
+    <div class="agres-filter-bar">
         <div class="row g-3 align-items-end">
-            <div class="col-md-2">
-                <label class="form-label text-dark fw-semibold small mb-1">Date From</label>
-                <input type="date" class="form-control form-control-sm rounded-3" @bind="request.DateFrom" />
+            <div class="col-6 col-md-2">
+                <label class="form-label">Date From</label>
+                <input type="date" class="form-control form-control-sm" @bind="request.DateFrom" />
             </div>
-            <div class="col-md-2">
-                <label class="form-label text-dark fw-semibold small mb-1">Date To</label>
-                <input type="date" class="form-control form-control-sm rounded-3" @bind="request.DateTo" />
+            <div class="col-6 col-md-2">
+                <label class="form-label">Date To</label>
+                <input type="date" class="form-control form-control-sm" @bind="request.DateTo" />
             </div>
-            <div class="col-md-2">
-                <label for="report-branch" class="form-label text-dark fw-semibold small mb-1">Branch</label>
-                <select id="report-branch" class="form-select form-select-sm rounded-3" value="@(request.BranchId?.ToString() ?? "")" @onchange="OnBranchChanged" disabled="@(lockedBranchId.HasValue)">
+            <div class="col-6 col-md-2">
+                <label for="report-branch" class="form-label">Branch</label>
+                <select id="report-branch" class="form-select form-select-sm" value="@(request.BranchId?.ToString() ?? "")" @onchange="OnBranchChanged" disabled="@(lockedBranchId.HasValue)">
                     @if (!lockedBranchId.HasValue)
                     {
                         <option value="">All Authorized Branches</option>
@@ -69,9 +65,9 @@
                     }
                 </select>
             </div>
-            <div class="col-md-2">
-                <label for="report-outlet" class="form-label text-dark fw-semibold small mb-1">Outlet</label>
-                <select id="report-outlet" class="form-select form-select-sm rounded-3" value="@(request.OutletId?.ToString() ?? "")" @onchange="OnOutletChanged">
+            <div class="col-6 col-md-2">
+                <label for="report-outlet" class="form-label">Outlet</label>
+                <select id="report-outlet" class="form-select form-select-sm" value="@(request.OutletId?.ToString() ?? "")" @onchange="OnOutletChanged">
                     <option value="">All Outlets</option>
                     @foreach (var o in FilteredOutlets)
                     {
@@ -79,9 +75,9 @@
                     }
                 </select>
             </div>
-            <div class="col-md-2">
-                <label for="report-terminal" class="form-label text-dark fw-semibold small mb-1">Terminal</label>
-                <select id="report-terminal" class="form-select form-select-sm rounded-3" value="@(request.TerminalId?.ToString() ?? "")" @onchange="OnTerminalChanged" disabled="@(lockedTerminalId.HasValue)">
+            <div class="col-6 col-md-2">
+                <label for="report-terminal" class="form-label">Terminal</label>
+                <select id="report-terminal" class="form-select form-select-sm" value="@(request.TerminalId?.ToString() ?? "")" @onchange="OnTerminalChanged" disabled="@(lockedTerminalId.HasValue)">
                     @if (!lockedTerminalId.HasValue)
                     {
                         <option value="">All Terminals</option>
@@ -92,13 +88,13 @@
                     }
                 </select>
             </div>
-            <div class="col-md-2">
-                <label class="form-label text-dark fw-semibold small mb-1">Grouping Mode</label>
-                <select class="form-select form-select-sm rounded-3" @bind="request.Grouping">
-                    <option value="DAILY">Daily Breakdown</option>
-                    <option value="WEEKLY">Weekly Breakdown</option>
-                    <option value="MONTHLY">Monthly Breakdown</option>
-                    <option value="YEARLY">Yearly Breakdown</option>
+            <div class="col-6 col-md-2">
+                <label class="form-label">Grouping</label>
+                <select class="form-select form-select-sm" @bind="request.Grouping">
+                    <option value="DAILY">Daily</option>
+                    <option value="WEEKLY">Weekly</option>
+                    <option value="MONTHLY">Monthly</option>
+                    <option value="YEARLY">Yearly</option>
                     <option value="BRANCH">By Branch</option>
                     <option value="OUTLET">By Outlet</option>
                     <option value="TERMINAL">By Terminal</option>
@@ -106,20 +102,18 @@
                     <option value="PAYMENT">By Payment Method</option>
                 </select>
             </div>
-            <div class="col-md-3">
-                <label class="form-label text-dark fw-semibold small mb-1">Cashier Username</label>
-                <input type="text" class="form-control form-control-sm rounded-3" placeholder="All cashiers" @bind="request.CashierId" />
+            <div class="col-6 col-md-3">
+                <label class="form-label">Cashier</label>
+                <input type="text" class="form-control form-control-sm" placeholder="All cashiers" @bind="request.CashierId" />
             </div>
-            <div class="col-md-3">
-                <label class="form-label text-dark fw-semibold small mb-1">Payment Method</label>
-                <input type="text" class="form-control form-control-sm rounded-3" placeholder="e.g. CASH, GCASH, MAYA, CARD" @bind="request.PaymentMethod" />
+            <div class="col-6 col-md-3">
+                <label class="form-label">Payment Method</label>
+                <input type="text" class="form-control form-control-sm" placeholder="CASH, GCASH, MAYA, CARD" @bind="request.PaymentMethod" />
             </div>
-            <div class="col-md-6 d-flex gap-2 justify-content-end">
-                <button class="btn btn-outline-secondary btn-sm rounded-3 px-3 fw-semibold" @onclick="ResetFilters">
-                    <i class="bi bi-x-circle me-1"></i> Reset Filters
-                </button>
-                <button class="btn btn-dark btn-sm rounded-3 px-4 fw-bold shadow-sm" @onclick="LoadReport">
-                    <i class="bi bi-funnel-fill me-1"></i> Generate Report
+            <div class="col-12 col-md-6 d-flex gap-2 justify-content-end">
+                <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="ResetFilters">Reset</button>
+                <button type="button" class="btn btn-primary btn-sm" @onclick="LoadReport">
+                    <i class="bi bi-funnel me-1"></i>Generate Report
                 </button>
             </div>
         </div>
@@ -127,144 +121,136 @@
 
     @if (!isAuthorizedSupervisor)
     {
-        <div class="alert alert-danger rounded-4 p-4 shadow-sm">
-            <h5 class="fw-bold mb-1"><i class="bi bi-shield-lock-fill me-2"></i>Supervisor Authorization Required</h5>
-            <p class="mb-0">Sales reports, expected drawer totals, and shift reconciliation variances are restricted to authorized supervisors and administrators.</p>
+        <div class="alert alert-danger p-4">
+            <h5 class="fw-semibold mb-1">Supervisor Authorization Required</h5>
+            <p class="small mb-0">Sales reports, expected drawer totals, and shift reconciliation variances are restricted to authorized supervisors and administrators.</p>
         </div>
     }
     else if (report == null)
     {
-        <div class="text-center py-5 text-muted">
+        <div class="agres-loading-state">
             <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
-            Generating sales & terminal report...
+            Generating sales report...
         </div>
     }
     else
     {
-        <!-- KPI Metrics Grid -->
         <div class="row g-3 mb-3">
             <div class="col-xl-3 col-sm-6">
-                <div class="card border rounded-3 p-3 bg-white shadow-sm h-100">
-                    <span class="text-secondary small fw-semibold text-uppercase d-block mb-1">Gross Sales (Excl. Float)</span>
-                    <h4 class="fw-bold text-dark mb-0">₱@report.GrossSales.ToString("N2")</h4>
-                    <small class="text-muted">@report.CompletedTransactionsCount paid orders</small>
+                <div class="agres-kpi-card">
+                    <span class="agres-kpi-label">Gross sales (excl. float)</span>
+                    <div class="agres-kpi-value agres-kpi-sm">@CurrencyFormat.Peso(report.GrossSales)</div>
+                    <span class="agres-kpi-meta">@report.CompletedTransactionsCount.ToString("N0") paid orders</span>
                 </div>
             </div>
             <div class="col-xl-3 col-sm-6">
-                <div class="card border rounded-3 p-3 bg-white shadow-sm h-100">
-                    <span class="text-secondary small fw-semibold text-uppercase d-block mb-1">Discounts & Returns</span>
-                    <h4 class="fw-bold text-danger mb-0">₱-@((report.TotalDiscounts + report.TotalRefunds).ToString("N2"))</h4>
-                    <small class="text-muted">Disc: ₱@report.TotalDiscounts.ToString("N2") • Refunds (@report.ReturnTransactionsCount): ₱@report.TotalRefunds.ToString("N2")</small>
+                <div class="agres-kpi-card">
+                    <span class="agres-kpi-label">Discounts &amp; returns</span>
+                    <div class="agres-kpi-value agres-kpi-sm is-negative">@CurrencyFormat.DeductionPeso(report.TotalDiscounts + report.TotalRefunds)</div>
+                    <span class="agres-kpi-meta">Disc @CurrencyFormat.Peso(report.TotalDiscounts) &middot; Refunds (@report.ReturnTransactionsCount) @CurrencyFormat.Peso(report.TotalRefunds)</span>
                 </div>
             </div>
             <div class="col-xl-3 col-sm-6">
-                <div class="card border rounded-3 p-3 bg-white shadow-sm h-100">
-                    <span class="text-secondary small fw-semibold text-uppercase d-block mb-1">Net Sales (After Refunds)</span>
-                    <h4 class="fw-bold text-success mb-0">₱@report.NetSalesAfterRefunds.ToString("N2")</h4>
-                    <small class="text-muted">Before post-sale returns: ₱@report.NetSales.ToString("N2")</small>
+                <div class="agres-kpi-card agres-kpi-accent">
+                    <span class="agres-kpi-label">Net sales (after refunds)</span>
+                    <div class="agres-kpi-value agres-kpi-sm is-positive">@CurrencyFormat.Peso(report.NetSalesAfterRefunds)</div>
+                    <span class="agres-kpi-meta">Before post-sale returns: @CurrencyFormat.Peso(report.NetSales)</span>
                 </div>
             </div>
             <div class="col-xl-3 col-sm-6">
-                <div class="card border rounded-3 p-3 bg-white shadow-sm h-100">
-                    <span class="text-secondary small fw-semibold text-uppercase d-block mb-1">Output VAT (12%)</span>
-                    <h4 class="fw-bold text-dark mb-0">₱@report.OutputVat.ToString("N2")</h4>
-                    <small class="text-muted">VATable: ₱@report.VatableSales.ToString("N2") • Exempt: ₱@report.VatExemptSales.ToString("N2")</small>
+                <div class="agres-kpi-card">
+                    <span class="agres-kpi-label">Output VAT (12%)</span>
+                    <div class="agres-kpi-value agres-kpi-sm">@CurrencyFormat.Peso(report.OutputVat)</div>
+                    <span class="agres-kpi-meta">VATable @CurrencyFormat.Peso(report.VatableSales) &middot; Exempt @CurrencyFormat.Peso(report.VatExemptSales)</span>
                 </div>
             </div>
         </div>
 
-        <!-- Secondary Summary Stats -->
         <div class="row g-3 mb-4">
-            <div class="col-md-3">
-                <div class="card border rounded-3 p-3 bg-white shadow-sm h-100">
-                    <span class="text-secondary small fw-semibold d-block mb-1">Net Payments Collected</span>
-                    <h5 class="fw-bold text-dark mb-0">₱@report.NetPaymentsAfterRefunds.ToString("N2")</h5>
-                    <small class="text-muted">Gross tender net of change: ₱@report.TotalPaymentsCollected.ToString("N2")</small>
+            <div class="col-xl-3 col-sm-6">
+                <div class="agres-kpi-card">
+                    <span class="agres-kpi-label">Net payments collected</span>
+                    <div class="agres-kpi-value agres-kpi-sm">@CurrencyFormat.Peso(report.NetPaymentsAfterRefunds)</div>
+                    <span class="agres-kpi-meta">Gross tender net of change: @CurrencyFormat.Peso(report.TotalPaymentsCollected)</span>
                 </div>
             </div>
-            <div class="col-md-3">
-                <div class="card border rounded-3 p-3 bg-white shadow-sm h-100">
-                    <span class="text-secondary small fw-semibold d-block mb-1">Cash vs Non-Cash Net Sales</span>
-                    <h5 class="fw-bold text-dark mb-0">₱@report.CashSalesCollected.ToString("N2") <span class="text-muted fs-6">/ ₱@report.NonCashSalesCollected.ToString("N2")</span></h5>
-                    <small class="text-muted">Cash Net / Non-Cash Net</small>
+            <div class="col-xl-3 col-sm-6">
+                <div class="agres-kpi-card">
+                    <span class="agres-kpi-label">Cash / Non-cash net</span>
+                    <div class="agres-kpi-value agres-kpi-sm">@CurrencyFormat.Peso(report.CashSalesCollected)</div>
+                    <span class="agres-kpi-meta">Non-cash: @CurrencyFormat.Peso(report.NonCashSalesCollected)</span>
                 </div>
             </div>
-            <div class="col-md-3">
-                <div class="card border rounded-3 p-3 bg-white shadow-sm h-100">
-                    <span class="text-secondary small fw-semibold d-block mb-1">Voided Transactions</span>
-                    <h5 class="fw-bold text-warning mb-0">@report.VoidedTransactionsCount <span class="fs-6 text-muted">(₱@report.VoidedAmount.ToString("N2"))</span></h5>
-                    <small class="text-muted">Excluded from Gross/Net Sales</small>
+            <div class="col-xl-3 col-sm-6">
+                <div class="agres-kpi-card">
+                    <span class="agres-kpi-label">Voided transactions</span>
+                    <div class="agres-kpi-value agres-kpi-sm is-warning">@report.VoidedTransactionsCount.ToString("N0")</div>
+                    <span class="agres-kpi-meta">@CurrencyFormat.Peso(report.VoidedAmount) excluded from sales</span>
                 </div>
             </div>
-            <div class="col-md-3">
-                <div class="card border rounded-3 p-3 bg-white shadow-sm h-100">
-                    <span class="text-secondary small fw-semibold d-block mb-1">Average Transaction Value</span>
-                    <h5 class="fw-bold text-dark mb-0">₱@report.AverageTransactionValue.ToString("N2")</h5>
-                    <small class="text-muted">Across @report.CompletedTransactionsCount completed sales</small>
+            <div class="col-xl-3 col-sm-6">
+                <div class="agres-kpi-card">
+                    <span class="agres-kpi-label">Average ticket</span>
+                    <div class="agres-kpi-value agres-kpi-sm">@CurrencyFormat.Peso(report.AverageTransactionValue)</div>
+                    <span class="agres-kpi-meta">Across @report.CompletedTransactionsCount.ToString("N0") completed sales</span>
                 </div>
             </div>
         </div>
 
-        <!-- Report View Tabs -->
-        <ul class="nav nav-pills gap-2 mb-3">
-            <li class="nav-item">
-                <button class="nav-link rounded-3 fw-bold @(activeViewTab == "GROUPING" ? "active bg-dark text-white" : "bg-white text-dark border")"
-                        @onclick='() => activeViewTab = "GROUPING"'>
-                    <i class="bi bi-table me-1"></i> Sales Breakdown (@request.Grouping)
+        <ul class="agres-tabs" role="tablist">
+            <li>
+                <button type="button" class="agres-tab-btn @(activeViewTab == "GROUPING" ? "active" : "")" @onclick='() => activeViewTab = "GROUPING"'>
+                    Sales Breakdown (@request.Grouping)
                 </button>
             </li>
-            <li class="nav-item">
-                <button class="nav-link rounded-3 fw-bold @(activeViewTab == "TERMINALS" ? "active bg-dark text-white" : "bg-white text-dark border")"
-                        @onclick='() => activeViewTab = "TERMINALS"'>
-                    <i class="bi bi-pc-display-horizontal me-1"></i> By Branch → Outlet → Terminal (@report.TerminalBreakdown.Count)
+            <li>
+                <button type="button" class="agres-tab-btn @(activeViewTab == "TERMINALS" ? "active" : "")" @onclick='() => activeViewTab = "TERMINALS"'>
+                    By Terminal <span class="agres-tab-count">@report.TerminalBreakdown.Count</span>
                 </button>
             </li>
-            <li class="nav-item">
-                <button class="nav-link rounded-3 fw-bold @(activeViewTab == "PAYMENTS" ? "active bg-dark text-white" : "bg-white text-dark border")"
-                        @onclick='() => activeViewTab = "PAYMENTS"'>
-                    <i class="bi bi-credit-card-2-front me-1"></i> By Payment Method (@report.PaymentBreakdown.Count)
+            <li>
+                <button type="button" class="agres-tab-btn @(activeViewTab == "PAYMENTS" ? "active" : "")" @onclick='() => activeViewTab = "PAYMENTS"'>
+                    By Payment Method <span class="agres-tab-count">@report.PaymentBreakdown.Count</span>
                 </button>
             </li>
-            <li class="nav-item">
-                <button class="nav-link rounded-3 fw-bold @(activeViewTab == "SHIFTS" ? "active bg-dark text-white" : "bg-white text-dark border")"
-                        @onclick='() => activeViewTab = "SHIFTS"'>
-                    <i class="bi bi-calculator me-1"></i> Shift Closing Reconciliation (@shiftsInScope.Count)
+            <li>
+                <button type="button" class="agres-tab-btn @(activeViewTab == "SHIFTS" ? "active" : "")" @onclick='() => activeViewTab = "SHIFTS"'>
+                    Shift Reconciliation <span class="agres-tab-count">@shiftsInScope.Count</span>
                 </button>
             </li>
-            <li class="nav-item">
-                <button class="nav-link rounded-3 fw-bold @(activeViewTab == "TOP_PRODUCTS" ? "active bg-dark text-white" : "bg-white text-dark border")"
-                        @onclick='() => activeViewTab = "TOP_PRODUCTS"'>
-                    <i class="bi bi-trophy me-1"></i> Top Products per Category (@report.CategoryTopProducts.Count)
+            <li>
+                <button type="button" class="agres-tab-btn @(activeViewTab == "TOP_PRODUCTS" ? "active" : "")" @onclick='() => activeViewTab = "TOP_PRODUCTS"'>
+                    Top Products <span class="agres-tab-count">@report.CategoryTopProducts.Count</span>
                 </button>
             </li>
         </ul>
 
         @if (activeViewTab == "GROUPING")
         {
-            <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
-                <div class="card-header bg-white py-3 px-4 border-bottom d-flex justify-content-between align-items-center">
-                    <h5 class="fw-bold mb-0 text-dark">Sales Breakdown (@request.Grouping)</h5>
-                    <span class="text-muted small">@GetSelectedHierarchySummary()</span>
+            <div class="agres-table-card">
+                <div class="agres-table-card-header">
+                    <h2 class="agres-table-card-title">Sales Breakdown (@request.Grouping)</h2>
+                    <span class="small" style="color: var(--agres-text-muted);">@GetSelectedHierarchySummary()</span>
                 </div>
                 <div class="table-responsive">
-                    <table class="table align-middle mb-0">
-                        <thead class="table-light text-uppercase fs-7 text-secondary">
+                    <table class="table agres-table align-middle mb-0" style="min-width: 860px;">
+                        <thead>
                             <tr>
-                                <th class="py-3 px-4">Period / Group</th>
-                                <th class="py-3 text-center">Transactions</th>
-                                <th class="py-3 text-end">Gross Sales</th>
-                                <th class="py-3 text-end">Discounts</th>
-                                <th class="py-3 text-end">Refunds</th>
-                                <th class="py-3 text-end">Output VAT</th>
-                                <th class="py-3 text-end">Net Sales</th>
-                                <th class="py-3 text-end px-4">Net After Refunds</th>
+                                <th>Period / Group</th>
+                                <th class="text-center">Transactions</th>
+                                <th class="text-end">Gross Sales</th>
+                                <th class="text-end">Discounts</th>
+                                <th class="text-end">Refunds</th>
+                                <th class="text-end">Output VAT</th>
+                                <th class="text-end">Net Sales</th>
+                                <th class="text-end">Net After Refunds</th>
                             </tr>
                         </thead>
                         <tbody>
                             @if (report.Breakdown == null || !report.Breakdown.Any())
                             {
                                 <tr>
-                                    <td colspan="8" class="text-center py-4 text-muted fst-italic">No sales data found for the selected criteria.</td>
+                                    <td colspan="8" class="text-center py-4 small" style="color: var(--agres-text-muted);">No sales data found for the selected criteria.</td>
                                 </tr>
                             }
                             else
@@ -272,25 +258,25 @@
                                 @foreach (var item in report.Breakdown)
                                 {
                                     <tr>
-                                        <td class="px-4 fw-bold text-dark">@item.Label</td>
-                                        <td class="text-center"><span class="badge bg-secondary-subtle text-dark">@item.TransactionCount</span></td>
-                                        <td class="text-end">₱@item.GrossSales.ToString("N2")</td>
-                                        <td class="text-end text-danger">₱-@item.TotalDiscounts.ToString("N2")</td>
-                                        <td class="text-end text-danger">-₱@item.TotalRefunds.ToString("N2")</td>
-                                        <td class="text-end">₱@item.OutputVat.ToString("N2")</td>
-                                        <td class="text-end fw-semibold">₱@item.NetSales.ToString("N2")</td>
-                                        <td class="text-end px-4 fw-bold text-success">₱@item.NetSalesAfterRefunds.ToString("N2")</td>
+                                        <td class="fw-medium">@item.Label</td>
+                                        <td class="text-center"><span class="quantity-badge">@item.TransactionCount</span></td>
+                                        <td class="text-end agres-mono">@CurrencyFormat.Peso(item.GrossSales)</td>
+                                        <td class="text-end agres-mono" style="color: var(--agres-danger);">@CurrencyFormat.DeductionPeso(item.TotalDiscounts)</td>
+                                        <td class="text-end agres-mono" style="color: var(--agres-danger);">@CurrencyFormat.DeductionPeso(item.TotalRefunds)</td>
+                                        <td class="text-end agres-mono">@CurrencyFormat.Peso(item.OutputVat)</td>
+                                        <td class="text-end agres-mono fw-medium">@CurrencyFormat.Peso(item.NetSales)</td>
+                                        <td class="text-end agres-mono fw-medium" style="color: var(--agres-success);">@CurrencyFormat.Peso(item.NetSalesAfterRefunds)</td>
                                     </tr>
                                 }
-                                <tr class="table-light fw-bold border-top">
-                                    <td class="px-4">TOTAL</td>
-                                    <td class="text-center">@report.Breakdown.Sum(x => x.TransactionCount)</td>
-                                    <td class="text-end">₱@report.Breakdown.Sum(x => x.GrossSales).ToString("N2")</td>
-                                    <td class="text-end text-danger">₱-@report.Breakdown.Sum(x => x.TotalDiscounts).ToString("N2")</td>
-                                    <td class="text-end text-danger">-₱@report.Breakdown.Sum(x => x.TotalRefunds).ToString("N2")</td>
-                                    <td class="text-end">₱@report.Breakdown.Sum(x => x.OutputVat).ToString("N2")</td>
-                                    <td class="text-end">₱@report.Breakdown.Sum(x => x.NetSales).ToString("N2")</td>
-                                    <td class="text-end px-4 text-success">₱@report.Breakdown.Sum(x => x.NetSalesAfterRefunds).ToString("N2")</td>
+                                <tr class="agres-total-row">
+                                    <td>Total</td>
+                                    <td class="text-center agres-mono">@report.Breakdown.Sum(x => x.TransactionCount)</td>
+                                    <td class="text-end agres-mono">@CurrencyFormat.Peso(report.Breakdown.Sum(x => x.GrossSales))</td>
+                                    <td class="text-end agres-mono" style="color: var(--agres-danger);">@CurrencyFormat.DeductionPeso(report.Breakdown.Sum(x => x.TotalDiscounts))</td>
+                                    <td class="text-end agres-mono" style="color: var(--agres-danger);">@CurrencyFormat.DeductionPeso(report.Breakdown.Sum(x => x.TotalRefunds))</td>
+                                    <td class="text-end agres-mono">@CurrencyFormat.Peso(report.Breakdown.Sum(x => x.OutputVat))</td>
+                                    <td class="text-end agres-mono">@CurrencyFormat.Peso(report.Breakdown.Sum(x => x.NetSales))</td>
+                                    <td class="text-end agres-mono" style="color: var(--agres-success);">@CurrencyFormat.Peso(report.Breakdown.Sum(x => x.NetSalesAfterRefunds))</td>
                                 </tr>
                             }
                         </tbody>
@@ -300,33 +286,33 @@
         }
         else if (activeViewTab == "TERMINALS")
         {
-            <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
-                <div class="card-header bg-white py-3 px-4 border-bottom d-flex justify-content-between align-items-center">
+            <div class="agres-table-card">
+                <div class="agres-table-card-header">
                     <div>
-                        <h5 class="fw-bold mb-0 text-dark">Terminal Attribution Breakdown (Branch → Outlet → Terminal)</h5>
-                        <small class="text-muted">Terminal attribution is derived strictly from each transaction's recorded terminal. Historical records without a terminal reference appear as Unknown / Legacy Terminal.</small>
+                        <h2 class="agres-table-card-title">Terminal Attribution Breakdown</h2>
+                        <div class="small" style="color: var(--agres-text-muted);">Derived from each transaction's recorded terminal</div>
                     </div>
                 </div>
                 <div class="table-responsive">
-                    <table class="table align-middle mb-0">
-                        <thead class="table-light text-uppercase fs-7 text-secondary">
+                    <table class="table agres-table align-middle mb-0" style="min-width: 920px;">
+                        <thead>
                             <tr>
-                                <th class="py-3 px-4">Branch</th>
-                                <th class="py-3">Outlet</th>
-                                <th class="py-3">Terminal</th>
-                                <th class="py-3 text-center">Paid / Void</th>
-                                <th class="py-3 text-end">Gross Sales</th>
-                                <th class="py-3 text-end">Discounts</th>
-                                <th class="py-3 text-end">Refunds</th>
-                                <th class="py-3 text-end">Output VAT</th>
-                                <th class="py-3 text-end px-4">Net After Refunds</th>
+                                <th>Branch</th>
+                                <th>Outlet</th>
+                                <th>Terminal</th>
+                                <th class="text-center">Paid / Void</th>
+                                <th class="text-end">Gross Sales</th>
+                                <th class="text-end">Discounts</th>
+                                <th class="text-end">Refunds</th>
+                                <th class="text-end">Output VAT</th>
+                                <th class="text-end">Net After Refunds</th>
                             </tr>
                         </thead>
                         <tbody>
                             @if (!report.TerminalBreakdown.Any())
                             {
                                 <tr>
-                                    <td colspan="9" class="text-center py-4 text-muted fst-italic">No terminal transactions found for the selected criteria.</td>
+                                    <td colspan="9" class="text-center py-4 small" style="color: var(--agres-text-muted);">No terminal transactions found for the selected criteria.</td>
                                 </tr>
                             }
                             else
@@ -336,41 +322,41 @@
                                     @foreach (var t in branchGroup)
                                     {
                                         <tr>
-                                            <td class="px-4 fw-semibold">@t.BranchName</td>
+                                            <td class="fw-medium">@t.BranchName</td>
                                             <td>@t.OutletName</td>
                                             <td>
                                                 @if (t.IsLegacyUnknownTerminal)
                                                 {
-                                                    <span class="badge bg-warning-subtle text-dark border border-warning">@t.TerminalName</span>
+                                                    <span class="agres-status is-warning">@t.TerminalName</span>
                                                 }
                                                 else
                                                 {
-                                                    <span class="fw-bold text-dark">@t.TerminalName</span>
-                                                    <span class="badge bg-light text-secondary border ms-1">@t.TerminalCode</span>
+                                                    <span class="fw-medium">@t.TerminalName</span>
+                                                    <span class="agres-mono small ms-1" style="color: var(--agres-text-muted);">@t.TerminalCode</span>
                                                 }
                                             </td>
                                             <td class="text-center">
-                                                <span class="badge bg-success-subtle text-success">@t.TransactionCount</span>
+                                                <span class="agres-status is-success agres-mono">@t.TransactionCount</span>
                                                 @if (t.VoidedCount > 0)
                                                 {
-                                                    <span class="badge bg-danger-subtle text-danger ms-1">@t.VoidedCount void</span>
+                                                    <span class="agres-status is-danger agres-mono ms-1">@t.VoidedCount void</span>
                                                 }
                                             </td>
-                                            <td class="text-end">₱@t.GrossSales.ToString("N2")</td>
-                                            <td class="text-end text-danger">₱-@t.TotalDiscounts.ToString("N2")</td>
-                                            <td class="text-end text-danger">-₱@t.TotalRefunds.ToString("N2")</td>
-                                            <td class="text-end">₱@t.OutputVat.ToString("N2")</td>
-                                            <td class="text-end px-4 fw-bold text-success">₱@t.NetSalesAfterRefunds.ToString("N2")</td>
+                                            <td class="text-end agres-mono">@CurrencyFormat.Peso(t.GrossSales)</td>
+                                            <td class="text-end agres-mono" style="color: var(--agres-danger);">@CurrencyFormat.DeductionPeso(t.TotalDiscounts)</td>
+                                            <td class="text-end agres-mono" style="color: var(--agres-danger);">@CurrencyFormat.DeductionPeso(t.TotalRefunds)</td>
+                                            <td class="text-end agres-mono">@CurrencyFormat.Peso(t.OutputVat)</td>
+                                            <td class="text-end agres-mono fw-medium" style="color: var(--agres-success);">@CurrencyFormat.Peso(t.NetSalesAfterRefunds)</td>
                                         </tr>
                                     }
-                                    <tr class="table-light fw-semibold small text-secondary">
-                                        <td colspan="3" class="px-4">Subtotal — @branchGroup.Key.BranchName</td>
-                                        <td class="text-center">@branchGroup.Sum(x => x.TransactionCount)</td>
-                                        <td class="text-end">₱@branchGroup.Sum(x => x.GrossSales).ToString("N2")</td>
-                                        <td class="text-end text-danger">₱-@branchGroup.Sum(x => x.TotalDiscounts).ToString("N2")</td>
-                                        <td class="text-end text-danger">-₱@branchGroup.Sum(x => x.TotalRefunds).ToString("N2")</td>
-                                        <td class="text-end">₱@branchGroup.Sum(x => x.OutputVat).ToString("N2")</td>
-                                        <td class="text-end px-4 text-dark fw-bold">₱@branchGroup.Sum(x => x.NetSalesAfterRefunds).ToString("N2")</td>
+                                    <tr class="agres-total-row small">
+                                        <td colspan="3">Subtotal — @branchGroup.Key.BranchName</td>
+                                        <td class="text-center agres-mono">@branchGroup.Sum(x => x.TransactionCount)</td>
+                                        <td class="text-end agres-mono">@CurrencyFormat.Peso(branchGroup.Sum(x => x.GrossSales))</td>
+                                        <td class="text-end agres-mono" style="color: var(--agres-danger);">@CurrencyFormat.DeductionPeso(branchGroup.Sum(x => x.TotalDiscounts))</td>
+                                        <td class="text-end agres-mono" style="color: var(--agres-danger);">@CurrencyFormat.DeductionPeso(branchGroup.Sum(x => x.TotalRefunds))</td>
+                                        <td class="text-end agres-mono">@CurrencyFormat.Peso(branchGroup.Sum(x => x.OutputVat))</td>
+                                        <td class="text-end agres-mono">@CurrencyFormat.Peso(branchGroup.Sum(x => x.NetSalesAfterRefunds))</td>
                                     </tr>
                                 }
                             }
@@ -381,28 +367,30 @@
         }
         else if (activeViewTab == "PAYMENTS")
         {
-            <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
-                <div class="card-header bg-white py-3 px-4 border-bottom">
-                    <h5 class="fw-bold mb-0 text-dark">Payment Method Collection & Refund Breakdown</h5>
-                    <small class="text-muted">Amounts reflect actual payment tenders net of change given and completed return refunds, without duplicating multi-payment order totals.</small>
+            <div class="agres-table-card">
+                <div class="agres-table-card-header">
+                    <div>
+                        <h2 class="agres-table-card-title">Payment Method Collection &amp; Refund Breakdown</h2>
+                        <div class="small" style="color: var(--agres-text-muted);">Actual payment tenders net of change and completed refunds</div>
+                    </div>
                 </div>
                 <div class="table-responsive">
-                    <table class="table align-middle mb-0">
-                        <thead class="table-light text-uppercase fs-7 text-secondary">
+                    <table class="table agres-table align-middle mb-0" style="min-width: 760px;">
+                        <thead>
                             <tr>
-                                <th class="py-3 px-4">Payment Method</th>
-                                <th class="py-3">Type</th>
-                                <th class="py-3 text-center">Payment Count</th>
-                                <th class="py-3 text-end">Gross Collected (Net of Change)</th>
-                                <th class="py-3 text-end">Completed Refunds</th>
-                                <th class="py-3 text-end px-4">Net Collected</th>
+                                <th>Payment Method</th>
+                                <th>Type</th>
+                                <th class="text-center">Payments</th>
+                                <th class="text-end">Gross Collected</th>
+                                <th class="text-end">Refunds</th>
+                                <th class="text-end">Net Collected</th>
                             </tr>
                         </thead>
                         <tbody>
                             @if (!report.PaymentBreakdown.Any())
                             {
                                 <tr>
-                                    <td colspan="6" class="text-center py-4 text-muted fst-italic">No payment records found for the selected criteria.</td>
+                                    <td colspan="6" class="text-center py-4 small" style="color: var(--agres-text-muted);">No payment records found for the selected criteria.</td>
                                 </tr>
                             }
                             else
@@ -410,24 +398,27 @@
                                 @foreach (var p in report.PaymentBreakdown)
                                 {
                                     <tr>
-                                        <td class="px-4 fw-bold text-dark">@p.PaymentMethodName <span class="text-muted small">(@p.PaymentMethodCode)</span></td>
                                         <td>
-                                            <span class="badge @(p.IsCash ? "bg-success-subtle text-success" : "bg-primary-subtle text-primary")">
-                                                @(p.IsCash ? "Physical Cash" : "Non-Cash / Online")
+                                            <span class="fw-medium">@p.PaymentMethodName</span>
+                                            <span class="agres-mono small ms-1" style="color: var(--agres-text-muted);">(@p.PaymentMethodCode)</span>
+                                        </td>
+                                        <td>
+                                            <span class="agres-status @(p.IsCash ? "is-success" : "is-accent")">
+                                                @(p.IsCash ? "Physical Cash" : "Non-Cash")
                                             </span>
                                         </td>
-                                        <td class="text-center">@p.PaymentCount</td>
-                                        <td class="text-end">₱@p.GrossCollected.ToString("N2")</td>
-                                        <td class="text-end text-danger">-₱@p.RefundedAmount.ToString("N2")</td>
-                                        <td class="text-end px-4 fw-bold text-success">₱@p.NetCollected.ToString("N2")</td>
+                                        <td class="text-center"><span class="quantity-badge">@p.PaymentCount</span></td>
+                                        <td class="text-end agres-mono">@CurrencyFormat.Peso(p.GrossCollected)</td>
+                                        <td class="text-end agres-mono" style="color: var(--agres-danger);">@CurrencyFormat.DeductionPeso(p.RefundedAmount)</td>
+                                        <td class="text-end agres-mono fw-medium" style="color: var(--agres-success);">@CurrencyFormat.Peso(p.NetCollected)</td>
                                     </tr>
                                 }
-                                <tr class="table-light fw-bold border-top">
-                                    <td colspan="2" class="px-4">TOTAL</td>
-                                    <td class="text-center">@report.PaymentBreakdown.Sum(x => x.PaymentCount)</td>
-                                    <td class="text-end">₱@report.PaymentBreakdown.Sum(x => x.GrossCollected).ToString("N2")</td>
-                                    <td class="text-end text-danger">-₱@report.PaymentBreakdown.Sum(x => x.RefundedAmount).ToString("N2")</td>
-                                    <td class="text-end px-4 text-success">₱@report.PaymentBreakdown.Sum(x => x.NetCollected).ToString("N2")</td>
+                                <tr class="agres-total-row">
+                                    <td colspan="2">Total</td>
+                                    <td class="text-center agres-mono">@report.PaymentBreakdown.Sum(x => x.PaymentCount)</td>
+                                    <td class="text-end agres-mono">@CurrencyFormat.Peso(report.PaymentBreakdown.Sum(x => x.GrossCollected))</td>
+                                    <td class="text-end agres-mono" style="color: var(--agres-danger);">@CurrencyFormat.DeductionPeso(report.PaymentBreakdown.Sum(x => x.RefundedAmount))</td>
+                                    <td class="text-end agres-mono" style="color: var(--agres-success);">@CurrencyFormat.Peso(report.PaymentBreakdown.Sum(x => x.NetCollected))</td>
                                 </tr>
                             }
                         </tbody>
@@ -437,36 +428,36 @@
         }
         else if (activeViewTab == "SHIFTS")
         {
-            <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
-                <div class="card-header bg-white py-3 px-4 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div class="agres-table-card">
+                <div class="agres-table-card-header">
                     <div>
-                        <h5 class="fw-bold mb-0 text-dark">Shift Closing & Payment Method Reconciliation</h5>
-                        <small class="text-muted">Separates Opening Float & Cash Movements from Sales Revenue. Non-cash declarations are labeled <strong>Cashier-Declared (Not Provider-Verified)</strong>. Offsetting variances across methods are flagged explicitly.</small>
+                        <h2 class="agres-table-card-title">Shift Closing &amp; Payment Reconciliation</h2>
+                        <div class="small" style="color: var(--agres-text-muted);">Non-cash declarations are cashier-declared (not provider-verified)</div>
                     </div>
-                    <a href="/cash-movements" class="btn btn-outline-primary btn-sm rounded-3 fw-semibold">
-                        <i class="bi bi-box-arrow-up-right me-1"></i> Open Full Drawer & Closing Audit
+                    <a href="/cash-movements" class="btn btn-outline-secondary btn-sm">
+                        <i class="bi bi-box-arrow-up-right me-1"></i>Full Drawer Audit
                     </a>
                 </div>
                 <div class="table-responsive">
-                    <table class="table align-middle mb-0 small">
-                        <thead class="table-light text-uppercase fs-7 text-secondary">
+                    <table class="table agres-table align-middle mb-0 small" style="min-width: 1080px;">
+                        <thead>
                             <tr>
-                                <th class="py-3 px-3">Shift / Terminal</th>
-                                <th class="py-3">Cashier & Timestamps</th>
-                                <th class="py-3 text-end">Float / Net Drawer Mvmt</th>
-                                <th class="py-3 text-end">Expected Cash</th>
-                                <th class="py-3 text-end">Counted Cash (Denoms)</th>
-                                <th class="py-3 text-end">Cash Variance</th>
-                                <th class="py-3 text-end">Non-Cash Exp / Cashier-Declared</th>
-                                <th class="py-3 text-center">Per-Method Status</th>
-                                <th class="py-3 text-end px-3">Audit</th>
+                                <th>Shift / Terminal</th>
+                                <th>Cashier &amp; Timestamps</th>
+                                <th class="text-end">Float / Drawer Mvmt</th>
+                                <th class="text-end">Expected Cash</th>
+                                <th class="text-end">Counted Cash</th>
+                                <th class="text-end">Cash Variance</th>
+                                <th class="text-end">Non-Cash (Exp / Decl)</th>
+                                <th class="text-center">Status</th>
+                                <th class="text-end">Audit</th>
                             </tr>
                         </thead>
                         <tbody>
                             @if (!shiftsInScope.Any())
                             {
                                 <tr>
-                                    <td colspan="9" class="text-center py-4 text-muted fst-italic">No shifts found for the selected Branch / Outlet / Terminal and date range.</td>
+                                    <td colspan="9" class="text-center py-4 small" style="color: var(--agres-text-muted);">No shifts found for the selected criteria.</td>
                                 </tr>
                             }
                             else
@@ -475,76 +466,73 @@
                                 {
                                     decimal netDrawerMovements = s.TotalCashIn - s.TotalCashOut - s.TotalCashDrops;
                                     <tr>
-                                        <td class="px-3">
-                                            <div class="fw-bold text-dark">Shift #@s.ShiftId <span class="badge @(s.Status == "CLOSED" ? "bg-secondary" : "bg-success") ms-1">@s.Status</span></div>
-                                            <div class="text-muted">@s.BranchName → @s.OutletName</div>
-                                            <div>
-                                                <span class="badge bg-light text-dark border">@s.TerminalName (@s.TerminalCode)</span>
+                                        <td>
+                                            <div class="fw-medium">
+                                                <span class="agres-mono">Shift #@s.ShiftId</span>
+                                                <span class="agres-status @(s.Status == "CLOSED" ? "is-neutral" : "is-success") ms-1">@s.Status</span>
+                                            </div>
+                                            <div style="color: var(--agres-text-secondary);">@s.BranchName &rarr; @s.OutletName</div>
+                                            <div class="agres-mono" style="color: var(--agres-text-muted);">
+                                                @s.TerminalName (@s.TerminalCode)
                                                 @if (s.RecountHistory.Count > 0)
                                                 {
-                                                    <span class="badge bg-info-subtle text-info border ms-1">@s.RecountHistory.Count Recount(s)</span>
+                                                    <span class="agres-status is-accent ms-1">@s.RecountHistory.Count recount</span>
                                                 }
                                             </div>
                                         </td>
                                         <td>
-                                            <div class="fw-semibold text-dark">@s.CashierId</div>
-                                            <div class="text-muted">Open: @POS.Shared.Services.BusinessDayClock.FormatManila(s.OpenedAt, "yyyy-MM-dd hh:mm tt")</div>
-                                            <div class="text-muted">Close: @POS.Shared.Services.BusinessDayClock.FormatManila(s.ClosedAt, "yyyy-MM-dd hh:mm tt", "Active")</div>
+                                            <div class="fw-medium">@s.CashierId</div>
+                                            <div class="agres-mono" style="color: var(--agres-text-muted);">Open: @POS.Shared.Services.BusinessDayClock.FormatManila(s.OpenedAt, "yyyy-MM-dd hh:mm tt")</div>
+                                            <div class="agres-mono" style="color: var(--agres-text-muted);">Close: @POS.Shared.Services.BusinessDayClock.FormatManila(s.ClosedAt, "yyyy-MM-dd hh:mm tt", "Active")</div>
                                         </td>
-                                        <td class="text-end">
-                                            <div>Float: ₱@s.OpeningFloat.ToString("N2")</div>
-                                            <div class="text-muted">Mvmt: @(netDrawerMovements >= 0 ? "+" : "")₱@netDrawerMovements.ToString("N2")</div>
+                                        <td class="text-end agres-mono">
+                                            <div>Float: @CurrencyFormat.Peso(s.OpeningFloat)</div>
+                                            <div style="color: var(--agres-text-muted);">Mvmt: @CurrencyFormat.SignedPeso(netDrawerMovements)</div>
                                         </td>
-                                        <td class="text-end fw-semibold">₱@s.ExpectedBalance.ToString("N2")</td>
-                                        <td class="text-end">
+                                        <td class="text-end agres-mono fw-medium">@CurrencyFormat.Peso(s.ExpectedBalance)</td>
+                                        <td class="text-end agres-mono">
                                             @if (s.ActualCountedBalance.HasValue)
                                             {
-                                                <div class="fw-bold">₱@s.ActualCountedBalance.Value.ToString("N2")</div>
-                                                @if (s.HasRecordedDenominations)
-                                                {
-                                                    <span class="badge bg-success-subtle text-success">Denoms Recorded</span>
-                                                }
-                                                else
-                                                {
-                                                    <span class="badge bg-warning-subtle text-dark border">Denoms: Not Recorded</span>
-                                                }
-                                            }
-                                            else
-                                            {
-                                                <span class="text-muted">—</span>
-                                            }
-                                        </td>
-                                        <td class="text-end">
-                                            @if (s.Discrepancy.HasValue)
-                                            {
-                                                <span class="fw-bold @(s.Discrepancy.Value == 0m ? "text-success" : (s.Discrepancy.Value < 0m ? "text-danger" : "text-warning"))">
-                                                    @(s.Discrepancy.Value > 0m ? "+" : "")₱@s.Discrepancy.Value.ToString("N2")
+                                                <div class="fw-medium">@CurrencyFormat.Peso(s.ActualCountedBalance.Value)</div>
+                                                <span class="agres-status @(s.HasRecordedDenominations ? "is-success" : "is-warning")">
+                                                    @(s.HasRecordedDenominations ? "Denoms recorded" : "No denoms")
                                                 </span>
                                             }
                                             else
                                             {
-                                                <span class="text-muted">—</span>
+                                                <span style="color: var(--agres-text-muted);">—</span>
                                             }
                                         </td>
-                                        <td class="text-end">
-                                            <div>Exp: ₱@s.TotalNonCashExpected.ToString("N2")</div>
-                                            <div class="fw-semibold">Decl: ₱@s.TotalNonCashDeclared.ToString("N2")</div>
-                                            <small class="text-muted">Cashier-Declared</small>
+                                        <td class="text-end agres-mono fw-medium">
+                                            @if (s.Discrepancy.HasValue)
+                                            {
+                                                <span style="color: @(s.Discrepancy.Value == 0m ? "var(--agres-success)" : (s.Discrepancy.Value < 0m ? "var(--agres-danger)" : "var(--agres-warning)"));">
+                                                    @CurrencyFormat.SignedPeso(s.Discrepancy.Value)
+                                                </span>
+                                            }
+                                            else
+                                            {
+                                                <span style="color: var(--agres-text-muted);">—</span>
+                                            }
+                                        </td>
+                                        <td class="text-end agres-mono">
+                                            <div>Exp: @CurrencyFormat.Peso(s.TotalNonCashExpected)</div>
+                                            <div class="fw-medium">Decl: @CurrencyFormat.Peso(s.TotalNonCashDeclared)</div>
                                         </td>
                                         <td class="text-center">
-                                            <span class="badge @(s.OverallReconciliationStatus == "BALANCED" ? "bg-success-subtle text-success" : s.OverallReconciliationStatus == "NOT RECONCILED" ? "bg-secondary-subtle text-secondary" : "bg-danger-subtle text-danger")">
+                                            <span class="agres-status @(s.OverallReconciliationStatus == "BALANCED" ? "is-success" : s.OverallReconciliationStatus == "NOT RECONCILED" ? "is-neutral" : "is-danger")">
                                                 @s.OverallReconciliationStatus
                                             </span>
                                             @foreach (var pm in s.PaymentReconciliations.Where(r => r.Variance != 0m))
                                             {
-                                                <div class="small text-danger mt-1">
-                                                    @pm.PaymentMethodCode: @(pm.Variance > 0m ? "+" : "")₱@pm.Variance.ToString("N2") (@pm.Status)
+                                                <div class="small agres-mono mt-1" style="color: var(--agres-danger);">
+                                                    @pm.PaymentMethodCode: @CurrencyFormat.SignedPeso(pm.Variance)
                                                 </div>
                                             }
                                         </td>
-                                        <td class="text-end px-3">
-                                            <button class="btn btn-sm btn-outline-dark rounded-3" @onclick="() => selectedShift = s">
-                                                <i class="bi bi-eye me-1"></i> Inspect
+                                        <td class="text-end">
+                                            <button type="button" class="btn btn-sm btn-outline-secondary text-nowrap" @onclick="() => selectedShift = s">
+                                                <i class="bi bi-eye me-1"></i>Inspect
                                             </button>
                                         </td>
                                     </tr>
@@ -557,201 +545,198 @@
         }
         else if (activeViewTab == "TOP_PRODUCTS")
         {
-            <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-4">
-                <div class="card-header bg-white py-3 px-4 border-bottom d-flex justify-content-between align-items-center">
-                    <div>
-                        <h5 class="fw-bold mb-0 text-dark">Top Selling Products per Category</h5>
-                        <small class="text-muted">Ranked by units sold and revenue within each product category</small>
-                    </div>
-                    <span class="badge bg-primary-subtle text-primary border">@report.CategoryTopProducts.Count Categories</span>
+            @if (report.CategoryTopProducts.Count == 0)
+            {
+                <div class="agres-empty-state">
+                    <i class="bi bi-box-seam"></i>
+                    <h5>No product sales found</h5>
+                    <p>No product sales were recorded for this period.</p>
                 </div>
-                <div class="card-body p-4 bg-light">
-                    @if (report.CategoryTopProducts.Count == 0)
+            }
+            else
+            {
+                <div class="row g-3">
+                    @foreach (var cat in report.CategoryTopProducts)
                     {
-                        <div class="text-center py-4 text-muted">
-                            <i class="bi bi-box-seam fs-2 d-block mb-2 text-muted"></i>
-                            No product sales found for this period.
-                        </div>
-                    }
-                    else
-                    {
-                        <div class="row g-4">
-                            @foreach (var cat in report.CategoryTopProducts)
-                            {
-                                <div class="col-lg-6">
-                                    <div class="card border-0 shadow-sm rounded-4 h-100 bg-white">
-                                        <div class="card-header bg-white py-3 px-4 border-bottom d-flex justify-content-between align-items-center">
-                                            <div class="d-flex align-items-center gap-2">
-                                                <span class="rounded-circle d-inline-block" style="width: 14px; height: 14px; background-color: @(string.IsNullOrEmpty(cat.CategoryColorHex) ? "#3b82f6" : cat.CategoryColorHex);"></span>
-                                                <h6 class="fw-bold mb-0 text-dark">@cat.CategoryName</h6>
-                                            </div>
-                                            <span class="badge bg-light text-dark border">@cat.TopProducts.Count items</span>
-                                        </div>
-                                        <div class="table-responsive">
-                                            <table class="table table-sm table-hover align-middle mb-0">
-                                                <thead class="table-light fs-7 text-uppercase text-secondary">
-                                                    <tr>
-                                                        <th class="ps-3" style="width: 50px;">Rank</th>
-                                                        <th>Product</th>
-                                                        <th class="text-center">Qty Sold</th>
-                                                        <th class="text-end pe-3">Revenue</th>
-                                                    </tr>
-                                                </thead>
-                                                <tbody>
-                                                    @{ int rank = 1; }
-                                                    @foreach (var prod in cat.TopProducts)
-                                                    {
-                                                        <tr>
-                                                            <td class="ps-3">
-                                                                <span class="badge @(rank == 1 ? "bg-warning text-dark" : rank == 2 ? "bg-secondary text-white" : rank == 3 ? "bg-dark text-white" : "bg-light text-muted border") rounded-pill">
-                                                                    #@rank
-                                                                </span>
-                                                            </td>
-                                                            <td>
-                                                                <div class="fw-semibold text-dark">@prod.ProductName</div>
-                                                                @if (!string.IsNullOrEmpty(prod.ProductShortCode))
-                                                                {
-                                                                    <small class="text-muted font-monospace">@prod.ProductShortCode</small>
-                                                                }
-                                                            </td>
-                                                            <td class="text-center font-monospace fw-bold">@prod.QuantitySold.ToString("0.###")</td>
-                                                            <td class="text-end pe-3 font-monospace fw-bold text-success">₱@prod.TotalRevenue.ToString("N2")</td>
-                                                        </tr>
-                                                        rank++;
-                                                    }
-                                                </tbody>
-                                            </table>
-                                        </div>
+                        <div class="col-lg-6">
+                            <div class="agres-table-card h-100">
+                                <div class="agres-table-card-header">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <span class="rounded-circle d-inline-block" style="width: 8px; height: 8px; background-color: @(string.IsNullOrEmpty(cat.CategoryColorHex) ? "#2563eb" : cat.CategoryColorHex);"></span>
+                                        <h3 class="agres-table-card-title">@cat.CategoryName</h3>
                                     </div>
+                                    <span class="agres-mono small" style="color: var(--agres-text-muted);">@cat.TopProducts.Count items</span>
                                 </div>
-                            }
+                                <div class="table-responsive">
+                                    <table class="table agres-table align-middle mb-0">
+                                        <thead>
+                                            <tr>
+                                                <th style="width: 52px;">Rank</th>
+                                                <th>Product</th>
+                                                <th class="text-end" style="width: 88px;">Units</th>
+                                                <th class="text-end" style="width: 130px;">Revenue</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @{ int rank = 1; }
+                                            @foreach (var prod in cat.TopProducts)
+                                            {
+                                                <tr>
+                                                    <td class="agres-mono" style="color: @(rank == 1 ? "var(--agres-accent)" : "var(--agres-text-muted)"); font-weight: @(rank == 1 ? "600" : "400");">@rank</td>
+                                                    <td>
+                                                        <div class="fw-medium">@prod.ProductName</div>
+                                                        @if (!string.IsNullOrEmpty(prod.ProductShortCode))
+                                                        {
+                                                            <div class="agres-mono small" style="color: var(--agres-text-muted);">@prod.ProductShortCode</div>
+                                                        }
+                                                    </td>
+                                                    <td class="text-end agres-mono">@prod.QuantitySold.ToString("0.###")</td>
+                                                    <td class="text-end agres-mono fw-medium">@CurrencyFormat.Peso(prod.TotalRevenue)</td>
+                                                </tr>
+                                                rank++;
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
                         </div>
                     }
                 </div>
-            </div>
+            }
         }
     }
 </div>
 
 @if (selectedShift != null)
 {
-    <div class="modal fade show d-block" tabindex="-1" style="background: rgba(15,23,42,0.55);">
-        <div class="modal-dialog modal-xl modal-dialog-scrollable">
-            <div class="modal-content rounded-4 border-0 shadow-lg">
-                <div class="modal-header bg-dark text-white py-3 px-4">
+    <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
                     <div>
-                        <h5 class="modal-title fw-bold mb-0">Shift #@selectedShift.ShiftId Closing Reconciliation & Audit</h5>
-                        <small class="text-white-50">@selectedShift.BranchName → @selectedShift.OutletName → @selectedShift.TerminalName (@selectedShift.TerminalCode) • Cashier: @selectedShift.CashierId</small>
+                        <h5 class="modal-title mb-0">Shift <span class="agres-mono">#@selectedShift.ShiftId</span> Reconciliation &amp; Audit</h5>
+                        <div class="small" style="color: var(--agres-text-muted);">@selectedShift.BranchName &rarr; @selectedShift.OutletName &rarr; @selectedShift.TerminalName (@selectedShift.TerminalCode) &middot; Cashier: @selectedShift.CashierId</div>
                     </div>
-                    <button type="button" class="btn-close btn-close-white" @onclick="() => selectedShift = null"></button>
+                    <button type="button" class="btn-close shadow-none" @onclick="() => selectedShift = null" aria-label="Close"></button>
                 </div>
-                <div class="modal-body p-4">
+                <div class="modal-body">
                     <div class="row g-3 mb-4">
                         <div class="col-md-4">
-                            <div class="border rounded-3 p-3 bg-light h-100">
-                                <h6 class="fw-bold text-uppercase small text-secondary mb-2">1. Shift Sales Revenue (Excl. Float)</h6>
-                                <div class="d-flex justify-content-between small mb-1"><span>Cash Net Sales:</span><strong>₱@((selectedShift.TotalCashSales - selectedShift.TotalCashRefunds).ToString("N2"))</strong></div>
-                                <div class="d-flex justify-content-between small mb-1"><span>Non-Cash Expected Net Sales:</span><strong>₱@selectedShift.TotalNonCashExpected.ToString("N2")</strong></div>
+                            <div class="card p-3 h-100">
+                                <h6 class="fw-semibold small mb-2">Shift Sales Revenue (Excl. Float)</h6>
+                                <div class="d-flex justify-content-between small mb-1">
+                                    <span style="color: var(--agres-text-secondary);">Cash Net Sales</span>
+                                    <span class="agres-mono fw-medium">@CurrencyFormat.Peso(selectedShift.TotalCashSales - selectedShift.TotalCashRefunds)</span>
+                                </div>
+                                <div class="d-flex justify-content-between small mb-1">
+                                    <span style="color: var(--agres-text-secondary);">Non-Cash Expected</span>
+                                    <span class="agres-mono fw-medium">@CurrencyFormat.Peso(selectedShift.TotalNonCashExpected)</span>
+                                </div>
                                 <hr class="my-2" />
-                                <div class="d-flex justify-content-between fw-bold text-success"><span>Total Shift Net Sales:</span><span>₱@selectedShift.TotalNetSales.ToString("N2")</span></div>
+                                <div class="d-flex justify-content-between fw-semibold small" style="color: var(--agres-success);">
+                                    <span>Total Shift Net Sales</span>
+                                    <span class="agres-mono">@CurrencyFormat.Peso(selectedShift.TotalNetSales)</span>
+                                </div>
                             </div>
                         </div>
                         <div class="col-md-4">
-                            <div class="border rounded-3 p-3 bg-light h-100">
-                                <h6 class="fw-bold text-uppercase small text-secondary mb-2">2. Physical Cash Drawer Ledger</h6>
-                                <div class="d-flex justify-content-between small mb-1"><span>Opening Float:</span><strong>₱@selectedShift.OpeningFloat.ToString("N2")</strong></div>
-                                <div class="d-flex justify-content-between small mb-1"><span>Cash Sales (Net of Change):</span><span>+₱@selectedShift.TotalCashSales.ToString("N2")</span></div>
-                                <div class="d-flex justify-content-between small mb-1"><span>Cash Refunds:</span><span class="text-danger">-₱@selectedShift.TotalCashRefunds.ToString("N2")</span></div>
-                                <div class="d-flex justify-content-between small mb-1"><span>Paid-In:</span><span>+₱@selectedShift.TotalCashIn.ToString("N2")</span></div>
-                                <div class="d-flex justify-content-between small mb-1"><span>Paid-Out (incl. Petty Cash ₱@selectedShift.TotalPettyCashOut.ToString("N2")):</span><span class="text-danger">-₱@selectedShift.TotalCashOut.ToString("N2")</span></div>
-                                <div class="d-flex justify-content-between small mb-1"><span>Cash Drops:</span><span class="text-danger">-₱@selectedShift.TotalCashDrops.ToString("N2")</span></div>
+                            <div class="card p-3 h-100">
+                                <h6 class="fw-semibold small mb-2">Physical Cash Drawer Ledger</h6>
+                                <div class="d-flex justify-content-between small mb-1"><span style="color: var(--agres-text-secondary);">Opening Float</span><span class="agres-mono fw-medium">@CurrencyFormat.Peso(selectedShift.OpeningFloat)</span></div>
+                                <div class="d-flex justify-content-between small mb-1"><span style="color: var(--agres-text-secondary);">Cash Sales</span><span class="agres-mono">@CurrencyFormat.SignedPeso(selectedShift.TotalCashSales)</span></div>
+                                <div class="d-flex justify-content-between small mb-1"><span style="color: var(--agres-text-secondary);">Cash Refunds</span><span class="agres-mono" style="color: var(--agres-danger);">@CurrencyFormat.DeductionPeso(selectedShift.TotalCashRefunds)</span></div>
+                                <div class="d-flex justify-content-between small mb-1"><span style="color: var(--agres-text-secondary);">Paid-In</span><span class="agres-mono">@CurrencyFormat.SignedPeso(selectedShift.TotalCashIn)</span></div>
+                                <div class="d-flex justify-content-between small mb-1"><span style="color: var(--agres-text-secondary);">Paid-Out (Petty @CurrencyFormat.Peso(selectedShift.TotalPettyCashOut))</span><span class="agres-mono" style="color: var(--agres-danger);">@CurrencyFormat.DeductionPeso(selectedShift.TotalCashOut)</span></div>
+                                <div class="d-flex justify-content-between small mb-1"><span style="color: var(--agres-text-secondary);">Cash Drops</span><span class="agres-mono" style="color: var(--agres-danger);">@CurrencyFormat.DeductionPeso(selectedShift.TotalCashDrops)</span></div>
                                 <hr class="my-2" />
-                                <div class="d-flex justify-content-between fw-bold"><span>Expected Drawer Cash:</span><span>₱@selectedShift.ExpectedBalance.ToString("N2")</span></div>
+                                <div class="d-flex justify-content-between fw-semibold small"><span>Expected Drawer Cash</span><span class="agres-mono">@CurrencyFormat.Peso(selectedShift.ExpectedBalance)</span></div>
                             </div>
                         </div>
                         <div class="col-md-4">
-                            <div class="border rounded-3 p-3 bg-light h-100">
-                                <h6 class="fw-bold text-uppercase small text-secondary mb-2">3. Timestamps & Closing Notes</h6>
-                                <div class="small mb-1"><strong>Opened:</strong> @POS.Shared.Services.BusinessDayClock.FormatManila(selectedShift.OpenedAt, "yyyy-MM-dd hh:mm:ss tt")</div>
-                                <div class="small mb-1"><strong>Closed:</strong> @POS.Shared.Services.BusinessDayClock.FormatManila(selectedShift.ClosedAt, "yyyy-MM-dd hh:mm:ss tt", "Open")</div>
-                                <div class="small mb-1"><strong>Overall Status:</strong> <span class="badge @(selectedShift.OverallReconciliationStatus == "BALANCED" ? "bg-success" : selectedShift.OverallReconciliationStatus == "NOT RECONCILED" ? "bg-secondary" : "bg-danger")">@selectedShift.OverallReconciliationStatus</span></div>
-                                <div class="small mt-2"><strong>Notes:</strong> @(string.IsNullOrWhiteSpace(selectedShift.Notes) ? "None" : selectedShift.Notes)</div>
+                            <div class="card p-3 h-100">
+                                <h6 class="fw-semibold small mb-2">Timestamps &amp; Notes</h6>
+                                <div class="small mb-1"><span style="color: var(--agres-text-secondary);">Opened:</span> <span class="agres-mono">@POS.Shared.Services.BusinessDayClock.FormatManila(selectedShift.OpenedAt, "yyyy-MM-dd hh:mm:ss tt")</span></div>
+                                <div class="small mb-1"><span style="color: var(--agres-text-secondary);">Closed:</span> <span class="agres-mono">@POS.Shared.Services.BusinessDayClock.FormatManila(selectedShift.ClosedAt, "yyyy-MM-dd hh:mm:ss tt", "Open")</span></div>
+                                <div class="small mb-1">
+                                    <span style="color: var(--agres-text-secondary);">Status:</span>
+                                    <span class="agres-status @(selectedShift.OverallReconciliationStatus == "BALANCED" ? "is-success" : selectedShift.OverallReconciliationStatus == "NOT RECONCILED" ? "is-neutral" : "is-danger") ms-1">@selectedShift.OverallReconciliationStatus</span>
+                                </div>
+                                <div class="small mt-2"><span style="color: var(--agres-text-secondary);">Notes:</span> @(string.IsNullOrWhiteSpace(selectedShift.Notes) ? "None" : selectedShift.Notes)</div>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Per-Method Reconciliation -->
-                    <h6 class="fw-bold text-dark mb-2">Per-Payment-Method Reconciliation (Individual Shortages/Overages Never Hidden)</h6>
-                    <div class="table-responsive mb-4">
-                        <table class="table table-sm table-bordered align-middle mb-0">
-                            <thead class="table-light small text-uppercase">
-                                <tr>
-                                    <th>Method</th>
-                                    <th>Verification Basis</th>
-                                    <th class="text-end">Gross</th>
-                                    <th class="text-end">Refunds</th>
-                                    <th class="text-end">Expected</th>
-                                    <th class="text-end">Counted / Cashier-Declared</th>
-                                    <th class="text-end">Variance</th>
-                                    <th class="text-center">Status</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (var r in selectedShift.PaymentReconciliations)
-                                {
+                    <h6 class="fw-semibold mb-2">Per-Payment-Method Reconciliation</h6>
+                    <div class="agres-table-card mb-4">
+                        <div class="table-responsive">
+                            <table class="table agres-table align-middle mb-0 small">
+                                <thead>
                                     <tr>
-                                        <td class="fw-bold">@r.PaymentMethodName (@r.PaymentMethodCode)</td>
-                                        <td>
-                                            <span class="badge @(r.IsCash ? "bg-dark-subtle text-dark" : "bg-warning-subtle text-dark border")">
-                                                @r.DeclarationSourceLabel
-                                            </span>
-                                        </td>
-                                        <td class="text-end">₱@r.GrossSalesAmount.ToString("N2")</td>
-                                        <td class="text-end text-danger">-₱@r.RefundAmount.ToString("N2")</td>
-                                        <td class="text-end fw-semibold">₱@r.ExpectedAmount.ToString("N2")</td>
-                                        <td class="text-end fw-bold">₱@r.DeclaredAmount.ToString("N2")</td>
-                                        <td class="text-end fw-bold @(r.Variance == 0m ? "text-success" : (r.Variance < 0m ? "text-danger" : "text-warning"))">
-                                            @(r.Variance > 0m ? "+" : "")₱@r.Variance.ToString("N2")
-                                        </td>
-                                        <td class="text-center">
-                                            <span class="badge @(r.Status == "BALANCED" ? "bg-success" : (r.Status == "SHORT" ? "bg-danger" : "bg-warning text-dark"))">@r.Status</span>
-                                        </td>
+                                        <th>Method</th>
+                                        <th>Verification Basis</th>
+                                        <th class="text-end">Gross</th>
+                                        <th class="text-end">Refunds</th>
+                                        <th class="text-end">Expected</th>
+                                        <th class="text-end">Counted / Declared</th>
+                                        <th class="text-end">Variance</th>
+                                        <th class="text-center">Status</th>
                                     </tr>
-                                }
-                            </tbody>
-                        </table>
+                                </thead>
+                                <tbody>
+                                    @foreach (var r in selectedShift.PaymentReconciliations)
+                                    {
+                                        <tr>
+                                            <td class="fw-medium">@r.PaymentMethodName <span class="agres-mono" style="color: var(--agres-text-muted);">(@r.PaymentMethodCode)</span></td>
+                                            <td>
+                                                <span class="agres-status @(r.IsCash ? "is-neutral" : "is-warning")">@r.DeclarationSourceLabel</span>
+                                            </td>
+                                            <td class="text-end agres-mono">@CurrencyFormat.Peso(r.GrossSalesAmount)</td>
+                                            <td class="text-end agres-mono" style="color: var(--agres-danger);">@CurrencyFormat.DeductionPeso(r.RefundAmount)</td>
+                                            <td class="text-end agres-mono fw-medium">@CurrencyFormat.Peso(r.ExpectedAmount)</td>
+                                            <td class="text-end agres-mono fw-medium">@CurrencyFormat.Peso(r.DeclaredAmount)</td>
+                                            <td class="text-end agres-mono fw-medium" style="color: @(r.Variance == 0m ? "var(--agres-success)" : (r.Variance < 0m ? "var(--agres-danger)" : "var(--agres-warning)"));">
+                                                @CurrencyFormat.SignedPeso(r.Variance)
+                                            </td>
+                                            <td class="text-center">
+                                                <span class="agres-status @(r.Status == "BALANCED" ? "is-success" : (r.Status == "SHORT" ? "is-danger" : "is-warning"))">@r.Status</span>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
 
                     <!-- Denomination Breakdown -->
-                    <h6 class="fw-bold text-dark mb-2">Physical Cash Denomination Count</h6>
+                    <h6 class="fw-semibold text-dark mb-2">Physical Cash Denomination Count</h6>
                     @if (!selectedShift.HasRecordedDenominations)
                     {
-                        <div class="alert alert-warning py-2 px-3 small mb-4">
-                            <i class="bi bi-exclamation-triangle-fill me-1"></i>
-                            <strong>Denomination Breakdown: Not Recorded.</strong> This historical or legacy shift closing recorded a total counted cash balance of <strong>₱@((selectedShift.ActualCountedBalance ?? 0m).ToString("N2"))</strong> without denomination-level quantities. Zero denomination quantities are not assumed.
+                        <div class="agres-notice agres-notice-warning mb-4">
+                            <i class="bi bi-exclamation-triangle me-1"></i>
+                            <strong>Denomination Breakdown: Not Recorded.</strong> This historical or legacy shift closing recorded a total counted cash balance of <strong class="agres-mono">@CurrencyFormat.Peso(selectedShift.ActualCountedBalance ?? 0m)</strong> without denomination-level quantities. Zero denomination quantities are not assumed.
                         </div>
                     }
                     else
                     {
                         <div class="row g-3 mb-4">
                             <div class="col-md-6">
-                                <table class="table table-sm table-bordered mb-0 small">
-                                    <thead class="table-light"><tr><th>Coins</th><th class="text-center">Qty</th><th class="text-end">Subtotal</th></tr></thead>
+                                <table class="table agres-table table-bordered mb-0 small">
+                                    <thead><tr><th>Coins</th><th class="text-center">Qty</th><th class="text-end">Subtotal</th></tr></thead>
                                     <tbody>
                                         @foreach (var c in selectedShift.Denominations.Where(d => d.Type == "COIN"))
                                         {
-                                            <tr><td>@c.Label</td><td class="text-center">@c.Quantity</td><td class="text-end">₱@c.Subtotal.ToString("N2")</td></tr>
+                                            <tr><td>@c.Label</td><td class="text-center agres-mono">@c.Quantity</td><td class="text-end agres-mono">@CurrencyFormat.Peso(c.Subtotal)</td></tr>
                                         }
                                     </tbody>
                                 </table>
                             </div>
                             <div class="col-md-6">
-                                <table class="table table-sm table-bordered mb-0 small">
-                                    <thead class="table-light"><tr><th>Bills</th><th class="text-center">Qty</th><th class="text-end">Subtotal</th></tr></thead>
+                                <table class="table agres-table table-bordered mb-0 small">
+                                    <thead><tr><th>Bills</th><th class="text-center">Qty</th><th class="text-end">Subtotal</th></tr></thead>
                                     <tbody>
                                         @foreach (var b in selectedShift.Denominations.Where(d => d.Type == "BILL"))
                                         {
-                                            <tr><td>@b.Label</td><td class="text-center">@b.Quantity</td><td class="text-end">₱@b.Subtotal.ToString("N2")</td></tr>
+                                            <tr><td>@b.Label</td><td class="text-center agres-mono">@b.Quantity</td><td class="text-end agres-mono">@CurrencyFormat.Peso(b.Subtotal)</td></tr>
                                         }
                                     </tbody>
                                 </table>
@@ -762,21 +747,21 @@
                     <!-- Original Declaration & Recount History -->
                     @if (selectedShift.OriginalDeclaration != null || selectedShift.RecountHistory.Count > 0)
                     {
-                        <h6 class="fw-bold text-dark mb-2">Original Cashier Declaration & Supervisor Recount History</h6>
+                        <h6 class="fw-semibold text-dark mb-2">Original Cashier Declaration &amp; Supervisor Recount History</h6>
                         @if (selectedShift.OriginalDeclaration != null)
                         {
-                            <div class="border rounded-3 p-3 bg-light mb-3 small">
-                                <strong>Original Cashier Blind Declaration (@POS.Shared.Services.BusinessDayClock.FormatManila(selectedShift.OriginalDeclaration.SubmittedAt, "yyyy-MM-dd hh:mm:ss tt")):</strong>
-                                Counted Cash: <strong>₱@selectedShift.OriginalDeclaration.TotalCountedCash.ToString("N2")</strong> •
-                                Cashier-Declared Non-Cash Total: <strong>₱@selectedShift.OriginalDeclaration.TotalNonCashDeclared.ToString("N2")</strong> •
+                            <div class="border rounded p-3 bg-light mb-3 small">
+                                <strong>Original Cashier Blind Declaration (<span class="agres-mono">@POS.Shared.Services.BusinessDayClock.FormatManila(selectedShift.OriginalDeclaration.SubmittedAt, "yyyy-MM-dd hh:mm:ss tt")</span>):</strong>
+                                Counted Cash: <strong class="agres-mono">@CurrencyFormat.Peso(selectedShift.OriginalDeclaration.TotalCountedCash)</strong> &middot;
+                                Cashier-Declared Non-Cash Total: <strong class="agres-mono">@CurrencyFormat.Peso(selectedShift.OriginalDeclaration.TotalNonCashDeclared)</strong> &middot;
                                 Denominations: <strong>@(selectedShift.OriginalDeclaration.HasRecordedDenominations ? "Recorded" : "Not Recorded")</strong>
                             </div>
                         }
                         @if (selectedShift.RecountHistory.Count > 0)
                         {
                             <div class="table-responsive">
-                                <table class="table table-sm table-bordered small mb-0">
-                                    <thead class="table-light">
+                                <table class="table agres-table table-bordered small mb-0">
+                                    <thead>
                                         <tr>
                                             <th>Recount #</th>
                                             <th>Supervisor</th>
@@ -791,14 +776,14 @@
                                         @foreach (var rc in selectedShift.RecountHistory)
                                         {
                                             <tr>
-                                                <td>#@rc.RecountNumber</td>
+                                                <td class="agres-mono">#@rc.RecountNumber</td>
                                                 <td class="fw-semibold">@rc.CorrectedBy</td>
-                                                <td>@POS.Shared.Services.BusinessDayClock.FormatManila(rc.CorrectedAt, "yyyy-MM-dd hh:mm tt")</td>
+                                                <td class="agres-mono">@POS.Shared.Services.BusinessDayClock.FormatManila(rc.CorrectedAt, "yyyy-MM-dd hh:mm tt")</td>
                                                 <td>@rc.Reason</td>
-                                                <td class="text-end">₱@rc.OriginalCountedCash.ToString("N2")</td>
-                                                <td class="text-end fw-bold">₱@rc.RevisedCountedCash.ToString("N2")</td>
-                                                <td class="text-end fw-bold @(rc.RevisedCashVariance == 0m ? "text-success" : "text-danger")">
-                                                    @(rc.RevisedCashVariance > 0m ? "+" : "")₱@rc.RevisedCashVariance.ToString("N2")
+                                                <td class="text-end agres-mono">@CurrencyFormat.Peso(rc.OriginalCountedCash)</td>
+                                                <td class="text-end fw-semibold agres-mono">@CurrencyFormat.Peso(rc.RevisedCountedCash)</td>
+                                                <td class="text-end fw-semibold agres-mono @(rc.RevisedCashVariance == 0m ? "text-success" : "text-danger")">
+                                                    @CurrencyFormat.SignedPeso(rc.RevisedCashVariance)
                                                 </td>
                                             </tr>
                                         }
@@ -808,8 +793,8 @@
                         }
                     }
                 </div>
-                <div class="modal-footer bg-light">
-                    <button class="btn btn-secondary rounded-3" @onclick="() => selectedShift = null">Close</button>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" @onclick="() => selectedShift = null">Close</button>
                 </div>
             </div>
         </div>

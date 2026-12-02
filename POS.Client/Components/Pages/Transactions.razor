@@ -20,24 +20,25 @@
 
 @if (!Session.IsAuthenticated)
 {
-    <div class="p-4 text-center text-muted">
-        <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
-        Redirecting to login...
+    <div class="pos-loading-screen">
+        <div class="spinner-border spinner-border-sm text-primary" role="status"></div>
+        <span>Redirecting to login…</span>
     </div>
 }
 else if (!Session.CanViewTransactionHistory)
 {
-    <div class="p-4">
-        <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-3 rounded-4 p-4" role="alert">
+    <div class="pos-panel-card p-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3" role="alert">
             <div>
-                <h5 class="fw-bold mb-1"><i class="bi bi-shield-lock-fill me-2"></i>Access Restricted</h5>
-                <div class="small">Transaction History is restricted to authorized supervisory roles (Admin, Manager, or Senior Cashier).</div>
+                <h5 class="mb-1"><i class="bi bi-shield-lock me-2 text-warning"></i>Access restricted</h5>
+                <div class="small text-secondary">Transaction history is restricted to authorized supervisory roles (Admin, Manager, or Senior Cashier).</div>
             </div>
             <div class="d-flex gap-2">
-                <button type="button" class="btn btn-primary fw-bold rounded-3 px-4 py-2" @onclick='() => Navigation.NavigateTo("/new-sale", replace: true)'>
-                    <i class="bi bi-cart-fill me-1"></i> Go to New Sale
+                <button type="button" class="btn btn-primary" @onclick='() => Navigation.NavigateTo("/new-sale", replace: true)'>
+                    <i class="bi bi-cart"></i>
+                    <span>Go to new sale</span>
                 </button>
-                <button type="button" class="btn btn-outline-dark fw-semibold rounded-3 px-3 py-2" @onclick='() => Navigation.NavigateTo("/", replace: true)'>
+                <button type="button" class="btn btn-outline-secondary" @onclick='() => Navigation.NavigateTo("/", replace: true)'>
                     Dashboard
                 </button>
             </div>
@@ -46,409 +47,402 @@ else if (!Session.CanViewTransactionHistory)
 }
 else
 {
-    <div class="transaction-page p-4">
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
-            <div>
-                <h3 class="fw-bold text-dark mb-1">
-                    @if (activeMode == "reprint")
-                    {
-                        <i class="bi bi-printer-fill text-primary me-2"></i><span>Reprint Receipt</span>
-                    }
-                    else if (activeMode == "void")
-                    {
-                        <i class="bi bi-x-circle-fill text-danger me-2"></i><span>Void Transaction</span>
-                    }
-                    else
-                    {
-                        <i class="bi bi-receipt text-info me-2"></i><span>Transaction History</span>
-                    }
-                </h3>
-                <p class="text-secondary small mb-0">
-                    Sales since @currentBusinessDayStartLocal.ToString("MMM dd, yyyy 04:00 tt") for Terminal #@(Session.Terminal?.TerminalId.ToString() ?? "—") (@(Session.Terminal?.TerminalName ?? "Terminal"))
-                    @if (isOfflineMode)
-                    {
-                        <span class="badge bg-warning text-dark px-2 py-1 ms-2"><i class="bi bi-wifi-off me-1"></i> Offline Mode (Local)</span>
-                    }
-                </p>
-                @if (!string.IsNullOrEmpty(loadError))
+    <div class="transaction-page">
+        <PosPageHeader Title="@(activeMode == "reprint" ? "Reprint receipt" : activeMode == "void" ? "Void transaction" : "Transaction history")">
+            <BadgeContent>
+                @if (isOfflineMode)
                 {
-                    <div class="alert alert-warning py-2 px-3 mt-2 mb-0 small" role="alert">@loadError</div>
+                    <span class="pos-status-pill is-offline">
+                        <span class="pos-status-dot"></span>
+                        <span>Offline (local)</span>
+                    </span>
                 }
-            </div>
-            <div class="d-flex flex-wrap align-items-center gap-2">
-                <div class="btn-group" role="group" aria-label="Transaction Workspace Mode">
-                    <button type="button" class="btn btn-sm @(activeMode == "all" ? "btn-primary fw-bold" : "btn-outline-secondary text-light") px-3" @onclick='() => SetWorkspaceMode("all")'>
-                        <i class="bi bi-list-ul me-1"></i>All
+            </BadgeContent>
+            <SubtitleContent>
+                Sales since <span class="font-monospace text-light">@currentBusinessDayStartLocal.ToString("MMM dd, yyyy 04:00 tt")</span> • Terminal #@(Session.Terminal?.TerminalId.ToString() ?? "—") (@(Session.Terminal?.TerminalName ?? "Terminal"))
+            </SubtitleContent>
+            <Actions>
+                <div class="pos-segmented" role="group" aria-label="Transaction workspace mode">
+                    <button type="button"
+                            class="pos-segmented-btn @(activeMode == "all" ? "active" : "")"
+                            @onclick='() => SetWorkspaceMode("all")'>
+                        <i class="bi bi-list-ul"></i>
+                        <span>All</span>
                     </button>
-                    <button type="button" class="btn btn-sm @(activeMode == "reprint" ? "btn-primary fw-bold" : "btn-outline-secondary text-light") px-3" @onclick='() => SetWorkspaceMode("reprint")'>
-                        <i class="bi bi-printer me-1"></i>Reprint
+                    <button type="button"
+                            class="pos-segmented-btn @(activeMode == "reprint" ? "active" : "")"
+                            @onclick='() => SetWorkspaceMode("reprint")'>
+                        <i class="bi bi-printer"></i>
+                        <span>Reprint</span>
                     </button>
-                    <button type="button" class="btn btn-sm @(activeMode == "void" ? "btn-danger fw-bold" : "btn-outline-secondary text-light") px-3" @onclick='() => SetWorkspaceMode("void")'>
-                        <i class="bi bi-x-circle me-1"></i>Void
+                    <button type="button"
+                            class="pos-segmented-btn @(activeMode == "void" ? "active-danger" : "")"
+                            @onclick='() => SetWorkspaceMode("void")'>
+                        <i class="bi bi-x-circle"></i>
+                        <span>Void</span>
                     </button>
                 </div>
-                <button class="btn btn-outline-primary btn-sm px-3 fw-medium rounded-3" @onclick="LoadTransactions">
-                    <i class="bi bi-arrow-repeat me-1"></i> Refresh
+                <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="LoadTransactions">
+                    <i class="bi bi-arrow-repeat"></i>
+                    <span>Refresh</span>
                 </button>
-            </div>
-        </div>
+            </Actions>
+        </PosPageHeader>
 
         @if (activeMode == "reprint")
         {
-            <div class="alert alert-info py-2 px-3 mb-3 d-flex align-items-center justify-content-between small rounded-3 border-0" style="background: rgba(59, 130, 246, 0.15); color: #93c5fd;">
-                <span><i class="bi bi-printer-fill me-2"></i><strong>Reprint Mode:</strong> Showing paid transactions for the current business day. Tap <strong>Reprint</strong> on any row or open <strong>View</strong> to reprint preparation tickets.</span>
+            <div class="alert alert-info mb-3 d-flex align-items-center gap-2">
+                <i class="bi bi-printer"></i>
+                <span><strong>Reprint mode:</strong> Showing paid transactions for the current business day. Select <strong>Reprint</strong> on any row or open <strong>View</strong> to reprint preparation tickets.</span>
             </div>
         }
         else if (activeMode == "void")
         {
-            <div class="alert alert-danger py-2 px-3 mb-3 d-flex align-items-center justify-content-between small rounded-3 border-0" style="background: rgba(239, 68, 68, 0.15); color: #fca5a5;">
-                <span><i class="bi bi-shield-lock-fill me-2"></i><strong>Void Mode:</strong> Select a paid transaction and tap <strong>Void</strong> to enter the void reason and Supervisor / Manager PIN authorization.</span>
+            <div class="alert alert-danger mb-3 d-flex align-items-center gap-2">
+                <i class="bi bi-shield-lock"></i>
+                <span><strong>Void mode:</strong> Select a paid transaction and choose <strong>Void</strong> to enter the void reason and supervisor PIN authorization.</span>
             </div>
         }
 
-        <!-- Filter Card -->
-        <div class="transaction-filter-card card p-3 mb-4">
+        <div class="transaction-filter-card card p-3 mb-3">
             <div class="row g-3 align-items-end">
-                <div class="col-md-4">
-                    <label class="form-label text-dark fw-semibold small mb-1">Search Invoice / Order #</label>
-                    <input type="text" class="form-control form-control-sm rounded-3" placeholder="e.g. 5000001" @bind="filter.InvoiceNumber" />
+                <div class="col-12 col-md-5">
+                    <label class="form-label">Search invoice or order #</label>
+                    <input type="text" class="form-control" placeholder="e.g. 5000001" @bind="filter.InvoiceNumber" />
                 </div>
-                <div class="col-md-4">
-                    <label class="form-label text-dark fw-semibold small mb-1">Payment Status</label>
-                    <select class="form-select form-select-sm rounded-3" @bind="filter.PaymentStatus">
-                        <option value="">All Statuses</option>
+                <div class="col-12 col-md-4">
+                    <label class="form-label">Payment status</label>
+                    <select class="form-select" @bind="filter.PaymentStatus">
+                        <option value="">All statuses</option>
                         <option value="PAID">Paid</option>
                         <option value="UNPAID">Unpaid</option>
                         <option value="VOIDED">Voided</option>
                     </select>
                 </div>
-                <div class="col-md-4 d-flex gap-2">
-                    <button class="btn btn-primary btn-sm rounded-3 px-3 fw-bold shadow-sm w-100 py-2" @onclick="LoadTransactions">
+                <div class="col-12 col-md-3 d-flex gap-2">
+                    <button type="button" class="btn btn-primary flex-grow-1" @onclick="LoadTransactions">
                         Filter
                     </button>
-                    <button class="btn btn-outline-secondary btn-sm rounded-3 px-3 fw-medium w-100 py-2" @onclick="ResetFilters">
+                    <button type="button" class="btn btn-outline-secondary flex-grow-1" @onclick="ResetFilters">
                         Reset
                     </button>
                 </div>
             </div>
         </div>
 
-        <!-- Transactions Table Card -->
         <div class="transaction-table-card card">
             @if (transactions == null)
             {
-                <div class="text-center py-5 text-muted">
-                    <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
-                    Loading transactions...
+                <div class="pos-empty-state">
+                    <div class="spinner-border spinner-border-sm text-primary" role="status"></div>
+                    <span>Loading transactions…</span>
                 </div>
             }
             else if (!transactions.Any())
             {
-                <div class="text-center py-5 text-muted">
-                    <i class="bi bi-receipt fs-1 text-secondary mb-2 d-block"></i>
-                    <p class="mb-0 fw-medium">No completed transactions found.</p>
+                <div class="pos-empty-state flex-column">
+                    <i class="bi bi-receipt pos-empty-icon"></i>
+                    <span>No completed transactions found.</span>
                 </div>
             }
             else
             {
                 <div class="transaction-table-scroll table-responsive">
-                <table class="transaction-table table align-middle mb-0">
-                <thead class="table-light text-uppercase fs-7 text-secondary">
-                    <tr>
-                        <th class="py-3 px-4">Date / Time</th>
-                        <th class="py-3">Invoice #</th>
-                        <th class="py-3">Order #</th>
-                        <th class="py-3">Cashier</th>
-                        <th class="py-3">Status</th>
-                        <th class="py-3 text-end">Total</th>
-                        <th class="py-3 text-end px-4">Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var t in transactions)
-                    {
-                        <tr>
-                            <td class="transaction-date px-4 small">@POS.Shared.Services.BusinessDayClock.FormatManila(t.CreatedAt, "MMM dd, yyyy")<span>@POS.Shared.Services.BusinessDayClock.FormatManila(t.CreatedAt, "HH:mm")</span></td>
-                            <td class="transaction-invoice fw-semibold font-monospace">@(t.InvoiceNumber ?? "—")</td>
-                            <td>@t.OrderNumber</td>
-                            <td>@t.CashierId</td>
-                            <td>
-                                @if (t.PaymentStatus == "PAID")
-                                {
-                                    <span class="transaction-status-badge paid">PAID</span>
-                                }
-                                else if (t.PaymentStatus == "VOIDED" || t.OrderStatus == "VOIDED")
-                                {
-                                    <span class="transaction-status-badge voided">VOIDED</span>
-                                }
-                                else
-                                {
-                                    <span class="transaction-status-badge unpaid">UNPAID</span>
-                                }
-                            </td>
-                            <td class="transaction-total text-end fw-bold">₱@t.TotalAmount.ToString("N2")</td>
-                            <td class="transaction-actions text-end px-4">
-                                <div class="d-flex justify-content-end gap-2">
-                                    <button type="button" class="btn btn-sm btn-info text-white rounded-3 px-3" @onclick="() => ViewDetails(t.OrderId)" title="View Details">
-                                        <i class="bi bi-eye"></i> View
-                                    </button>
-                                    @if (t.PaymentStatus == "PAID")
-                                    {
-                                        <button type="button" class="btn btn-sm @(activeMode == "reprint" ? "btn-primary fw-bold shadow-sm" : "btn-secondary") text-white rounded-3 px-3" @onclick="() => ReprintInvoice(t.OrderId)" title="Reprint Receipt">
-                                            <i class="bi bi-printer"></i> Reprint
-                                        </button>
-                                        @if (t.OrderStatus != "VOIDED")
+                    <table class="transaction-table table align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th class="ps-4">Date / time</th>
+                                <th>Invoice #</th>
+                                <th>Order #</th>
+                                <th>Cashier</th>
+                                <th>Status</th>
+                                <th class="text-end">Total</th>
+                                <th class="text-end pe-4">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var t in transactions)
+                            {
+                                <tr>
+                                    <td class="transaction-date ps-4">
+                                        @POS.Shared.Services.BusinessDayClock.FormatManila(t.CreatedAt, "MMM dd, yyyy")
+                                        <span>@POS.Shared.Services.BusinessDayClock.FormatManila(t.CreatedAt, "HH:mm")</span>
+                                    </td>
+                                    <td class="transaction-invoice font-monospace">@(t.InvoiceNumber ?? "—")</td>
+                                    <td class="font-monospace text-secondary">@t.OrderNumber</td>
+                                    <td>@t.CashierId</td>
+                                    <td>
+                                        @if (t.PaymentStatus == "PAID")
                                         {
-                                            <button type="button" class="btn btn-sm @(activeMode == "void" ? "btn-danger fw-bold shadow-sm text-white" : "btn-outline-danger") rounded-3 px-3" @onclick="() => OpenVoidModal(t)" title="Void Transaction">
-                                                <i class="bi bi-x-circle"></i> Void
-                                            </button>
+                                            <span class="transaction-status-badge paid">Paid</span>
                                         }
-                                    }
-                                </div>
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-                </table>
+                                        else if (t.PaymentStatus == "VOIDED" || t.OrderStatus == "VOIDED")
+                                        {
+                                            <span class="transaction-status-badge voided">Voided</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="transaction-status-badge unpaid">Unpaid</span>
+                                        }
+                                    </td>
+                                    <td class="transaction-total text-end font-monospace">₱@t.TotalAmount.ToString("N2")</td>
+                                    <td class="transaction-actions text-end pe-4">
+                                        <div class="d-flex justify-content-end gap-2">
+                                            <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => ViewDetails(t.OrderId)" title="View details">
+                                                <i class="bi bi-eye"></i>
+                                                <span>View</span>
+                                            </button>
+                                            @if (t.PaymentStatus == "PAID")
+                                            {
+                                                <button type="button" class="btn btn-sm @(activeMode == "reprint" ? "btn-primary" : "btn-outline-primary")" @onclick="() => ReprintInvoice(t.OrderId)" title="Reprint receipt">
+                                                    <i class="bi bi-printer"></i>
+                                                    <span>Reprint</span>
+                                                </button>
+                                                @if (t.OrderStatus != "VOIDED")
+                                                {
+                                                    <button type="button" class="btn btn-sm @(activeMode == "void" ? "btn-danger" : "btn-outline-danger")" @onclick="() => OpenVoidModal(t)" title="Void transaction">
+                                                        <i class="bi bi-x-circle"></i>
+                                                        <span>Void</span>
+                                                    </button>
+                                                }
+                                            }
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
                 </div>
             }
         </div>
     </div>
 
-    <!-- Transaction Detail Modal -->
-    @if (isDetailModalOpen && selectedOrder != null)
-    {
-        <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(15, 23, 42, 0.5); backdrop-filter: blur(3px);" role="dialog" aria-modal="true">
-            <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
-                <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
-                    <div class="modal-header border-bottom px-4 py-3 d-flex justify-content-between align-items-center">
-                        <div>
-                            <h5 class="fw-bold text-dark mb-0">Transaction Receipt (#@selectedOrder.OrderNumber)</h5>
-                            <small class="text-secondary">Invoice: @(selectedOrder.InvoiceNumber ?? "N/A") | Time: @POS.Shared.Services.BusinessDayClock.FormatManila(selectedOrder.CreatedAt, "yyyy-MM-dd HH:mm")</small>
-                        </div>
-                        <button type="button" class="btn-close shadow-none" @onclick="CloseDetailModal" aria-label="Close"></button>
-                    </div>
-                    <div class="modal-body px-4 py-3 bg-light">
-                        <div class="card border-0 shadow-sm rounded-4 p-4 bg-white">
-                            <div class="text-center mb-3">
-                                @if (!string.IsNullOrWhiteSpace(Session.Terminal?.ReceiptLogoDataUri))
-                                {
-                                    <div class="mb-2">
-                                        <img src="@Session.Terminal!.ReceiptLogoDataUri" alt="Receipt Logo" style="max-width: 160px; max-height: 70px; width: auto; height: auto; object-fit: contain; filter: grayscale(100%) contrast(135%);" />
-                                    </div>
-                                }
-                                <h5 class="fw-bold mb-1">@(Session.Terminal?.BranchName ?? $"Terminal #{selectedOrder.TerminalId}")</h5>
-                                @if (!string.IsNullOrWhiteSpace(Session.Terminal?.BranchTagline))
-                                {
-                                    <div class="text-secondary small mb-1" style="font-size: 0.85rem;">@Session.Terminal.BranchTagline</div>
-                                }
-                                <small class="text-muted">Terminal #@selectedOrder.TerminalId &bull; Cashier: @selectedOrder.CashierId</small>
+    <PosModalShell IsOpen="@(isDetailModalOpen && selectedOrder != null)"
+                   Title="@($"Transaction receipt (#{selectedOrder?.OrderNumber})")"
+                   Subtitle="@(selectedOrder != null ? $"Invoice: {selectedOrder.InvoiceNumber ?? "N/A"} • {POS.Shared.Services.BusinessDayClock.FormatManila(selectedOrder.CreatedAt, "yyyy-MM-dd HH:mm")}" : null)"
+                   Size="lg"
+                   TitleId="tx-detail-title"
+                   CloseOnBackdropClick="true"
+                   OnClose="CloseDetailModal">
+        <ChildContent>
+            @if (selectedOrder != null)
+            {
+                <div class="pos-thermal-sheet p-4 mx-auto" style="max-width: 440px; font-size: 0.84rem; line-height: 1.45;">
+                    <div class="text-center mb-3">
+                        @if (!string.IsNullOrWhiteSpace(Session.Terminal?.ReceiptLogoDataUri))
+                        {
+                            <div class="mb-2">
+                                <img src="@Session.Terminal!.ReceiptLogoDataUri" alt="Receipt logo" style="max-width: 160px; max-height: 70px; width: auto; height: auto; object-fit: contain; filter: grayscale(100%) contrast(135%);" />
                             </div>
-                            <hr />
-                            <div class="mb-3">
-                                @foreach (var item in selectedOrder.Items)
-                                {
-                                    <div class="d-flex justify-content-between mb-2">
-                                        <div>
-                                            <span class="fw-semibold text-dark">@(item.IsComplimentary ? $"{item.ProductName} [COMPLIMENTARY]" : item.ProductName)</span><br />
-                                            <small class="text-secondary">@ReceiptPresentationHelper.FormatItemSubline(item, "₱")</small>
-                                            @if (item.Modifiers != null && item.Modifiers.Any())
+                        }
+                        <div class="fw-bold fs-6 mb-1">@(Session.Terminal?.BranchName ?? $"Terminal #{selectedOrder.TerminalId}")</div>
+                        @if (!string.IsNullOrWhiteSpace(Session.Terminal?.BranchTagline))
+                        {
+                            <div class="small mb-1">@Session.Terminal.BranchTagline</div>
+                        }
+                        <small class="text-muted">Terminal #@selectedOrder.TerminalId • Cashier: @selectedOrder.CashierId</small>
+                    </div>
+                    <hr />
+                    <div class="mb-3">
+                        @foreach (var item in selectedOrder.Items)
+                        {
+                            <div class="d-flex justify-content-between gap-2 mb-2">
+                                <div>
+                                    <span class="fw-semibold">@(item.IsComplimentary ? $"{item.ProductName} [COMPLIMENTARY]" : item.ProductName)</span><br />
+                                    <small class="text-secondary">@ReceiptPresentationHelper.FormatItemSubline(item, "₱")</small>
+                                    @if (item.Modifiers != null && item.Modifiers.Any())
+                                    {
+                                        <div class="ps-2 mt-1">
+                                            @foreach (var mod in item.Modifiers)
                                             {
-                                                <div class="ps-2 mt-1">
-                                                    @foreach (var mod in item.Modifiers)
-                                                    {
-                                                        <div class="text-secondary" style="font-size: 0.78rem;">+ @mod.ModifierName @(mod.AdditionalPrice > 0 ? $"(+₱{mod.AdditionalPrice:N2})" : (ReceiptPresentationHelper.ShouldShowFreeModifierLabel(item, mod) ? "(Free)" : ""))</div>
-                                                    }
-                                                </div>
-                                            }
-                                            @if (!string.IsNullOrWhiteSpace(item.SpecialInstructions))
-                                            {
-                                                <div class="ps-2 mt-1">
-                                                    <span class="badge bg-warning-subtle text-dark border border-warning-subtle fw-semibold" style="font-size: 0.75rem; white-space: normal; text-align: left;">
-                                                        <i class="bi bi-chat-left-text me-1"></i>@item.SpecialInstructions
-                                                    </span>
-                                                </div>
+                                                <div class="text-secondary pos-tabular" style="font-size: 0.78rem;">+ @ReceiptPresentationHelper.FormatModifierReceiptLabel(mod, "₱") @(mod.Subtotal > 0 ? $"(+₱{mod.Subtotal:N2})" : (mod.Subtotal < 0 ? $"(−₱{Math.Abs(mod.Subtotal):N2})" : (ReceiptPresentationHelper.ShouldShowFreeModifierLabel(item, mod) ? "(Free)" : "")))</div>
                                             }
                                         </div>
-                                        <span class="fw-bold text-dark">₱@item.LineTotal.ToString("N2")</span>
-                                    </div>
-                                }
-                            </div>
-                            <hr />
-                            <div class="d-flex justify-content-between mb-1"><span>Subtotal</span><span>₱@selectedOrder.Subtotal.ToString("N2")</span></div>
-                            @if ((Session.Terminal?.VatDisplay ?? true) && (selectedOrder.VatAmount > 0 || selectedOrder.VatableSales > 0 || selectedOrder.VatExemptSales > 0 || selectedOrder.ZeroRatedSales > 0))
-                            {
-                                @if (selectedOrder.VatableSales > 0)
-                                {
-                                    <div class="d-flex justify-content-between text-muted small"><span>Vatable Sales</span><span>₱@selectedOrder.VatableSales.ToString("N2")</span></div>
-                                }
-                                @if (selectedOrder.VatExemptSales > 0)
-                                {
-                                    <div class="d-flex justify-content-between text-muted small"><span>VAT-Exempt Sales</span><span>₱@selectedOrder.VatExemptSales.ToString("N2")</span></div>
-                                }
-                                @if (selectedOrder.ZeroRatedSales > 0)
-                                {
-                                    <div class="d-flex justify-content-between text-muted small"><span>Zero-Rated Sales</span><span>₱@selectedOrder.ZeroRatedSales.ToString("N2")</span></div>
-                                }
-                                <div class="d-flex justify-content-between text-muted small"><span>VAT (12%)</span><span>₱@selectedOrder.VatAmount.ToString("N2")</span></div>
-                            }
-                            @if (selectedOrder.DiscountAmount > 0)
-                            {
-                                <div class="d-flex justify-content-between text-success"><span>Discount @(!string.IsNullOrWhiteSpace(selectedOrder.DiscountCode) ? $"({selectedOrder.DiscountCode})" : "")</span><span>₱-@selectedOrder.DiscountAmount.ToString("N2")</span></div>
-                            }
-                            <div class="d-flex justify-content-between fw-bold fs-5 mt-2 pt-2 border-top"><span>Total Paid</span><span>₱@selectedOrder.TotalAmount.ToString("N2")</span></div>
-                            @{
-                                var summary = ReceiptPresentationHelper.SummarizeItems(selectedOrder.Items);
-                            }
-                            <div class="d-flex justify-content-between text-muted small mt-2 pt-2 border-top"><span>Total Items</span><span>@summary.TotalItemsDisplay</span></div>
-                            @if (summary.HasWeightTotals)
-                            {
-                                @if (summary.WeightTotals.Count == 1)
-                                {
-                                    <div class="d-flex justify-content-between text-muted small"><span>Total Weight</span><span>@summary.WeightTotals[0].FormattedWithUnit</span></div>
-                                }
-                                else
-                                {
-                                    @foreach (var wt in summary.WeightTotals)
-                                    {
-                                        <div class="d-flex justify-content-between text-muted small"><span>Total Weight (@wt.Unit)</span><span>@wt.FormattedWithUnit</span></div>
                                     }
-                                }
-                            }
-                        </div>
-                    </div>
-                    <div class="modal-footer border-top bg-white px-4 py-3 d-flex justify-content-end gap-2">
-                        <button type="button" class="btn btn-outline-secondary rounded px-4 fw-medium" @onclick="CloseDetailModal">Close</button>
-                        @if (selectedOrder.PaymentStatus == "PAID" && selectedOrder.OrderStatus != "VOIDED")
-                        {
-                            <button type="button" class="btn btn-outline-danger rounded px-3 fw-bold" @onclick="() => OpenVoidModal(selectedOrder)">
-                                <i class="bi bi-x-circle me-1"></i> Void
-                            </button>
-                            <button type="button" class="btn btn-outline-warning text-dark rounded px-3 fw-bold" @onclick="() => OpenReturnModal(selectedOrder)">
-                                <i class="bi bi-arrow-counterclockwise me-1"></i> Return
-                            </button>
-                        }
-                        @if (selectedOrder.Items.Any(i => i.IsKitchenItem || i.IsBarItem))
-                        {
-                            <button type="button" class="btn btn-outline-primary rounded px-3 fw-bold" @onclick="() => ReprintPreparationTickets(selectedOrder)">
-                                <i class="bi bi-receipt-cutoff me-1"></i> Reprint Prep Ticket
-                            </button>
-                        }
-                        <button type="button" class="btn btn-primary rounded px-4 fw-bold shadow-sm" @onclick="() => ReprintInvoice(selectedOrder.OrderId)">
-                            <i class="bi bi-printer me-1"></i> Reprint
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </div>
-    }
-    <!-- Void Modal -->
-    @if (isVoidModalOpen && selectedOrder != null)
-    {
-        <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(15, 23, 42, 0.5); backdrop-filter: blur(3px);" role="dialog" aria-modal="true">
-            <div class="modal-dialog modal-dialog-centered">
-                <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
-                    <div class="modal-header border-bottom px-4 py-3 bg-danger text-white">
-                        <h5 class="modal-title fw-bold mb-0"><i class="bi bi-exclamation-triangle-fill me-2"></i> Void Transaction (#@selectedOrder.OrderNumber)</h5>
-                        <button type="button" class="btn-close btn-close-white shadow-none" @onclick="CloseVoidModal" aria-label="Close"></button>
-                    </div>
-                    <div class="modal-body px-4 py-4">
-                        <div class="alert alert-warning small mb-3">
-                            <strong>Warning:</strong> Voiding this transaction will mark the entire sale and invoice as voided and record offsetting refund entries. This action requires supervisor PIN authorization.
-                        </div>
-                        @if (isOfflineMode || selectedOrder.OrderId <= 0)
-                        {
-                            <div class="alert alert-info small mb-3">
-                                <i class="bi bi-wifi-off me-1"></i>
-                                <strong>Offline Void Mode:</strong> Supervisor PIN will be verified locally against cached terminal credentials and synchronized automatically once connection is restored.
-                            </div>
-                        }
-                        <div class="mb-3">
-                            <label class="form-label fw-semibold text-dark small">Void Reason <span class="text-danger">*</span></label>
-                            <textarea class="form-control rounded-3" rows="3" placeholder="Enter reason for voiding transaction..." @bind="voidReason"></textarea>
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label fw-semibold text-dark small">Supervisor / Manager PIN <span class="text-danger">*</span></label>
-                            <input type="password" class="form-control rounded-3" placeholder="Enter supervisor PIN" @bind="voidApproverPin" />
-                        </div>
-                    </div>
-                    <div class="modal-footer border-top bg-light px-4 py-3 d-flex justify-content-end gap-2">
-                        <button type="button" class="btn btn-outline-secondary rounded px-4 fw-medium" @onclick="CloseVoidModal">Cancel</button>
-                        <button type="button" class="btn btn-danger rounded px-4 fw-bold shadow-sm" @onclick="ConfirmVoid">Authorize & Void</button>
-                    </div>
-                </div>
-            </div>
-        </div>
-    }
-
-    <!-- Return / Refund Modal -->
-    @if (isReturnModalOpen && selectedOrder != null)
-    {
-        <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(15, 23, 42, 0.5); backdrop-filter: blur(3px);" role="dialog" aria-modal="true">
-            <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
-                <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
-                    <div class="modal-header border-bottom px-4 py-3 bg-warning text-dark">
-                        <h5 class="modal-title fw-bold mb-0"><i class="bi bi-arrow-counterclockwise me-2"></i> Return & Refund Items (#@selectedOrder.OrderNumber)</h5>
-                        <button type="button" class="btn-close shadow-none" @onclick="CloseReturnModal" aria-label="Close"></button>
-                    </div>
-                    <div class="modal-body px-4 py-4">
-                        <p class="text-secondary small mb-3">Select items and quantities to return. Specify the restock disposition for each returned item.</p>
-
-                        <div class="table-responsive mb-4">
-                            <table class="table align-middle mb-0">
-                                <thead class="table-light fs-7 text-uppercase text-secondary">
-                                    <tr>
-                                        <th>Product</th>
-                                        <th class="text-center">Purchased</th>
-                                        <th class="text-center" style="width: 120px;">Return Qty</th>
-                                        <th class="text-center" style="width: 160px;">Disposition</th>
-                                        <th class="text-end">Unit Price</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @foreach (var item in selectedOrder.Items)
+                                    @if (!string.IsNullOrWhiteSpace(item.SpecialInstructions))
                                     {
-                                        <tr>
-                                            <td>
-                                                <span class="fw-semibold text-dark">@item.ProductName</span>
-                                            </td>
-                                            <td class="text-center fw-bold">@item.Quantity.ToString("0.###")</td>
-                                            <td class="text-center">
-                                                <input type="number" step="1" min="0" max="@item.Quantity" class="form-control form-control-sm text-center fw-bold" @bind="returnQuantities[item.OrderItemId]" />
-                                            </td>
-                                            <td class="text-center">
-                                                <select class="form-select form-select-sm" @bind="returnDispositions[item.OrderItemId]">
-                                                    <option value="RESTOCK">Restock (Sellable)</option>
-                                                    <option value="DAMAGED">Damaged / Waste</option>
-                                                    <option value="DISCARD">Discard</option>
-                                                </select>
-                                            </td>
-                                            <td class="text-end fw-semibold">₱@item.UnitPrice.ToString("N2")</td>
-                                        </tr>
+                                        <div class="ps-2 mt-1 small">
+                                            <em>Note: @item.SpecialInstructions</em>
+                                        </div>
                                     }
-                                </tbody>
-                            </table>
-                        </div>
-
-                        <div class="row g-3">
-                            <div class="col-12">
-                                <label class="form-label fw-semibold text-dark small">Return Reason <span class="text-danger">*</span></label>
-                                <textarea class="form-control rounded-3" rows="2" placeholder="Reason for return/refund..." @bind="returnReason"></textarea>
+                                </div>
+                                <span class="fw-bold text-nowrap">₱@item.LineTotal.ToString("N2")</span>
                             </div>
-                            <div class="col-12">
-                                <label class="form-label fw-semibold text-dark small">Supervisor / Manager PIN <span class="text-danger">*</span></label>
-                                <input type="password" class="form-control rounded-3" placeholder="Enter supervisor PIN or username" @bind="returnApproverPin" />
-                            </div>
-                        </div>
+                        }
                     </div>
-                    <div class="modal-footer border-top bg-light px-4 py-3 d-flex justify-content-end gap-2">
-                        <button type="button" class="btn btn-outline-secondary rounded px-4 fw-medium" @onclick="CloseReturnModal">Cancel</button>
-                        <button type="button" class="btn btn-warning px-4 fw-bold shadow-sm" @onclick="ConfirmReturn">Process Return & Refund</button>
+                    <hr />
+                    <div class="d-flex justify-content-between mb-1"><span>Subtotal</span><span>₱@selectedOrder.Subtotal.ToString("N2")</span></div>
+                    @if ((Session.Terminal?.VatDisplay ?? true) && (selectedOrder.VatAmount > 0 || selectedOrder.VatableSales > 0 || selectedOrder.VatExemptSales > 0 || selectedOrder.ZeroRatedSales > 0))
+                    {
+                        @if (selectedOrder.VatableSales > 0)
+                        {
+                            <div class="d-flex justify-content-between text-muted small"><span>Vatable sales</span><span>₱@selectedOrder.VatableSales.ToString("N2")</span></div>
+                        }
+                        @if (selectedOrder.VatExemptSales > 0)
+                        {
+                            <div class="d-flex justify-content-between text-muted small"><span>VAT-exempt sales</span><span>₱@selectedOrder.VatExemptSales.ToString("N2")</span></div>
+                        }
+                        @if (selectedOrder.ZeroRatedSales > 0)
+                        {
+                            <div class="d-flex justify-content-between text-muted small"><span>Zero-rated sales</span><span>₱@selectedOrder.ZeroRatedSales.ToString("N2")</span></div>
+                        }
+                        <div class="d-flex justify-content-between text-muted small"><span>VAT (12%)</span><span>₱@selectedOrder.VatAmount.ToString("N2")</span></div>
+                    }
+                    @if (selectedOrder.DiscountAmount > 0)
+                    {
+                        <div class="d-flex justify-content-between pos-thermal-discount"><span>Discount @(!string.IsNullOrWhiteSpace(selectedOrder.DiscountCode) ? $"({selectedOrder.DiscountCode})" : "")</span><span>₱-@selectedOrder.DiscountAmount.ToString("N2")</span></div>
+                    }
+                    <div class="d-flex justify-content-between fw-bold fs-6 mt-2 pt-2 border-top"><span>Total paid</span><span>₱@selectedOrder.TotalAmount.ToString("N2")</span></div>
+                    @{
+                        var summary = ReceiptPresentationHelper.SummarizeItems(selectedOrder.Items);
+                    }
+                    <div class="d-flex justify-content-between text-muted small mt-2 pt-2 border-top"><span>Total items</span><span>@summary.TotalItemsDisplay</span></div>
+                    @if (summary.HasWeightTotals)
+                    {
+                        @if (summary.WeightTotals.Count == 1)
+                        {
+                            <div class="d-flex justify-content-between text-muted small"><span>Total weight</span><span>@summary.WeightTotals[0].FormattedWithUnit</span></div>
+                        }
+                        else
+                        {
+                            @foreach (var wt in summary.WeightTotals)
+                            {
+                                <div class="d-flex justify-content-between text-muted small"><span>Total weight (@wt.Unit)</span><span>@wt.FormattedWithUnit</span></div>
+                            }
+                        }
+                    }
+                </div>
+            }
+        </ChildContent>
+        <FooterContent>
+            @if (selectedOrder != null)
+            {
+                <button type="button" class="btn btn-outline-secondary" @onclick="CloseDetailModal">Close</button>
+                @if (selectedOrder.PaymentStatus == "PAID" && selectedOrder.OrderStatus != "VOIDED")
+                {
+                    <button type="button" class="btn btn-outline-danger" @onclick="() => OpenVoidModal(selectedOrder)">
+                        <i class="bi bi-x-circle"></i>
+                        <span>Void</span>
+                    </button>
+                    <button type="button" class="btn btn-outline-warning" @onclick="() => OpenReturnModal(selectedOrder)">
+                        <i class="bi bi-arrow-counterclockwise"></i>
+                        <span>Return</span>
+                    </button>
+                }
+                @if (selectedOrder.Items.Any(i => i.IsKitchenItem || i.IsBarItem))
+                {
+                    <button type="button" class="btn btn-outline-primary" @onclick="() => ReprintPreparationTickets(selectedOrder)">
+                        <i class="bi bi-receipt-cutoff"></i>
+                        <span>Reprint prep ticket</span>
+                    </button>
+                }
+                <button type="button" class="btn btn-primary" @onclick="() => ReprintInvoice(selectedOrder.OrderId)">
+                    <i class="bi bi-printer"></i>
+                    <span>Reprint</span>
+                </button>
+            }
+        </FooterContent>
+    </PosModalShell>
+
+    <PosModalShell IsOpen="@(isVoidModalOpen && selectedOrder != null)"
+                   Title="@($"Void transaction (#{selectedOrder?.OrderNumber})")"
+                   TitleId="tx-void-title"
+                   OnClose="CloseVoidModal">
+        <TitleBadge>
+            <span class="badge bg-danger">Supervisor PIN</span>
+        </TitleBadge>
+        <ChildContent>
+            @if (selectedOrder != null)
+            {
+                <div class="alert alert-warning mb-3">
+                    <strong>Warning:</strong> Voiding this transaction marks the entire sale and invoice as voided and records offsetting refund entries. Supervisor PIN authorization is required.
+                </div>
+                @if (isOfflineMode || selectedOrder.OrderId <= 0)
+                {
+                    <div class="alert alert-info mb-3">
+                        <i class="bi bi-wifi-off me-1"></i>
+                        <strong>Offline void mode:</strong> Supervisor PIN is verified locally against cached terminal credentials and synchronized once connection is restored.
+                    </div>
+                }
+                <div class="mb-3">
+                    <label class="form-label">Void reason <span class="text-danger">*</span></label>
+                    <textarea class="form-control" rows="3" placeholder="Enter reason for voiding transaction…" @bind="voidReason"></textarea>
+                </div>
+                <div>
+                    <label class="form-label">Supervisor / manager PIN <span class="text-danger">*</span></label>
+                    <input type="password" class="form-control" placeholder="Enter supervisor PIN" @bind="voidApproverPin" />
+                </div>
+            }
+        </ChildContent>
+        <FooterContent>
+            <button type="button" class="btn btn-outline-secondary" @onclick="CloseVoidModal">Cancel</button>
+            <button type="button" class="btn btn-danger" @onclick="ConfirmVoid">Authorize &amp; void</button>
+        </FooterContent>
+    </PosModalShell>
+
+    <PosModalShell IsOpen="@(isReturnModalOpen && selectedOrder != null)"
+                   Title="@($"Return & refund items (#{selectedOrder?.OrderNumber})")"
+                   Subtitle="Select items, return quantities, and restock disposition."
+                   Size="lg"
+                   TitleId="tx-return-title"
+                   OnClose="CloseReturnModal">
+        <TitleBadge>
+            <span class="badge bg-warning">Supervisor PIN</span>
+        </TitleBadge>
+        <ChildContent>
+            @if (selectedOrder != null)
+            {
+                <div class="table-responsive mb-3 pos-subpanel">
+                    <table class="table align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Product</th>
+                                <th class="text-center">Purchased</th>
+                                <th class="text-center" style="width: 120px;">Return qty</th>
+                                <th class="text-center" style="width: 175px;">Disposition</th>
+                                <th class="text-end">Unit price</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in selectedOrder.Items)
+                            {
+                                <tr>
+                                    <td class="fw-semibold">@item.ProductName</td>
+                                    <td class="text-center font-monospace">@item.Quantity.ToString("0.###")</td>
+                                    <td class="text-center">
+                                        <input type="number" step="1" min="0" max="@item.Quantity" class="form-control form-control-sm text-center font-monospace" @bind="returnQuantities[item.OrderItemId]" />
+                                    </td>
+                                    <td class="text-center">
+                                        <select class="form-select form-select-sm" @bind="returnDispositions[item.OrderItemId]">
+                                            <option value="RESTOCK">Restock (sellable)</option>
+                                            <option value="DAMAGED">Damaged / waste</option>
+                                            <option value="DISCARD">Discard</option>
+                                        </select>
+                                    </td>
+                                    <td class="text-end font-monospace">₱@item.UnitPrice.ToString("N2")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label class="form-label">Return reason <span class="text-danger">*</span></label>
+                        <textarea class="form-control" rows="2" placeholder="Reason for return or refund…" @bind="returnReason"></textarea>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">Supervisor / manager PIN <span class="text-danger">*</span></label>
+                        <input type="password" class="form-control" placeholder="Enter supervisor PIN or username" @bind="returnApproverPin" />
                     </div>
                 </div>
-            </div>
-        </div>
-    }
+            }
+        </ChildContent>
+        <FooterContent>
+            <button type="button" class="btn btn-outline-secondary" @onclick="CloseReturnModal">Cancel</button>
+            <button type="button" class="btn btn-warning" @onclick="ConfirmReturn">Process return &amp; refund</button>
+        </FooterContent>
+    </PosModalShell>
 }
 
 @code {
@@ -464,7 +458,6 @@ else
     private bool isDetailModalOpen = false;
     private OrderResponseDto? selectedOrder;
 
-    private string? loadError;
     private DateTime currentBusinessDayStartLocal;
     private bool isOfflineMode = false;
 
@@ -576,7 +569,6 @@ else
 
     private async Task LoadTransactions()
     {
-        loadError = null;
         isOfflineMode = false;
         if (!Session.IsAuthenticated || !Session.CanViewTransactionHistory)
         {
@@ -588,7 +580,7 @@ else
         {
             // Without an outlet the query would be unscoped and return every terminal's sales.
             transactions = new();
-            loadError = "No outlet is assigned to this terminal. Transactions cannot be shown.";
+            Toast.Warning("No outlet is assigned to this terminal. Transactions cannot be shown.", "Outlet required");
             return;
         }
 
@@ -686,7 +678,7 @@ else
         catch (Exception ex)
         {
             transactions = new();
-            loadError = "Unable to load local transactions: " + ex.Message;
+            Toast.ErrorFromException(ex, "Unable to load local transactions.", "Load error");
         }
     }
 
@@ -762,7 +754,7 @@ else
             var tickets = PreparationTicketRouter.GenerateTickets(receiptDto, cfg?.KitchenPrinterName, cfg?.BarPrinterName);
             if (!tickets.Any())
             {
-                await Swal.FireAsync("Info", "No Kitchen or Bar items on this transaction.", SweetAlertIcon.Info);
+                Toast.Info("No Kitchen or Bar items on this transaction.", "Preparation tickets");
                 return;
             }
 
@@ -770,11 +762,11 @@ else
             {
                 await ReceiptPrinter.PrintPreparationTicketAsync(ticket);
             }
-            await Swal.FireAsync("Success", $"Sent {tickets.Count} preparation ticket(s) to printer.", SweetAlertIcon.Success);
+            Toast.Success($"Sent {tickets.Count} preparation ticket(s) to printer.", "Tickets printed");
         }
         catch (Exception ex)
         {
-            await Swal.FireAsync("Error", "Preparation ticket print failed: " + ex.Message, SweetAlertIcon.Error);
+            Toast.ErrorFromException(ex, "Preparation ticket print failed.", "Print failed");
         }
     }
 
@@ -827,15 +819,22 @@ else
                     Payments = target.Payments
                 };
                 PosSessionService.EnsureReceiptLogoPopulated(offlineReceipt, Session);
-                await ReceiptPrinter.PrintAsync(offlineReceipt);
-                await Swal.FireAsync("Success", "Offline receipt sent to printer.", SweetAlertIcon.Success);
+                try
+                {
+                    await ReceiptPrinter.PrintAsync(offlineReceipt);
+                    Toast.Success("Offline receipt sent to printer.", "Receipt printed");
+                }
+                catch (Exception ex)
+                {
+                    Toast.ErrorFromException(ex, "Offline receipt reprint failed.", "Print failed");
+                }
                 return;
             }
         }
 
         if (!Session.CanViewTransactionHistory)
         {
-            await Swal.FireAsync("Access Denied", "Your role is not authorized to reprint historical receipts.", SweetAlertIcon.Error);
+            Toast.Error("Your role is not authorized to reprint historical receipts.", "Access denied");
             return;
         }
 
@@ -846,16 +845,16 @@ else
             {
                 PosSessionService.EnsureReceiptLogoPopulated(receipt, Session);
                 await ReceiptPrinter.PrintAsync(receipt);
-                await Swal.FireAsync("Success", "Receipt sent to printer successfully.", SweetAlertIcon.Success);
+                Toast.Success("Receipt sent to printer.", "Receipt printed");
             }
             else
             {
-                await Swal.FireAsync("Error", "Could not retrieve receipt data for reprinting.", SweetAlertIcon.Error);
+                Toast.Error("Could not retrieve receipt data for reprinting.", "Reprint unavailable");
             }
         }
         catch (Exception ex)
         {
-            await Swal.FireAsync("Error", "Reprint failed: " + ex.Message, SweetAlertIcon.Error);
+            Toast.ErrorFromException(ex, "Receipt reprint failed.", "Print failed");
         }
     }
 
@@ -887,7 +886,7 @@ else
 
         if (selectedOrder == null || string.IsNullOrWhiteSpace(voidReason) || string.IsNullOrWhiteSpace(voidApproverPin))
         {
-            await Swal.FireAsync("Warning", "Please provide a void reason and supervisor PIN.", SweetAlertIcon.Warning);
+            Toast.Warning("Please provide a void reason and supervisor PIN.", "Missing required fields");
             return;
         }
 
@@ -916,14 +915,14 @@ else
                     string extraNotice = res.NonCashPendingManualRefundAmount > 0m
                         ? $" Non-cash payment(s) totaling ₱{res.NonCashPendingManualRefundAmount:N2} are marked PENDING_MANUAL_REFUND."
                         : string.Empty;
-                    await Swal.FireAsync("Success", $"Transaction #{selectedOrder.OrderNumber} successfully voided.{extraNotice}", SweetAlertIcon.Success);
+                    Toast.Success($"Transaction #{selectedOrder.OrderNumber} voided.{extraNotice}", "Transaction voided");
                     isVoidModalOpen = false;
                     selectedOrder = null;
                     await LoadTransactions();
                     return;
                 }
 
-                await Swal.FireAsync("Error", "Failed to void transaction. Verify supervisor authorization.", SweetAlertIcon.Error);
+                Toast.Error("Failed to void transaction. Verify supervisor authorization.", "Void failed");
                 return;
             }
             catch (HttpRequestException)
@@ -937,7 +936,7 @@ else
             }
             catch (Exception ex)
             {
-                await Swal.FireAsync("Error", "Void error: " + ex.Message, SweetAlertIcon.Error);
+                Toast.ErrorFromException(ex, "Unable to void transaction.", "Void error");
                 return;
             }
         }
@@ -957,7 +956,7 @@ else
             var offlineResult = await OfflineVoidService.ProcessOfflineVoidAsync(offlineReq);
             if (!offlineResult.Success || offlineResult.Response == null)
             {
-                await Swal.FireAsync("Offline Void Denied", offlineResult.ErrorMessage ?? "Offline void authorization failed.", SweetAlertIcon.Error);
+                Toast.Error(offlineResult.ErrorMessage ?? "Offline void authorization failed.", "Offline void denied");
                 return;
             }
 
@@ -965,10 +964,9 @@ else
                 ? $" Non-cash payment(s) of ₱{offlineResult.Response.NonCashPendingManualRefundAmount:N2} require manual provider refund (marked PENDING_MANUAL_REFUND)."
                 : string.Empty;
 
-            await Swal.FireAsync(
-                "Offline Void Saved",
-                $"Transaction #{selectedOrder.OrderNumber} was voided offline (Ref: {offlineResult.Response.ReversalReference}) and queued for synchronization.{manualRefundNote}",
-                SweetAlertIcon.Success);
+            Toast.Info(
+                $"Transaction #{selectedOrder.OrderNumber} voided locally (Ref: {offlineResult.Response.ReversalReference}) and queued for server sync.{manualRefundNote}",
+                "Offline void saved");
 
             isVoidModalOpen = false;
             selectedOrder = null;
@@ -976,7 +974,7 @@ else
         }
         catch (Exception ex)
         {
-            await Swal.FireAsync("Error", "Offline void error: " + ex.Message, SweetAlertIcon.Error);
+            Toast.ErrorFromException(ex, "Offline void failed.", "Void error");
         }
     }
 
@@ -1004,13 +1002,13 @@ else
         if (!Session.CanViewTransactionHistory) return;
         if (isOfflineMode)
         {
-            await Swal.FireAsync("Offline Mode", "Return and refund operations require an active online connection to verify supervisor authorization.", SweetAlertIcon.Warning);
+            Toast.Warning("Return and refund operations require an active online connection to verify supervisor authorization.", "Offline mode");
             return;
         }
 
         if (selectedOrder == null || string.IsNullOrWhiteSpace(returnReason) || string.IsNullOrWhiteSpace(returnApproverPin))
         {
-            await Swal.FireAsync("Warning", "Please provide a return reason and supervisor PIN.", SweetAlertIcon.Warning);
+            Toast.Warning("Please provide a return reason and supervisor PIN.", "Missing required fields");
             return;
         }
 
@@ -1026,7 +1024,7 @@ else
 
         if (!itemsToReturn.Any())
         {
-            await Swal.FireAsync("Warning", "Please specify a return quantity greater than zero for at least one item.", SweetAlertIcon.Warning);
+            Toast.Warning("Specify a return quantity greater than zero for at least one item.", "No items selected");
             return;
         }
 
@@ -1046,19 +1044,19 @@ else
             var res = await TransactionService.ProcessReturnAsync(req);
             if (res != null)
             {
-                await Swal.FireAsync("Success", $"Return reference {res.ReturnReference} processed successfully. Refund: ₱{res.TotalRefundAmount:N2}", SweetAlertIcon.Success);
+                Toast.Success($"Return {res.ReturnReference} processed. Refund: ₱{res.TotalRefundAmount:N2}", "Return processed");
                 isReturnModalOpen = false;
                 selectedOrder = null;
                 await LoadTransactions();
             }
             else
             {
-                await Swal.FireAsync("Error", "Failed to process return. Check supervisor authorization or item quantities.", SweetAlertIcon.Error);
+                Toast.Error("Failed to process return. Check supervisor authorization or item quantities.", "Return failed");
             }
         }
         catch (Exception ex)
         {
-            await Swal.FireAsync("Error", "Return error: " + ex.Message, SweetAlertIcon.Error);
+            Toast.ErrorFromException(ex, "Unable to process return.", "Return error");
         }
     }
 }

@@ -105,7 +105,7 @@ public class OrdersController(PosDbContext context, POS.Shared.Interfaces.ISeque
                     Quantity = i.Quantity,
                     UnitPrice = i.IsComplimentary ? 0m : i.BasePrice,
                     TargetAmount = i.IsComplimentary ? 0m : i.TargetAmount,
-                    ModifierTotal = i.IsComplimentary ? 0m : (i.Modifiers?.Sum(m => m.AdditionalPrice) ?? 0m),
+                    ModifierTotal = i.IsComplimentary ? 0m : (i.Modifiers?.Sum(m => m.Subtotal) ?? 0m),
                     IsComplimentary = i.IsComplimentary,
                     TaxName = i.TaxName ?? "VATable",
                     IsEligibleForStatutoryDiscount = true
@@ -184,15 +184,17 @@ public class OrdersController(PosDbContext context, POS.Shared.Interfaces.ISeque
 
                 if (itemDto.Modifiers != null)
                 {
-                    foreach (var mod in itemDto.Modifiers)
+                    foreach (var mod in ConsolidateCreateModifiers(itemDto.Modifiers))
                     {
-                        modifierTotal += mod.AdditionalPrice;
+                        int modQty = mod.EffectiveQuantity;
+                        modifierTotal += mod.AdditionalPrice * modQty;
                         itemModifiers.Add(new OrderItemModifier
                         {
                             ModifierOptionId = mod.ModifierOptionId,
                             ProductId = mod.ProductId,
                             ModifierName = mod.ModifierName ?? "Modifier",
-                            AdditionalPrice = mod.AdditionalPrice
+                            AdditionalPrice = mod.AdditionalPrice,
+                            Quantity = modQty
                         });
                     }
                 }
@@ -214,6 +216,7 @@ public class OrdersController(PosDbContext context, POS.Shared.Interfaces.ISeque
                     ProductShortCode = itemDto.ProductShortCode,
                     SpecialInstructions = CartItem.NormalizeSpecialInstructions(itemDto.SpecialInstructions),
                     PricingMethod = itemDto.PricingMethod,
+                    TargetAmount = itemDto.IsComplimentary ? null : (itemDto.TargetAmount is > 0m ? itemDto.TargetAmount : null),
                     IsComplimentary = itemDto.IsComplimentary,
                     ParentProductId = itemDto.ParentProductId,
                     Quantity = itemDto.Quantity,
@@ -290,7 +293,7 @@ public class OrdersController(PosDbContext context, POS.Shared.Interfaces.ISeque
         var productIds = order.OrderItems.Select(i => i.ProductId).Distinct().ToList();
         var routing = context.Products.AsNoTracking()
             .Where(p => productIds.Contains(p.ProductId))
-            .Select(p => new { p.ProductId, p.IsKitchenItem, p.IsBarItem })
+            .Select(p => new { p.ProductId, p.IsKitchenItem, p.IsBarItem, p.UnitOfMeasure })
             .ToDictionary(p => p.ProductId);
 
         return new OrderResponseDto
@@ -331,6 +334,8 @@ public class OrdersController(PosDbContext context, POS.Shared.Interfaces.ISeque
                 UnitPrice = i.UnitPrice,
                 LineTotal = i.LineTotal,
                 PricingMethod = i.PricingMethod,
+                UnitOfMeasure = routing.TryGetValue(i.ProductId, out var ru) ? ru.UnitOfMeasure : null,
+                TargetAmount = i.TargetAmount,
                 IsComplimentary = i.IsComplimentary,
                 ParentProductId = i.ParentProductId,
                 IsKitchenItem = routing.TryGetValue(i.ProductId, out var r) && r.IsKitchenItem,
@@ -343,9 +348,45 @@ public class OrdersController(PosDbContext context, POS.Shared.Interfaces.ISeque
                     ProductId = m.ProductId,
                     ProductName = m.Product != null ? m.Product.Name : null,
                     ModifierName = m.ModifierName,
-                    AdditionalPrice = m.AdditionalPrice
+                    AdditionalPrice = m.AdditionalPrice,
+                    Quantity = m.Quantity > 0 ? m.Quantity : 1
                 }).ToList()
             }).ToList()
         };
+    }
+
+    private static List<OrderItemModifierCreateDto> ConsolidateCreateModifiers(IEnumerable<OrderItemModifierCreateDto> modifiers)
+    {
+        var result = new List<OrderItemModifierCreateDto>();
+        var byOptionId = new Dictionary<int, OrderItemModifierCreateDto>();
+
+        foreach (var mod in modifiers)
+        {
+            if (mod == null) continue;
+            int qty = mod.EffectiveQuantity;
+            if (mod.ModifierOptionId > 0 && byOptionId.TryGetValue(mod.ModifierOptionId, out var existing))
+            {
+                existing.Quantity += qty;
+                existing.ProductId ??= mod.ProductId;
+            }
+            else
+            {
+                var copy = new OrderItemModifierCreateDto
+                {
+                    ModifierOptionId = mod.ModifierOptionId,
+                    ProductId = mod.ProductId,
+                    ModifierName = mod.ModifierName ?? "Modifier",
+                    AdditionalPrice = mod.AdditionalPrice,
+                    Quantity = qty
+                };
+                result.Add(copy);
+                if (copy.ModifierOptionId > 0)
+                {
+                    byOptionId[copy.ModifierOptionId] = copy;
+                }
+            }
+        }
+
+        return result;
     }
 }

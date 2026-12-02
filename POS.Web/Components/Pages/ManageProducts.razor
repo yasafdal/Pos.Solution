@@ -15,36 +15,31 @@
 @inject AuthenticationStateProvider AuthStateProvider
 @inject POS.Web.Services.ProductImageUrlResolver ImageUrls
 
-<PageTitle>@(FilterCategoryId.HasValue && CurrentCategory != null ? $"{CurrentCategory.Name} - POS" : "Products - POS")</PageTitle>
+<PageTitle>@(FilterCategoryId.HasValue && CurrentCategory != null ? $"{CurrentCategory.Name} — AGRES" : "Products — AGRES")</PageTitle>
 
-<div class="w-100 py-2">
-    <!-- Header Toolbar -->
-    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-3 mb-3">
+<div>
+    <div class="agres-page-header">
         <div>
-            <h2 class="fw-bolder mb-1 text-dark" style="letter-spacing: -0.5px;">
-                @(FilterCategoryId.HasValue && CurrentCategory != null ? CurrentCategory.Name : "Products")
-            </h2>
-            <span class="text-secondary" style="font-size: 0.95rem;">
+            <h1 class="agres-page-title">
+                @(FilterCategoryId.HasValue && CurrentCategory != null ? CurrentCategory.Name : "Product Catalog")
+            </h1>
+            <p class="agres-page-subtitle">
                 @(FilterCategoryId.HasValue && CurrentCategory != null
-                    ? $"Manage inventory, pricing, and configurations for {CurrentCategory.Name}"
-                    : "Manage your inventory, pricing, and configurations")
-            </span>
+                    ? $"Manage pricing, recipes, and routing for {CurrentCategory.Name}"
+                    : "Manage products, pricing, modifiers, recipes, and station routing")
+            </p>
         </div>
-        
-        <div class="d-flex gap-2">
-            <!-- Manage Product Order Button -->
-            <button type="button" class="btn btn-outline-secondary rounded px-3 py-2 fw-semibold shadow-sm text-nowrap" @onclick="OpenReorderModal">
-                <i class="bi bi-arrow-down-up me-1"></i> Manage Product Order
+        <div class="agres-page-actions">
+            <button type="button" class="btn btn-outline-secondary text-nowrap" @onclick="OpenReorderModal">
+                <i class="bi bi-arrow-down-up me-1"></i>Product Order
             </button>
-            <button class="btn btn-primary rounded px-4 py-2 fw-bold shadow-sm text-nowrap" @onclick="OpenAddModal">
-                Add New Product
+            <button type="button" class="btn btn-primary text-nowrap" @onclick="OpenAddModal">
+                <i class="bi bi-plus-lg me-1"></i>Add Product
             </button>
         </div>
     </div>
 
-    <!-- Breadcrumbs & Search Row -->
-    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-2 mb-3">
-        <!-- Breadcrumb Navigation (Left) -->
+    <div class="agres-toolbar">
         <nav aria-label="breadcrumb">
             <ol class="breadcrumb custom-breadcrumb mb-0" style="--bs-breadcrumb-divider: '›';">
                 <li class="breadcrumb-item">
@@ -66,252 +61,204 @@
             </ol>
         </nav>
 
-        <!-- Search Input (Right) -->
-        <div class="position-relative" style="width: 280px;">
-            <i class="bi bi-search position-absolute text-muted" style="left: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; font-size: 0.85rem;"></i>
-            <input type="search" class="form-control form-control-sm rounded ps-4 bg-white shadow-none border"
-                   placeholder="Search name, SKU, barcode..."
+        <div class="agres-search-box">
+            <i class="bi bi-search agres-search-icon"></i>
+            <input type="search" class="form-control form-control-sm"
+                   placeholder="Search name, SKU, or barcode"
                    @bind="nameFilter"
                    @bind:event="oninput" />
         </div>
     </div>
 
-    <!-- Main Grid -->
     <div class="w-100">
         @if (products == null)
         {
-            <div class="text-center py-5 text-muted">
+            <div class="agres-loading-state">
                 <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
                 Loading products...
             </div>
         }
+        else if (FilteredProducts == null || !FilteredProducts.Any())
+        {
+            <div class="agres-empty-state">
+                <i class="bi bi-box-seam"></i>
+                <h5>No products found</h5>
+                <p class="mb-3">@(string.IsNullOrWhiteSpace(nameFilter) ? "Add your first catalog item to start ringing up sales." : $"No products match \"{nameFilter}\".")</p>
+                <button type="button" class="btn btn-primary btn-sm" @onclick="OpenAddModal">Add Product</button>
+            </div>
+        }
         else
         {
+            <div class="agres-table-card">
+                <div class="commercial-grid table-responsive w-100">
+                    <QuickGrid Items="@FilteredProducts" Pagination="@pagination" Theme="commercial">
+                        <TemplateColumn Context="product" Title="Image" Align="Align.Center">
+                            <div class="d-flex align-items-center justify-content-center">
+                                @if (!string.IsNullOrWhiteSpace(product.ImageUrl))
+                                {
+                                    <img src="@ImageUrls.Resolve(product.ImageUrl)" onerror="@ImageUrls.OnError"
+                                         alt="@product.Name"
+                                         class="rounded border object-fit-cover"
+                                         style="width: 44px; height: 44px;" />
+                                }
+                                else
+                                {
+                                    <div class="bg-light border rounded d-flex align-items-center justify-content-center"
+                                         style="width: 44px; height: 44px; color: var(--agres-text-muted);">
+                                        <i class="bi bi-image"></i>
+                                    </div>
+                                }
+                            </div>
+                        </TemplateColumn>
 
-            <div class="commercial-grid table-responsive w-100">
-                <QuickGrid Items="@FilteredProducts" Pagination="@pagination" Theme="commercial">
-        
-                    <!-- Product Image Thumbnail Column -->
-                    <TemplateColumn Context="product" Title="Image" Align="Align.Center">
-                        <div class="d-flex align-items-center justify-content-center py-1">
-                            @if (!string.IsNullOrWhiteSpace(product.ImageUrl))
+                        <TemplateColumn Context="product" Title="Order" SortBy="@(GridSort<ProductDto>.ByAscending(p => p.DisplayOrder))" Sortable="true" Align="Align.Center">
+                            <span class="agres-mono" style="color: var(--agres-text-secondary);">@product.DisplayOrder</span>
+                        </TemplateColumn>
+
+                        <TemplateColumn Context="product" Title="Type" SortBy="@(GridSort<ProductDto>.ByAscending(p => p.ProductType))" Sortable="true" Align="Align.Left">
+                            <span class="small" style="color: var(--agres-text-secondary);">@FormatProductType(product.ProductType)</span>
+                        </TemplateColumn>
+
+                        <TemplateColumn Context="product" Title="Product" SortBy="@(GridSort<ProductDto>.ByAscending(p => p.Name))" Sortable="true" Align="Align.Left">
+                            <div>
+                                <span class="d-block fw-medium">@(string.IsNullOrWhiteSpace(product.Name) ? "—" : product.Name)</span>
+                                @if (product.IsKitchenItem || product.IsBarItem)
+                                {
+                                    <div class="d-flex gap-1 mt-1">
+                                        @if (product.IsKitchenItem)
+                                        {
+                                            <span class="agres-status is-warning">Kitchen</span>
+                                        }
+                                        @if (product.IsBarItem)
+                                        {
+                                            <span class="agres-status is-accent">Bar</span>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        </TemplateColumn>
+
+                        <TemplateColumn Context="product" Title="Unit Value" SortBy="@(GridSort<ProductDto>.ByAscending(p => p.UnitValue))" Sortable="true" Align="Align.Right">
+                            @if (product.UnitValue.HasValue && product.UnitValue.Value > 0)
                             {
-                                <img src="@ImageUrls.Resolve(product.ImageUrl)" onerror="@ImageUrls.OnError"
-                                     alt="@product.Name"
-                                     class="rounded-3 border object-fit-cover shadow-sm"
-                                     style="width: 60px; height: 60px;" />
+                                <span class="agres-mono" style="color: var(--agres-text-secondary);">@product.UnitValue.Value.ToString("0.00")</span>
                             }
                             else
                             {
-                                <div class="bg-light border rounded-3 d-flex align-items-center justify-content-center text-secondary"
-                                     style="width: 60px; height: 60px; background-color: #f8f9fa;">
-                                    <i class="bi bi-image text-muted fs-4"></i>
-                                </div>
+                                <span style="color: var(--agres-text-muted);">—</span>
                             }
-                        </div>
-                    </TemplateColumn>
+                        </TemplateColumn>
 
-                    <!-- Display Order Column -->
-                    <PropertyColumn Property="@(p => p.DisplayOrder)" Title="Order" Sortable="true" Align="Align.Center" />
-
-                    <!-- Product Type Column -->
-                    <TemplateColumn Context="product" Title="Product Type" SortBy="@(GridSort<ProductDto>.ByAscending(p => p.ProductType))" Sortable="true" Align="Align.Left">
-                        <span class="text-secondary fw-medium">
-                            @FormatProductType(product.ProductType)
-                        </span>
-                    </TemplateColumn>
-
-                    <!-- Product Name Column -->
-                    <TemplateColumn Context="product" Title="Product Name" SortBy="@(GridSort<ProductDto>.ByAscending(p => p.Name))" Sortable="true" Align="Align.Left">
-                        <div>
-                            <span class="d-block fw-semibold text-dark text-truncate" title="@product.Name">@(string.IsNullOrWhiteSpace(product.Name) ? "—" : product.Name)</span>
-                            @if (product.IsKitchenItem || product.IsBarItem)
+                        <TemplateColumn Context="product" Title="UOM" SortBy="@(GridSort<ProductDto>.ByAscending(p => p.UnitOfMeasure))" Sortable="true" Align="Align.Left">
+                            @if (!string.IsNullOrWhiteSpace(product.UnitOfMeasure))
                             {
-                                <div class="d-flex gap-1 mt-1">
-                                    @if (product.IsKitchenItem)
-                                    {
-                                        <span class="badge bg-warning bg-opacity-25 text-dark border border-warning-subtle" style="font-size: 0.68rem; font-weight: 600;">Kitchen</span>
-                                    }
-                                    @if (product.IsBarItem)
-                                    {
-                                        <span class="badge bg-info bg-opacity-25 text-dark border border-info-subtle" style="font-size: 0.68rem; font-weight: 600;">Bar</span>
-                                    }
-                                </div>
+                                <span class="agres-mono small" style="color: var(--agres-text-secondary);">@product.UnitOfMeasure</span>
                             }
-                        </div>
-                    </TemplateColumn>
-
-                    <!-- Unit Value Column -->
-                    <TemplateColumn Context="product" Title="Unit Value" SortBy="@(GridSort<ProductDto>.ByAscending(p => p.UnitValue))" Sortable="true" Align="Align.Left">
-                        @if (product.UnitValue.HasValue && product.UnitValue.Value > 0)
-                        {
-                            <span class="text-secondary fw-medium">@product.UnitValue.Value.ToString("0.00")</span>
-                        }
-                        else
-                        {
-                            <span class="text-muted">—</span>
-                        }
-                    </TemplateColumn>
-
-                    <!-- UOM Column -->
-                    <TemplateColumn Context="product" Title="UOM" SortBy="@(GridSort<ProductDto>.ByAscending(p => p.UnitOfMeasure))" Sortable="true" Align="Align.Left">
-                        @if (!string.IsNullOrWhiteSpace(product.UnitOfMeasure))
-                        {
-                            <span class="text-secondary fw-medium">
-                                @product.UnitOfMeasure
-                            </span>
-                        }
-                        else
-                        {
-                            <span class="text-muted">—</span>
-                        }
-                    </TemplateColumn>
-
-                    <PropertyColumn Property="@(p => p.CategoryName)" Title="Category" Sortable="true" Align="Align.Left" />
-                    <PropertyColumn Property="@(p => p.CostPrice)" Title="Cost Price" Format="C2" Sortable="true" Align="Align.Left" />
-                    <TemplateColumn Context="product" Title="Price" SortBy="@(GridSort<ProductDto>.ByAscending(p => p.Price))" Sortable="true" Align="Align.Left">
-                        <div class="d-flex align-items-center gap-1">
-                            <span class="fw-semibold text-dark">₱@product.Price.ToString("N2")</span>
-                            @if (POS.Shared.Constants.PricingMethods.IsWeightBased(product.PricingMethod))
+                            else
                             {
-                                <span class="badge bg-primary bg-opacity-10 text-primary border border-primary-subtle" style="font-size: 0.65rem;" title="Weight-based pricing">per kg</span>
+                                <span style="color: var(--agres-text-muted);">—</span>
                             }
-                        </div>
-                    </TemplateColumn>
-                    
-                    <TemplateColumn Context="product" Title="Status" Align="Align.Center">
-                        @if (product.IsActive)
-                        {
-                            <span class="status-badge active">
-                                Active
-                            </span>
-                        }
-                        else
-                        {
-                            <span class="status-badge inactive">
-                                Inactive
-                            </span>
-                        }
-                    </TemplateColumn>
+                        </TemplateColumn>
 
-                    <TemplateColumn Context="product" Title="Actions" Align="Align.Right">
-                        <HeaderTemplate>
-                            <div class="actions-header-wrap">
-                                <span class="actions-header-text">Actions</span>
-                            </div>
-                        </HeaderTemplate>
-                        <ChildContent>
-                            <div class="actions-cell-wrap d-flex justify-content-end gap-2">
-                                @if (product.ProductType == "MadeToOrder")
+                        <PropertyColumn Property="@(p => p.CategoryName)" Title="Category" Sortable="true" Align="Align.Left" />
+
+                        <TemplateColumn Context="product" Title="Cost" SortBy="@(GridSort<ProductDto>.ByAscending(p => p.CostPrice))" Sortable="true" Align="Align.Right">
+                            <span class="agres-mono" style="color: var(--agres-text-secondary);">@CurrencyFormat.Peso(product.CostPrice)</span>
+                        </TemplateColumn>
+
+                        <TemplateColumn Context="product" Title="Price" SortBy="@(GridSort<ProductDto>.ByAscending(p => p.Price))" Sortable="true" Align="Align.Right">
+                            <div class="d-inline-flex align-items-center justify-content-end gap-1">
+                                <span class="agres-mono fw-medium">@CurrencyFormat.Peso(product.Price)</span>
+                                @if (POS.Shared.Constants.PricingMethods.IsWeightBased(product.PricingMethod))
                                 {
-                                    <button type="button" class="btn btn-sm btn-info text-white" @onclick="() => OpenRecipeModal(product)" title="Manage Recipe / Ingredients" aria-label="Manage Recipe / Ingredients">
-                                        <i class="bi bi-journal-text"></i>
-                                    </button>
+                                    <span class="agres-status is-accent" title="Weight-based pricing">/ kg</span>
                                 }
-                                <button type="button" class="btn btn-sm btn-warning text-dark" @onclick="() => OpenEditModal(product)" title="Edit Product" aria-label="Edit Product">
-                                    <i class="bi bi-pencil"></i>
-                                </button>
-                                <button type="button" class="btn btn-sm btn-danger text-white" @onclick="() => DeleteProduct(product.ProductId)" title="Delete Product" aria-label="Delete Product">
-                                    <i class="bi bi-trash"></i>
-                                </button>
                             </div>
-                        </ChildContent>
-                    </TemplateColumn>
-                </QuickGrid>
-            </div>
+                        </TemplateColumn>
 
-            <!-- Bootstrap Pagination Bar -->
-            <div class="d-flex flex-column flex-sm-row justify-content-between align-items-center pt-3 mt-1 border-top gap-3">
-                <div class="text-secondary small fw-medium">
-                    @GetShowingRangeText()
+                        <TemplateColumn Context="product" Title="Status" Align="Align.Center">
+                            <span class="status-badge @(product.IsActive ? "active" : "inactive")">@(product.IsActive ? "Active" : "Inactive")</span>
+                        </TemplateColumn>
+
+                        <TemplateColumn Context="product" Title="Actions" Align="Align.Right">
+                            <HeaderTemplate>
+                                <div class="actions-header-wrap"><span class="actions-header-text">Actions</span></div>
+                            </HeaderTemplate>
+                            <ChildContent>
+                                <div class="actions-cell-wrap">
+                                    @if (product.ProductType == "MadeToOrder")
+                                    {
+                                        <button type="button" class="btn btn-sm btn-outline-primary" @onclick="() => OpenRecipeModal(product)" title="Manage Recipe / BOM" aria-label="Manage Recipe / BOM">
+                                            <i class="bi bi-journal-text"></i>
+                                        </button>
+                                    }
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => OpenEditModal(product)" title="Edit Product" aria-label="Edit Product">
+                                        <i class="bi bi-pencil"></i>
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-danger" @onclick="() => DeleteProduct(product.ProductId)" title="Delete Product" aria-label="Delete Product">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </div>
+                            </ChildContent>
+                        </TemplateColumn>
+                    </QuickGrid>
                 </div>
 
-                <nav aria-label="Products table pagination">
-                    <ul class="pagination mb-0">
-                        <li class="page-item @(pagination.CurrentPageIndex == 0 ? "disabled" : "")">
-                            <button type="button" class="page-link" @onclick="() => GoToPage(pagination.CurrentPageIndex - 1)" disabled="@(pagination.CurrentPageIndex == 0)" aria-label="Previous">
-                                Previous
-                            </button>
-                        </li>
-
-                        @for (int i = 0; i < TotalPages; i++)
-                        {
-                            var pageIndex = i;
-                            var isActive = pagination.CurrentPageIndex == pageIndex;
-                            <li class="page-item @(isActive ? "active" : "")" aria-current="@(isActive ? "page" : null)">
-                                <button type="button" class="page-link" @onclick="() => GoToPage(pageIndex)">
-                                    @(pageIndex + 1)
-                                </button>
-                            </li>
-                        }
-
-                        <li class="page-item @(pagination.CurrentPageIndex >= TotalPages - 1 ? "disabled" : "")">
-                            <button type="button" class="page-link" @onclick="() => GoToPage(pagination.CurrentPageIndex + 1)" disabled="@(pagination.CurrentPageIndex >= TotalPages - 1)" aria-label="Next">
-                                Next
-                            </button>
-                        </li>
-                    </ul>
-                </nav>
+                <GridPagination CurrentPageIndex="@pagination.CurrentPageIndex"
+                                TotalItems="@(FilteredProducts?.Count() ?? 0)"
+                                ItemsPerPage="@pagination.ItemsPerPage"
+                                ItemLabel="products"
+                                AriaLabel="Products table pagination"
+                                OnPageChanged="GoToPage" />
             </div>
         }
     </div>
 </div>
 
-<!-- Modal Dialog with Blazor EditForm and Validation -->
 @if (isModalOpen)
 {
-    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(15, 23, 42, 0.5); backdrop-filter: blur(3px);" role="dialog" aria-modal="true">
+    <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true">
         <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-            
-            <!-- EditForm acts directly as the modal-content container -->
-            <EditForm Model="@currentProduct" OnValidSubmit="SaveProduct" class="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
+            <EditForm Model="@currentProduct" OnValidSubmit="SaveProduct" class="modal-content">
                 <DataAnnotationsValidator />
 
-                <!-- Modal Header -->
-                <div class="modal-header border-bottom px-4 py-3 d-flex justify-content-between align-items-center">
+                <div class="modal-header">
                     <div>
-                        <h5 class="fw-bold text-dark mb-0">@(isEditing ? "Edit Product" : "New Product")</h5>
-                        <small class="text-secondary" style="font-size: 0.85rem;">
-                            @(isEditing ? "Update product details and pricing" : "Enter the details to add a new product")
-                        </small>
+                        <h5 class="modal-title mb-0">@(isEditing ? "Edit Product" : "New Product")</h5>
+                        <div class="small" style="color: var(--agres-text-muted);">
+                            @(isEditing ? "Update product details, pricing, and routing" : "Configure catalog identity, pricing, and routing")
+                        </div>
                     </div>
                     <button type="button" class="btn-close shadow-none" @onclick="CloseModal" aria-label="Close"></button>
                 </div>
 
-                <!-- Modal Body (Scrollable) -->
-                <div class="modal-body px-4 py-3">
-                    
-                    <!-- 1. Basic Information -->
+                <div class="modal-body">
+                    <ValidationSummary class="text-danger small mb-3" />
+
                     <div class="mb-4">
-                        <div class="d-flex align-items-center gap-2 pb-2 mb-3 border-bottom">
-                            <div class="d-flex align-items-center justify-content-center bg-primary bg-opacity-10 text-primary rounded" style="width: 28px; height: 28px;">
-                                <i class="bi bi-tag-fill" style="font-size: 0.85rem;"></i>
-                            </div>
-                            <div>
-                                <h6 class="fw-bold text-dark mb-0" style="font-size: 0.95rem;">Basic Information</h6>
-                                <span class="text-secondary small" style="font-size: 0.78rem;">Product identity, category, and unit details</span>
-                            </div>
+                        <div class="pb-2 mb-3 border-bottom">
+                            <h6 class="fw-semibold mb-0">Basic Information</h6>
+                            <span class="small" style="color: var(--agres-text-muted);">Product identity, category, and unit details</span>
                         </div>
                         <div class="row g-3">
-                            <!-- Row 1: Primary Information (4 / 4 / 4) -->
                             <div class="col-12 col-md-4">
-                                <label class="form-label text-dark fw-semibold small mb-1">Product Name <span class="text-danger">*</span></label>
-                                <input type="text" class="form-control rounded" value="@currentProduct.Name" @oninput="OnProductNameChanged" placeholder="e.g. Espresso, Chocolate Donut" />
+                                <label class="form-label">Product Name <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" value="@currentProduct.Name" @oninput="OnProductNameChanged" placeholder="Espresso, Chocolate Donut" />
                             </div>
                             <div class="col-12 col-md-4">
-                                <label class="form-label text-dark fw-semibold small mb-1">Short Code</label>
+                                <label class="form-label">Short Code</label>
                                 <div class="input-group">
-                                    <input type="text" class="form-control rounded-start" value="@currentProduct.ShortCode" @oninput="OnShortCodeInput" placeholder="e.g. ICE LATTE" maxlength="30" />
-                                    <button type="button" class="btn btn-outline-secondary text-secondary px-2" @onclick="RegenerateShortCode" title="Regenerate Short Code">
-                                        <i class="bi bi-arrow-repeat"></i>
+                                    <input type="text" class="form-control" value="@currentProduct.ShortCode" @oninput="OnShortCodeInput" placeholder="ICE LATTE" maxlength="30" />
+                                    <button type="button" class="btn btn-outline-secondary px-2" @onclick="RegenerateShortCode" title="Regenerate Short Code">
+                                        <i class="bi bi-arrow-clockwise"></i>
                                     </button>
                                 </div>
-                                <small class="text-secondary" style="font-size: 0.72rem;">Max 30 chars for receipts.</small>
+                                <div class="form-text">Max 30 characters for receipts</div>
                             </div>
                             <div class="col-12 col-md-4">
-                                <label class="form-label text-dark fw-semibold small mb-1">Category <span class="text-danger">*</span></label>
-                                <InputSelect @bind-Value="currentProduct.CategoryId" class="form-select rounded">
-                                    <option value="0">Select Category...</option>
+                                <label class="form-label">Category <span class="text-danger">*</span></label>
+                                <InputSelect @bind-Value="currentProduct.CategoryId" class="form-select">
+                                    <option value="0">Select category</option>
                                     @foreach (var cat in categories)
                                     {
                                         <option value="@cat.CategoryId">@cat.Name</option>
@@ -319,23 +266,22 @@
                                 </InputSelect>
                             </div>
 
-                            <!-- Row 2: Specifications & Measurement (4 / 4 / 4) -->
                             <div class="col-12 col-md-4">
-                                <label class="form-label text-dark fw-semibold small mb-1">Product Type</label>
-                                <InputSelect @bind-Value="currentProduct.ProductType" class="form-select rounded">
+                                <label class="form-label">Product Type</label>
+                                <InputSelect @bind-Value="currentProduct.ProductType" class="form-select">
                                     <option value="Standard">Standard (Stock Item)</option>
                                     <option value="MadeToOrder">Made To Order (Kitchen)</option>
                                     <option value="RawMaterial">Raw Material</option>
                                 </InputSelect>
                             </div>
                             <div class="col-12 col-md-4">
-                                <label class="form-label text-dark fw-semibold small mb-1">Unit Value</label>
-                                <InputNumber @bind-Value="currentProduct.UnitValue" class="form-control rounded" placeholder="1" />
+                                <label class="form-label">Unit Value</label>
+                                <InputNumber @bind-Value="currentProduct.UnitValue" class="form-control agres-num" placeholder="1" />
                             </div>
                             <div class="col-12 col-md-4">
-                                <label class="form-label text-dark fw-semibold small mb-1">Unit of Measurement</label>
-                                <InputSelect @bind-Value="currentProduct.UnitOfMeasure" class="form-select rounded">
-                                    <option value="">-- None --</option>
+                                <label class="form-label">Unit of Measurement</label>
+                                <InputSelect @bind-Value="currentProduct.UnitOfMeasure" class="form-select">
+                                    <option value="">None</option>
                                     @if (availableUoms != null)
                                     {
                                         @foreach (var uom in availableUoms.Where(u => u.IsActive))
@@ -348,143 +294,117 @@
                         </div>
                     </div>
 
-                    <!-- 2. Pricing & Taxation -->
                     <div class="mb-4">
-                        <div class="d-flex align-items-center gap-2 pb-2 mb-3 border-bottom">
-                            <div class="d-flex align-items-center justify-content-center bg-success bg-opacity-10 text-success rounded" style="width: 28px; height: 28px;">
-                                <i class="bi bi-cash-stack" style="font-size: 0.85rem;"></i>
-                            </div>
-                            <div>
-                                <h6 class="fw-bold text-dark mb-0" style="font-size: 0.95rem;">Pricing & Tax</h6>
-                                <span class="text-secondary small" style="font-size: 0.78rem;">Cost price, selling price, and BIR tax classification</span>
-                            </div>
+                        <div class="pb-2 mb-3 border-bottom">
+                            <h6 class="fw-semibold mb-0">Pricing &amp; Tax</h6>
+                            <span class="small" style="color: var(--agres-text-muted);">Cost price, selling price, and BIR tax classification</span>
                         </div>
                         <div class="row g-3">
                             <div class="col-12 col-md-3">
-                                <label class="form-label text-dark fw-semibold small mb-1">Pricing Method</label>
-                                <InputSelect @bind-Value="currentProduct.PricingMethod" class="form-select rounded" @bind-Value:after="OnPricingMethodChanged">
+                                <label class="form-label">Pricing Method</label>
+                                <InputSelect @bind-Value="currentProduct.PricingMethod" class="form-select" @bind-Value:after="OnPricingMethodChanged">
                                     <option value="Fixed">Standard (Fixed Price)</option>
                                     <option value="WeightBased">Weight-Based (Per KG)</option>
                                 </InputSelect>
-                                <small class="text-secondary" style="font-size: 0.72rem;">
+                                <div class="form-text">
                                     @(POS.Shared.Constants.PricingMethods.IsWeightBased(currentProduct.PricingMethod) ? "Sold by weight (₱/kg)" : "Fixed price per piece")
-                                </small>
-                            </div>
-                            <div class="col-12 col-md-3">
-                                <label class="form-label text-dark fw-semibold small mb-1">Cost Price</label>
-                                <div class="input-group">
-                                    <span class="input-group-text bg-light text-muted border-end-0">₱</span>
-                                    <InputNumber @bind-Value="currentProduct.CostPrice" class="form-control rounded-end" placeholder="0.00" />
                                 </div>
-                                <small class="text-secondary" style="font-size: 0.72rem;">Acquisition / Supplier cost</small>
                             </div>
                             <div class="col-12 col-md-3">
-                                <label class="form-label text-dark fw-semibold small mb-1">
+                                <label class="form-label">Cost Price</label>
+                                <div class="input-group">
+                                    <span class="input-group-text">₱</span>
+                                    <InputNumber @bind-Value="currentProduct.CostPrice" class="form-control agres-num" placeholder="0.00" />
+                                </div>
+                                <div class="form-text">Supplier cost</div>
+                            </div>
+                            <div class="col-12 col-md-3">
+                                <label class="form-label">
                                     @(POS.Shared.Constants.PricingMethods.IsWeightBased(currentProduct.PricingMethod) ? "Price Per KG" : "Selling Price") <span class="text-danger">*</span>
                                 </label>
                                 <div class="input-group">
-                                    <span class="input-group-text bg-light text-muted border-end-0">₱</span>
-                                    <InputNumber @bind-Value="currentProduct.Price" class="form-control rounded-end" placeholder="0.00" />
+                                    <span class="input-group-text">₱</span>
+                                    <InputNumber @bind-Value="currentProduct.Price" class="form-control agres-num" placeholder="0.00" />
                                     @if (POS.Shared.Constants.PricingMethods.IsWeightBased(currentProduct.PricingMethod))
                                     {
-                                        <span class="input-group-text bg-light text-muted border-start-0 small">/ kg</span>
+                                        <span class="input-group-text small">/ kg</span>
                                     }
                                 </div>
-                                <small class="text-secondary" style="font-size: 0.72rem;">
-                                    @(POS.Shared.Constants.PricingMethods.IsWeightBased(currentProduct.PricingMethod) ? "Selling price per 1.0 kg" : "Retail price charged to customer")
-                                </small>
+                                <div class="form-text">
+                                    @(POS.Shared.Constants.PricingMethods.IsWeightBased(currentProduct.PricingMethod) ? "Selling price per 1.0 kg" : "Retail price")
+                                </div>
                             </div>
                             <div class="col-12 col-md-3">
-                                <label class="form-label text-dark fw-semibold small mb-1">Tax Class</label>
-                                <InputSelect @bind-Value="currentProduct.TaxId" class="form-select rounded">
+                                <label class="form-label">Tax Class</label>
+                                <InputSelect @bind-Value="currentProduct.TaxId" class="form-select">
                                     <option value="">Exempt / No Tax</option>
                                     @foreach (var tax in taxes)
                                     {
                                         <option value="@tax.TaxId">@tax.Name</option>
                                     }
                                 </InputSelect>
-                                <small class="text-secondary" style="font-size: 0.72rem;">BIR compliance category</small>
+                                <div class="form-text">BIR compliance category</div>
                             </div>
                         </div>
                     </div>
 
-                    <!-- 3. Inventory & Identification -->
                     <div class="mb-4">
-                        <div class="d-flex align-items-center gap-2 pb-2 mb-3 border-bottom">
-                            <div class="d-flex align-items-center justify-content-center bg-warning bg-opacity-10 text-warning-emphasis rounded" style="width: 28px; height: 28px;">
-                                <i class="bi bi-box-seam" style="font-size: 0.85rem;"></i>
-                            </div>
-                            <div>
-                                <h6 class="fw-bold text-dark mb-0" style="font-size: 0.95rem;">Inventory & Tracking</h6>
-                                <span class="text-secondary small" style="font-size: 0.78rem;">Stock counts, low stock reorder alert, and item identifiers</span>
-                            </div>
+                        <div class="pb-2 mb-3 border-bottom">
+                            <h6 class="fw-semibold mb-0">Inventory &amp; Identification</h6>
+                            <span class="small" style="color: var(--agres-text-muted);">SKU and barcode identifiers</span>
                         </div>
                         <div class="row g-3">
-                            <div class="col-6 col-md-6">
-                                <label class="form-label text-dark fw-semibold small mb-1">SKU</label>
-                                <InputText @bind-Value="currentProduct.SKU" class="form-control rounded" placeholder="e.g. SKU-101" />
-                                <small class="text-secondary" style="font-size: 0.72rem;">Internal item code</small>
+                            <div class="col-12 col-sm-6">
+                                <label class="form-label">SKU</label>
+                                <InputText @bind-Value="currentProduct.SKU" class="form-control agres-mono" placeholder="SKU-101" />
                             </div>
-                            <div class="col-6 col-md-6">
-                                <label class="form-label text-dark fw-semibold small mb-1">Barcode</label>
-                                <InputText @bind-Value="currentProduct.Barcode" class="form-control rounded" placeholder="Scan or type..." />
-                                <small class="text-secondary" style="font-size: 0.72rem;">UPC / EAN scanner code</small>
+                            <div class="col-12 col-sm-6">
+                                <label class="form-label">Barcode</label>
+                                <InputText @bind-Value="currentProduct.Barcode" class="form-control agres-mono" placeholder="Scan or type barcode" />
                             </div>
                         </div>
                     </div>
 
-                    <!-- 4. Product Image -->
                     <div class="mb-4">
-                        <div class="d-flex align-items-center gap-2 pb-2 mb-3 border-bottom">
-                            <div class="d-flex align-items-center justify-content-center bg-info bg-opacity-10 text-info-emphasis rounded" style="width: 28px; height: 28px;">
-                                <i class="bi bi-image" style="font-size: 0.85rem;"></i>
-                            </div>
-                            <div>
-                                <h6 class="fw-bold text-dark mb-0" style="font-size: 0.95rem;">Product Image</h6>
-                                <span class="text-secondary small" style="font-size: 0.78rem;">Thumbnail photo displayed on POS catalog and registers</span>
-                            </div>
+                        <div class="pb-2 mb-3 border-bottom">
+                            <h6 class="fw-semibold mb-0">Product Image</h6>
+                            <span class="small" style="color: var(--agres-text-muted);">Thumbnail displayed on POS catalog and registers</span>
                         </div>
-                        <div class="p-3 bg-light rounded border d-flex align-items-center gap-3">
+                        <div class="p-3 bg-light rounded border d-flex flex-wrap align-items-center gap-3">
                             @if (!string.IsNullOrWhiteSpace(currentProduct.ImageUrl))
                             {
                                 <div class="position-relative flex-shrink-0">
-                                    <img src="@ImageUrls.Resolve(currentProduct.ImageUrl)" onerror="@ImageUrls.OnError" alt="Product Preview" class="rounded border object-fit-cover shadow-sm" style="width: 72px; height: 72px;" />
-                                    <button type="button" class="btn btn-sm btn-danger rounded-circle position-absolute top-0 start-100 translate-middle p-0 d-flex align-items-center justify-content-center shadow" style="width: 22px; height: 22px;" @onclick="RemoveImage" title="Remove Image">
+                                    <img src="@ImageUrls.Resolve(currentProduct.ImageUrl)" onerror="@ImageUrls.OnError" alt="Product Preview" class="rounded border object-fit-cover" style="width: 68px; height: 68px;" />
+                                    <button type="button" class="btn btn-sm btn-danger rounded-circle position-absolute top-0 start-100 translate-middle p-0 d-flex align-items-center justify-content-center" style="width: 22px; height: 22px;" @onclick="RemoveImage" title="Remove Image" aria-label="Remove Image">
                                         &times;
                                     </button>
                                 </div>
                             }
                             else
                             {
-                                <div class="bg-white border rounded d-flex flex-column align-items-center justify-content-center text-muted flex-shrink-0 shadow-sm" style="width: 72px; height: 72px;">
-                                    <i class="bi bi-image text-secondary" style="font-size: 1.25rem;"></i>
-                                    <span style="font-size: 0.65rem;" class="fw-semibold text-secondary">No Image</span>
+                                <div class="bg-white border rounded d-flex flex-column align-items-center justify-content-center flex-shrink-0" style="width: 68px; height: 68px; color: var(--agres-text-muted);">
+                                    <i class="bi bi-image"></i>
+                                    <span style="font-size: 0.68rem;">No image</span>
                                 </div>
                             }
 
                             <div class="flex-grow-1">
-                                <label class="form-label text-dark fw-semibold small mb-1">Choose Photo</label>
-                                <InputFile OnChange="HandleImageSelected" class="form-control rounded" accept=".jpg,.jpeg,.png,.webp" />
-                                <small class="text-secondary d-block mt-1" style="font-size: 0.75rem;">Supported formats: JPG, PNG, WEBP (Max 5MB)</small>
+                                <label class="form-label">Choose Photo</label>
+                                <InputFile OnChange="HandleImageSelected" class="form-control" accept=".jpg,.jpeg,.png,.webp" />
+                                <div class="form-text">JPG, PNG, or WEBP up to 5 MB</div>
                             </div>
                         </div>
                     </div>
 
-                    <!-- 5. Product Modifiers & Add-on Groups -->
                     <div class="mb-4">
-                        <div class="d-flex align-items-center gap-2 pb-2 mb-3 border-bottom">
-                            <div class="d-flex align-items-center justify-content-center bg-purple bg-opacity-10 text-purple rounded" style="width: 28px; height: 28px; background-color: rgba(111, 66, 193, 0.1) !important; color: #6f42c1 !important;">
-                                <i class="bi bi-collection-fill" style="font-size: 0.85rem;"></i>
-                            </div>
-                            <div>
-                                <h6 class="fw-bold text-dark mb-0" style="font-size: 0.95rem;">Product Modifiers & Add-on Groups</h6>
-                                <span class="text-secondary small" style="font-size: 0.78rem;">Assign modifier groups (e.g. Size, Toppings, Add-ons) to this product</span>
-                            </div>
+                        <div class="pb-2 mb-3 border-bottom">
+                            <h6 class="fw-semibold mb-0">Product Modifiers</h6>
+                            <span class="small" style="color: var(--agres-text-muted);">Assign selectable modifier groups to this product</span>
                         </div>
                         @if (availableModifierGroups == null || !availableModifierGroups.Any())
                         {
-                            <div class="text-secondary small p-3 bg-light rounded border">
-                                No modifier groups available. Create modifier groups in Modifier Management first.
+                            <div class="small p-3 bg-light rounded border" style="color: var(--agres-text-secondary);">
+                                No modifier groups available. Create groups under Product Modifiers first.
                             </div>
                         }
                         else
@@ -496,13 +416,13 @@
                                     <div class="col-12 col-md-6">
                                         <div class="p-3 bg-light rounded border h-100 d-flex align-items-center justify-content-between">
                                             <div>
-                                                <label class="form-check-label fw-bold text-dark mb-0 d-block" for="@($"modGroup_{group.ModifierGroupId}")">@group.Name</label>
-                                                <small class="text-secondary" style="font-size: 0.78rem;">
-                                                    @(group.MaxSelections > 1 ? "Multiple selections" : "Single selection") 
-                                                    @(group.IsRequired ? "• Required" : "• Optional")
+                                                <label class="form-check-label fw-medium mb-0 d-block" for="@($"modGroup_{group.ModifierGroupId}")">@group.Name</label>
+                                                <small style="color: var(--agres-text-muted);">
+                                                    @(group.MaxSelections > 1 ? "Multiple selections" : "Single selection")
+                                                    @(group.IsRequired ? " · Required" : " · Optional")
                                                 </small>
                                             </div>
-                                            <div class="form-check form-switch mb-0 fs-5 ms-3">
+                                            <div class="form-check form-switch mb-0 ms-3">
                                                 <input class="form-check-input" type="checkbox" id="@($"modGroup_{group.ModifierGroupId}")"
                                                        checked="@isChecked"
                                                        @onchange="@(e => ToggleModifierGroup(group.ModifierGroupId, (bool)(e.Value ?? false)))" />
@@ -514,25 +434,19 @@
                         }
                     </div>
 
-                    <!-- 6. POS & Kitchen Routing Settings -->
                     <div>
-                        <div class="d-flex align-items-center gap-2 pb-2 mb-3 border-bottom">
-                            <div class="d-flex align-items-center justify-content-center bg-secondary bg-opacity-10 text-secondary rounded" style="width: 28px; height: 28px;">
-                                <i class="bi bi-sliders" style="font-size: 0.85rem;"></i>
-                            </div>
-                            <div>
-                                <h6 class="fw-bold text-dark mb-0" style="font-size: 0.95rem;">POS &amp; Preparation Settings</h6>
-                                <span class="text-secondary small" style="font-size: 0.78rem;">Configure register visibility and preparation order routing</span>
-                            </div>
+                        <div class="pb-2 mb-3 border-bottom">
+                            <h6 class="fw-semibold mb-0">POS &amp; Preparation Routing</h6>
+                            <span class="small" style="color: var(--agres-text-muted);">Register visibility and kitchen/bar ticket routing</span>
                         </div>
                         <div class="row g-3">
                             <div class="col-12 col-md-4">
                                 <div class="p-3 bg-light rounded border h-100 d-flex align-items-center justify-content-between">
                                     <div>
-                                        <label class="form-check-label fw-bold text-dark mb-0 d-block" for="activeSwitch">Active in POS</label>
-                                        <small class="text-secondary" style="font-size: 0.78rem;">Enable product for cashier ring-up and orders</small>
+                                        <label class="form-check-label fw-medium mb-0 d-block" for="activeSwitch">Active in POS</label>
+                                        <small style="color: var(--agres-text-muted);">Available for cashier sales</small>
                                     </div>
-                                    <div class="form-check form-switch mb-0 fs-5 ms-3">
+                                    <div class="form-check form-switch mb-0 ms-2">
                                         <InputCheckbox class="form-check-input" id="activeSwitch" @bind-Value="currentProduct.IsActive" />
                                     </div>
                                 </div>
@@ -540,10 +454,10 @@
                             <div class="col-12 col-md-4">
                                 <div class="p-3 bg-light rounded border h-100 d-flex align-items-center justify-content-between">
                                     <div>
-                                        <label class="form-check-label fw-bold text-dark mb-0 d-block" for="kitchenSwitch">Route to Kitchen</label>
-                                        <small class="text-secondary" style="font-size: 0.78rem;">Auto-print preparation ticket to kitchen printer</small>
+                                        <label class="form-check-label fw-medium mb-0 d-block" for="kitchenSwitch">Route to Kitchen</label>
+                                        <small style="color: var(--agres-text-muted);">Print to kitchen station</small>
                                     </div>
-                                    <div class="form-check form-switch mb-0 fs-5 ms-3">
+                                    <div class="form-check form-switch mb-0 ms-2">
                                         <InputCheckbox class="form-check-input" id="kitchenSwitch" @bind-Value="currentProduct.IsKitchenItem" />
                                     </div>
                                 </div>
@@ -551,25 +465,21 @@
                             <div class="col-12 col-md-4">
                                 <div class="p-3 bg-light rounded border h-100 d-flex align-items-center justify-content-between">
                                     <div>
-                                        <label class="form-check-label fw-bold text-dark mb-0 d-block" for="barSwitch">Route to Bar</label>
-                                        <small class="text-secondary" style="font-size: 0.78rem;">Auto-print preparation ticket to bar printer</small>
+                                        <label class="form-check-label fw-medium mb-0 d-block" for="barSwitch">Route to Bar</label>
+                                        <small style="color: var(--agres-text-muted);">Print to bar station</small>
                                     </div>
-                                    <div class="form-check form-switch mb-0 fs-5 ms-3">
+                                    <div class="form-check form-switch mb-0 ms-2">
                                         <InputCheckbox class="form-check-input" id="barSwitch" @bind-Value="currentProduct.IsBarItem" />
                                     </div>
                                 </div>
                             </div>
                         </div>
                     </div>
-
                 </div>
 
-                <!-- Modal Footer -->
-                <div class="modal-footer border-top bg-light px-4 py-3 d-flex justify-content-end align-items-center gap-2">
-                    <button type="button" class="btn btn-outline-secondary rounded px-4 fw-medium" @onclick="CloseModal">
-                        Cancel
-                    </button>
-                    <button type="submit" class="btn @(isEditing ? "btn-warning text-dark" : "btn-primary") rounded px-4 fw-bold shadow-sm" disabled="@isSaving">
+                <div class="modal-footer d-flex justify-content-end align-items-center gap-2">
+                    <button type="button" class="btn btn-outline-secondary" @onclick="CloseModal">Cancel</button>
+                    <button type="submit" class="btn btn-primary" disabled="@isSaving">
                         @if (isSaving)
                         {
                             <span class="spinner-border spinner-border-sm me-1" role="status"></span>
@@ -578,34 +488,29 @@
                     </button>
                 </div>
             </EditForm>
-
         </div>
     </div>
 }
 
-
-<!-- Recipe / BOM Management Modal -->
 @if (isRecipeModalOpen && selectedProductForRecipe != null)
-
 {
-    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(15, 23, 42, 0.5); backdrop-filter: blur(3px);" role="dialog">
-        <div class="modal-dialog modal-lg modal-dialog-centered">
-            <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
-                <div class="modal-header border-bottom px-4 py-3">
+    <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
                     <div>
-                        <h5 class="fw-bold mb-0">Recipe / BOM — @selectedProductForRecipe.Name</h5>
-                        <small class="text-muted">Define raw material quantities required to prepare 1 serving</small>
+                        <h5 class="modal-title mb-0">Recipe / BOM — @selectedProductForRecipe.Name</h5>
+                        <div class="small" style="color: var(--agres-text-muted);">Define raw material quantities required to prepare 1 serving</div>
                     </div>
-                    <button type="button" class="btn-close" @onclick="CloseRecipeModal"></button>
+                    <button type="button" class="btn-close shadow-none" @onclick="CloseRecipeModal" aria-label="Close"></button>
                 </div>
-                <div class="modal-body px-4 py-3">
-                    <!-- Inline Form to Add Raw Material -->
-                    <EditForm Model="@newRecipeItem" OnValidSubmit="AddIngredientToRecipe" class="p-3 bg-light rounded-3 border mb-4">
+                <div class="modal-body">
+                    <EditForm Model="@newRecipeItem" OnValidSubmit="AddIngredientToRecipe" class="p-3 bg-light rounded border mb-4">
                         <div class="row g-3 align-items-end">
                             <div class="col-12 col-md-5">
-                                <label class="form-label fw-semibold small mb-1">Raw Material <span class="text-danger">*</span></label>
-                                <InputSelect @bind-Value="newRecipeItem.RawMaterialProductId" class="form-select rounded-3">
-                                    <option value="0">Select Ingredient...</option>
+                                <label class="form-label">Raw Material <span class="text-danger">*</span></label>
+                                <InputSelect @bind-Value="newRecipeItem.RawMaterialProductId" class="form-select form-select-sm">
+                                    <option value="0">Select ingredient</option>
                                     @foreach (var rm in products.Where(p => p.ProductType == "RawMaterial"))
                                     {
                                         <option value="@rm.ProductId">@rm.Name (@rm.UnitOfMeasure)</option>
@@ -613,13 +518,13 @@
                                 </InputSelect>
                             </div>
                             <div class="col-12 col-md-3">
-                                <label class="form-label fw-semibold small mb-1">Qty Required <span class="text-danger">*</span></label>
-                                <InputNumber @bind-Value="newRecipeItem.QuantityRequired" class="form-control rounded-3" step="0.01" />
+                                <label class="form-label">Qty Required <span class="text-danger">*</span></label>
+                                <InputNumber @bind-Value="newRecipeItem.QuantityRequired" class="form-control form-control-sm agres-num" step="0.01" />
                             </div>
                             <div class="col-12 col-md-2">
-                                <label class="form-label fw-semibold small mb-1">UOM</label>
-                                <InputSelect @bind-Value="newRecipeItem.Uom" class="form-select rounded-3">
-                                    <option value="">Unit...</option>
+                                <label class="form-label">UOM</label>
+                                <InputSelect @bind-Value="newRecipeItem.Uom" class="form-select form-select-sm">
+                                    <option value="">Unit</option>
                                     @if (availableUoms != null)
                                     {
                                         @foreach (var uom in availableUoms.Where(u => u.IsActive))
@@ -630,82 +535,77 @@
                                 </InputSelect>
                             </div>
                             <div class="col-12 col-md-2 d-grid">
-                                <button type="submit" class="btn btn-primary rounded-3 fw-bold" disabled="@isRecipeSaving">
-                                    Add Item
-                                </button>
+                                <button type="submit" class="btn btn-primary btn-sm" disabled="@isRecipeSaving">Add Item</button>
                             </div>
                         </div>
                     </EditForm>
 
-                    <!-- Assigned Recipe Items Table -->
-                    <div class="table-responsive border rounded-3">
-                        <table class="table table-hover align-middle mb-0">
-                            <thead class="table-light">
-                                <tr>
-                                    <th>Ingredient / Raw Material</th>
-                                    <th class="text-center">Qty Required</th>
-                                    <th class="text-center">UOM</th>
-                                    <th class="text-end pe-3">Action</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @if (recipeList.Any())
-                                {
-                                    @foreach (var item in recipeList)
+                    <div class="agres-table-card">
+                        <div class="table-responsive">
+                            <table class="table agres-table align-middle mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>Ingredient</th>
+                                        <th class="text-end">Qty Required</th>
+                                        <th class="text-center">UOM</th>
+                                        <th class="text-end">Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @if (recipeList.Any())
+                                    {
+                                        @foreach (var item in recipeList)
+                                        {
+                                            <tr>
+                                                <td class="fw-medium">@item.RawMaterialName</td>
+                                                <td class="text-end agres-mono">@item.QuantityRequired</td>
+                                                <td class="text-center"><span class="agres-status is-neutral agres-mono">@item.Uom</span></td>
+                                                <td class="text-end">
+                                                    <div class="actions-cell-wrap">
+                                                        <button type="button" class="btn btn-sm btn-outline-danger" @onclick="() => RemoveIngredient(item.RecipeId, item.RawMaterialName)" title="Remove Ingredient" aria-label="Remove Ingredient">
+                                                            <i class="bi bi-trash"></i>
+                                                        </button>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        }
+                                    }
+                                    else
                                     {
                                         <tr>
-                                            <td class="fw-semibold">@item.RawMaterialName</td>
-                                            <td class="text-center fw-bold text-primary">@item.QuantityRequired</td>
-                                            <td class="text-center">
-                                                <span class="badge bg-light text-dark border">@item.Uom</span>
-                                            </td>
-                                            <td class="text-end pe-3">
-                                                <button type="button" class="btn btn-sm btn-danger text-white" @onclick="() => RemoveIngredient(item.RecipeId, item.RawMaterialName)" title="Remove Ingredient" aria-label="Remove Ingredient">
-                                                    <i class="bi bi-trash"></i>
-                                                </button>
-                                            </td>
+                                            <td colspan="4" class="text-center py-4 small" style="color: var(--agres-text-muted);">No raw materials assigned to this recipe yet.</td>
                                         </tr>
                                     }
-                                }
-                                else
-                                {
-                                    <tr>
-                                        <td colspan="4" class="text-center py-4 text-muted">No raw materials assigned to this recipe yet.</td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
                 </div>
-                <div class="modal-footer border-top bg-light px-4 py-3">
-                    <button type="button" class="btn btn-secondary rounded-pill px-4" @onclick="CloseRecipeModal">Close</button>
+                <div class="modal-footer d-flex justify-content-end">
+                    <button type="button" class="btn btn-outline-secondary" @onclick="CloseRecipeModal">Close</button>
                 </div>
             </div>
         </div>
     </div>
 }
 
-<!-- Reorder Products Modal Dialog -->
 @if (isReorderModalOpen)
 {
-    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(15, 23, 42, 0.5); backdrop-filter: blur(3px);" role="dialog" aria-modal="true">
+    <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true">
         <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
-            <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
-                <div class="modal-header border-bottom px-4 py-3 d-flex justify-content-between align-items-center">
+            <div class="modal-content">
+                <div class="modal-header">
                     <div>
-                        <h5 class="fw-bold text-dark mb-0">Manage Product Display Order</h5>
-                        <small class="text-secondary" style="font-size: 0.85rem;">
-                            Drag items or use the up/down arrows to configure product display sequence for the selected category.
-                        </small>
+                        <h5 class="modal-title mb-0">Product Display Order</h5>
+                        <div class="small" style="color: var(--agres-text-muted);">Drag rows or use arrows to set the POS product order within a category</div>
                     </div>
                     <button type="button" class="btn-close shadow-none" @onclick="CloseReorderModal" aria-label="Close"></button>
                 </div>
 
-                <div class="modal-body px-4 py-3">
-                    <!-- Category Selector -->
+                <div class="modal-body">
                     <div class="mb-3">
-                        <label class="form-label text-dark fw-semibold small mb-1">Select Category to Reorder</label>
-                        <select class="form-select rounded-3 shadow-none" value="@reorderCategoryId" @onchange="OnReorderCategorySelectionChanged">
+                        <label class="form-label">Category</label>
+                        <select class="form-select" value="@reorderCategoryId" @onchange="OnReorderCategorySelectionChanged">
                             @foreach (var cat in categories.Where(c => !c.IsDeleted).OrderBy(c => c.DisplayOrder).ThenBy(c => c.CategoryId))
                             {
                                 <option value="@cat.CategoryId">@cat.Name</option>
@@ -715,69 +615,67 @@
 
                     @if (isLoadingReorderProducts)
                     {
-                        <div class="text-center py-4 text-muted">
+                        <div class="text-center py-4 small" style="color: var(--agres-text-muted);">
                             <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
-                            Loading products for category...
+                            Loading products...
                         </div>
                     }
                     else if (reorderProductList == null || !reorderProductList.Any())
                     {
-                        <div class="text-center py-4 text-muted">No products found in this category.</div>
+                        <div class="text-center py-4 small" style="color: var(--agres-text-muted);">No products found in this category.</div>
                     }
                     else
                     {
-                        <div class="list-group list-group-flush gap-2">
+                        <div class="d-flex flex-column gap-2">
                             @for (int i = 0; i < reorderProductList.Count; i++)
                             {
                                 var index = i;
                                 var prod = reorderProductList[index];
-                                <div class="list-group-item d-flex align-items-center justify-content-between p-2 rounded-3 border bg-white @(draggedProductIndex == index ? "border-primary opacity-50" : "")"
+                                <div class="d-flex align-items-center justify-content-between p-2 rounded border bg-white @(draggedProductIndex == index ? "border-primary opacity-50" : "")"
                                      draggable="true"
                                      @ondragstart="() => OnProductDragStart(index)"
                                      @ondragover:preventDefault
                                      @ondrop="() => OnProductDrop(index)"
                                      style="cursor: grab;">
-                                    <div class="d-flex align-items-center gap-3">
-                                        <i class="bi bi-grip-vertical text-secondary fs-5" title="Drag to reorder"></i>
-                                        <span class="badge bg-secondary text-white rounded-pill px-2 py-1" style="min-width: 28px;">
-                                            @(index + 1)
-                                        </span>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <i class="bi bi-grip-vertical" style="color: var(--agres-text-muted);" title="Drag to reorder"></i>
+                                        <span class="quantity-badge">@(index + 1)</span>
                                         @if (!string.IsNullOrWhiteSpace(prod.ImageUrl))
                                         {
                                             <img src="@ImageUrls.Resolve(prod.ImageUrl)" onerror="@ImageUrls.OnError"
                                                  alt="@prod.Name"
-                                                 class="rounded-2 border object-fit-cover"
-                                                 style="width: 38px; height: 38px;" />
+                                                 class="rounded border object-fit-cover"
+                                                 style="width: 36px; height: 36px;" />
                                         }
                                         else
                                         {
-                                            <div class="bg-light border rounded-2 d-flex align-items-center justify-content-center text-secondary"
-                                                 style="width: 38px; height: 38px;">
-                                                <i class="bi bi-image text-muted"></i>
+                                            <div class="bg-light border rounded d-flex align-items-center justify-content-center"
+                                                 style="width: 36px; height: 36px; color: var(--agres-text-muted);">
+                                                <i class="bi bi-image"></i>
                                             </div>
                                         }
                                         <div>
-                                            <span class="fw-semibold text-dark">@prod.Name</span>
-                                            <div class="d-flex align-items-center gap-2 small text-muted">
-                                                <span>₱@prod.Price.ToString("N2")</span>
+                                            <span class="fw-medium">@prod.Name</span>
+                                            <div class="d-flex align-items-center gap-2 small" style="color: var(--agres-text-muted);">
+                                                <span class="agres-mono">@CurrencyFormat.Peso(prod.Price)</span>
                                                 @if (!prod.IsActive)
                                                 {
-                                                    <span class="badge bg-secondary-subtle text-secondary border" style="font-size: 0.68rem;">Inactive</span>
+                                                    <span class="status-badge inactive">Inactive</span>
                                                 }
                                             </div>
                                         </div>
                                     </div>
                                     <div class="d-flex align-items-center gap-1">
-                                        <button type="button" class="btn btn-sm btn-light border px-2 py-1"
+                                        <button type="button" class="btn btn-sm btn-outline-secondary"
                                                 disabled="@(index == 0)"
                                                 @onclick="() => MoveProductUp(index)"
-                                                title="Move Up">
+                                                title="Move Up" aria-label="Move Up">
                                             <i class="bi bi-chevron-up"></i>
                                         </button>
-                                        <button type="button" class="btn btn-sm btn-light border px-2 py-1"
+                                        <button type="button" class="btn btn-sm btn-outline-secondary"
                                                 disabled="@(index == reorderProductList.Count - 1)"
                                                 @onclick="() => MoveProductDown(index)"
-                                                title="Move Down">
+                                                title="Move Down" aria-label="Move Down">
                                             <i class="bi bi-chevron-down"></i>
                                         </button>
                                     </div>
@@ -787,15 +685,11 @@
                     }
                 </div>
 
-                <div class="modal-footer border-top bg-light px-4 py-3 d-flex justify-content-between align-items-center">
-                    <span class="small text-muted">
-                        <i class="bi bi-info-circle me-1"></i> Changes only affect products inside this category.
-                    </span>
+                <div class="modal-footer d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <span class="small" style="color: var(--agres-text-muted);">Changes apply only to products in this category</span>
                     <div class="d-flex gap-2">
-                        <button type="button" class="btn btn-outline-secondary rounded px-4 fw-medium" @onclick="CloseReorderModal">
-                            Cancel
-                        </button>
-                        <button type="button" class="btn btn-primary rounded px-4 fw-bold shadow-sm" @onclick="SaveReorderedProducts" disabled="@(isSavingProductReorder || !reorderProductList.Any())">
+                        <button type="button" class="btn btn-outline-secondary" @onclick="CloseReorderModal">Cancel</button>
+                        <button type="button" class="btn btn-primary" @onclick="SaveReorderedProducts" disabled="@(isSavingProductReorder || !reorderProductList.Any())">
                             @if (isSavingProductReorder)
                             {
                                 <span class="spinner-border spinner-border-sm me-1" role="status"></span>
@@ -1080,7 +974,7 @@
             CloseReorderModal();
             await Swal.FireAsync(new SweetAlertOptions
             {
-                Title = "Order Saved!",
+                Title = "Order Saved",
                 Text = "Product display order updated successfully.",
                 Icon = SweetAlertIcon.Success,
                 ConfirmButtonText = "OK",
@@ -1473,12 +1367,12 @@
         var result = await Swal.FireAsync(new SweetAlertOptions
         {
             Title = "Are you sure?",
-            Text = "You are about to delete this product. This cannot be undone!",
+            Text = "You are about to delete this product. This cannot be undone.",
             Icon = SweetAlertIcon.Warning,
             ShowCancelButton = true,
             ConfirmButtonColor = "#d33",
             CancelButtonColor = "#64748b",
-            ConfirmButtonText = "Yes, delete it!",
+            ConfirmButtonText = "Delete product",
             CancelButtonText = "Cancel"
         });
 
@@ -1491,7 +1385,7 @@
 
                 await Swal.FireAsync(new SweetAlertOptions
                 {
-                    Title = "Deleted!",
+                    Title = "Deleted",
                     Text = "The product has been removed.",
                     Icon = SweetAlertIcon.Success,
                     ConfirmButtonText = "OK",
@@ -1579,7 +1473,7 @@
             ShowCancelButton = true,
             ConfirmButtonColor = "#d33",
             CancelButtonColor = "#64748b",
-            ConfirmButtonText = "Yes, remove it!",
+            ConfirmButtonText = "Remove",
             CancelButtonText = "Cancel"
         });
 
@@ -1592,7 +1486,7 @@
                     await LoadRecipe();
                     await Swal.FireAsync(new SweetAlertOptions
                     {
-                        Title = "Removed!",
+                        Title = "Removed",
                         Text = "The ingredient has been removed from the recipe.",
                         Icon = SweetAlertIcon.Success,
                         ConfirmButtonText = "OK",

@@ -1,0 +1,105 @@
+@namespace POS.Web.Components.Shared
+
+@if (TotalItems > 0)
+{
+    <div class="agres-pagination-bar">
+        <div class="agres-pagination-summary">
+            Showing <span class="agres-num">@StartItem</span>–<span class="agres-num">@EndItem</span> of <span class="agres-num">@TotalItems</span> @ItemLabel
+        </div>
+
+        @if (TotalPages > 1)
+        {
+            <nav aria-label="@AriaLabel">
+                <ul class="pagination pagination-sm mb-0">
+                    <li class="page-item @(CurrentPageIndex <= 0 ? "disabled" : "")">
+                        <button type="button"
+                                class="page-link"
+                                @onclick="() => SelectPage(CurrentPageIndex - 1)"
+                                disabled="@(CurrentPageIndex <= 0)"
+                                aria-label="Previous">
+                            Previous
+                        </button>
+                    </li>
+
+                    @foreach (var slot in VisiblePages)
+                    {
+                        if (slot == -1)
+                        {
+                            <li class="page-item disabled" aria-hidden="true">
+                                <span class="page-link">&hellip;</span>
+                            </li>
+                        }
+                        else
+                        {
+                            var pageIndex = slot;
+                            var isActive = CurrentPageIndex == pageIndex;
+                            <li class="page-item @(isActive ? "active" : "")" aria-current="@(isActive ? "page" : null)">
+                                <button type="button"
+                                        class="page-link"
+                                        @onclick="() => SelectPage(pageIndex)">
+                                    @(pageIndex + 1)
+                                </button>
+                            </li>
+                        }
+                    }
+
+                    <li class="page-item @(CurrentPageIndex >= TotalPages - 1 ? "disabled" : "")">
+                        <button type="button"
+                                class="page-link"
+                                @onclick="() => SelectPage(CurrentPageIndex + 1)"
+                                disabled="@(CurrentPageIndex >= TotalPages - 1)"
+                                aria-label="Next">
+                            Next
+                        </button>
+                    </li>
+                </ul>
+            </nav>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public int CurrentPageIndex { get; set; }
+    [Parameter] public int TotalItems { get; set; }
+    [Parameter] public int ItemsPerPage { get; set; } = 10;
+    [Parameter] public string ItemLabel { get; set; } = "entries";
+    [Parameter] public string AriaLabel { get; set; } = "Table pagination";
+    [Parameter] public EventCallback<int> OnPageChanged { get; set; }
+
+    private int SafePageSize => ItemsPerPage > 0 ? ItemsPerPage : 10;
+    private int TotalPages => TotalItems <= 0 ? 1 : (int)Math.Ceiling((double)TotalItems / SafePageSize);
+    private int StartItem => TotalItems == 0 ? 0 : (CurrentPageIndex * SafePageSize) + 1;
+    private int EndItem => Math.Min((CurrentPageIndex + 1) * SafePageSize, TotalItems);
+
+    private IEnumerable<int> VisiblePages
+    {
+        get
+        {
+            var pages = new List<int>();
+            if (TotalPages <= 7)
+            {
+                for (int i = 0; i < TotalPages; i++) pages.Add(i);
+                return pages;
+            }
+
+            pages.Add(0);
+            int windowStart = Math.Max(1, CurrentPageIndex - 1);
+            int windowEnd = Math.Min(TotalPages - 2, CurrentPageIndex + 1);
+
+            if (windowStart > 1) pages.Add(-1);
+            for (int i = windowStart; i <= windowEnd; i++) pages.Add(i);
+            if (windowEnd < TotalPages - 2) pages.Add(-1);
+            pages.Add(TotalPages - 1);
+            return pages;
+        }
+    }
+
+    private async Task SelectPage(int pageIndex)
+    {
+        if (pageIndex < 0 || pageIndex >= TotalPages || pageIndex == CurrentPageIndex)
+            return;
+
+        if (OnPageChanged.HasDelegate)
+            await OnPageChanged.InvokeAsync(pageIndex);
+    }
+}

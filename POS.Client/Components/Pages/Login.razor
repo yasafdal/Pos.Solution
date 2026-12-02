@@ -15,52 +15,43 @@
 <div class="pos-login-card">
     @if (lockStatus?.IsTerminalLocked == true)
     {
-        <!-- POS Terminal Locked Screen -->
         <div class="pos-header">
-            <div class="pos-logo-icon" style="background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%); box-shadow: 0 10px 15px -3px rgba(220, 38, 38, 0.4);">
-                <i class="bi bi-shield-lock-fill fs-2"></i>
+            <div class="pos-logo-box is-locked">
+                <i class="bi bi-shield-lock fs-4"></i>
             </div>
-            <h2 class="pos-title">POS Terminal Locked</h2>
-            <p class="pos-subtitle text-danger fw-semibold">Z-Reading Finalized for Current Business Day</p>
+            <h2 class="pos-title">Terminal locked</h2>
+            <p class="pos-subtitle text-danger">Z-reading finalized for current business day</p>
         </div>
 
-        @if (!string.IsNullOrEmpty(errorMessage))
-        {
-            <div class="pos-error-badge w-100">
-                <i class="bi bi-exclamation-circle-fill me-1"></i>
-                <span>@errorMessage</span>
-            </div>
-        }
-
-        <div class="w-100 rounded-4 p-3 mb-3" style="background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(239, 68, 68, 0.35);">
-            <div class="small text-light mb-3" style="line-height: 1.5;">
-                @(lockStatus.LockMessage ?? "End-of-Day Z-Reading has been finalized for this POS Terminal for the current business day. No logins or sales are permitted until 4:00 AM (Asia/Manila).")
+        <div class="pos-lock-details w-100">
+            <div class="small text-secondary mb-3" style="line-height: 1.5;">
+                @(lockStatus.LockMessage ?? "End-of-day Z-reading has been finalized for this POS terminal for the current business day. No logins or sales are permitted until 4:00 AM (Asia/Manila).")
             </div>
 
-            <div class="d-flex justify-content-between py-1 border-top border-secondary border-opacity-25 small">
+            <div class="pos-kv-row">
                 <span class="text-secondary">Terminal</span>
-                <span class="fw-semibold text-white">@(provisionedTerminalName ?? $"Terminal #{lockStatus.TerminalId}")</span>
+                <span class="pos-tabular text-light">@(provisionedTerminalName ?? $"Terminal #{lockStatus.TerminalId}")</span>
             </div>
-            <div class="d-flex justify-content-between py-1 border-top border-secondary border-opacity-25 small">
-                <span class="text-secondary">Business Date</span>
-                <span class="fw-semibold text-white font-monospace">@(lockStatus.ClosedBusinessDate ?? "—")</span>
+            <div class="pos-kv-row">
+                <span class="text-secondary">Business date</span>
+                <span class="font-monospace text-light">@(lockStatus.ClosedBusinessDate ?? "—")</span>
             </div>
-            <div class="d-flex justify-content-between py-1 border-top border-secondary border-opacity-25 small">
-                <span class="text-secondary">Z-Reading Finalized By</span>
-                <span class="fw-semibold text-warning">@(lockStatus.LockedByCashier ?? "Supervisor")</span>
+            <div class="pos-kv-row">
+                <span class="text-secondary">Finalized by</span>
+                <span class="text-warning">@(lockStatus.LockedByCashier ?? "Supervisor")</span>
             </div>
             @if (lockStatus.LockedAtUtc.HasValue)
             {
-                <div class="d-flex justify-content-between py-1 border-top border-secondary border-opacity-25 small">
-                    <span class="text-secondary">Finalized At</span>
-                    <span class="text-white">@POS.Shared.Services.BusinessDayClock.FormatManilaDateTime(lockStatus.LockedAtUtc.Value)</span>
+                <div class="pos-kv-row">
+                    <span class="text-secondary">Finalized at</span>
+                    <span class="font-monospace text-light">@POS.Shared.Services.BusinessDayClock.FormatManilaDateTime(lockStatus.LockedAtUtc.Value)</span>
                 </div>
             }
             @if (lockStatus.UnlockAtUtc.HasValue)
             {
-                <div class="d-flex justify-content-between py-1 border-top border-secondary border-opacity-25 small">
-                    <span class="text-secondary">Automatic Unlock</span>
-                    <span class="fw-bold text-info">@POS.Shared.Services.BusinessDayClock.FormatManilaDateTime(lockStatus.UnlockAtUtc.Value)</span>
+                <div class="pos-kv-row">
+                    <span class="text-secondary">Automatic unlock</span>
+                    <span class="font-monospace text-primary">@POS.Shared.Services.BusinessDayClock.FormatManilaDateTime(lockStatus.UnlockAtUtc.Value)</span>
                 </div>
             }
         </div>
@@ -68,27 +59,27 @@
         @if (lockStatus.ClockTamperDetected)
         {
             <div class="pos-error-badge w-100 mb-3">
-                <i class="bi bi-clock-history me-1"></i>
+                <i class="bi bi-clock-history"></i>
                 <span>Untrusted device clock change detected. Terminal remains locked until verified 4:00 AM (Asia/Manila).</span>
             </div>
         }
 
         <button type="button"
-                class="btn btn-outline-light w-100 rounded-3 py-2 fw-semibold"
+                class="btn btn-outline-secondary w-100"
                 @onclick="RefreshTerminalLockStatusAsync"
                 disabled="@isLoading">
-            <i class="bi bi-arrow-clockwise me-1"></i>
-            Check Unlock Status
+            <i class="bi bi-arrow-clockwise"></i>
+            <span>Check unlock status</span>
         </button>
 
         <div class="pos-footer w-100 flex-column">
             <div class="helper-text text-center">
-                Terminal &amp; closing cashier restrictions reset automatically at 4:00 AM (Asia/Manila).
+                Restrictions reset automatically at 4:00 AM (Asia/Manila)
             </div>
             @if (ShowDevServerSwitcher)
             {
-                <div class="mt-3 pt-2 text-center border-top border-secondary border-opacity-25 w-100">
-                    <button type="button" class="btn btn-link text-secondary text-decoration-none p-0 font-monospace" style="font-size: 0.72rem;" @onclick="ToggleServerEndpointAsync" title="Click to switch between Localhost and UAT">
+                <div class="pos-dev-server-row">
+                    <button type="button" class="pos-dev-server-btn" @onclick="ToggleServerEndpointAsync" title="Switch between Localhost and UAT">
                         <i class="bi bi-hdd-network me-1"></i>Server: @CurrentServerDisplay <i class="bi bi-pencil-square ms-1"></i>
                     </button>
                 </div>
@@ -97,309 +88,110 @@
     }
     else
     {
-    <!-- POS Terminal Branding -->
-    <div class="pos-header">
-        <div class="pos-logo-icon">
-            <i class="bi bi-display fs-2"></i>
+        <div class="pos-header">
+            <div class="pos-logo-box">
+                <AgresBrandMark Size="34" />
+            </div>
+            <h2 class="pos-title">AGRES POS</h2>
+            <p class="pos-subtitle">
+                @if (!string.IsNullOrWhiteSpace(provisionedTerminalName))
+                {
+                    <span class="font-monospace">@provisionedTerminalName</span>
+                }
+                else
+                {
+                    <span>Enter your 4-digit PIN</span>
+                }
+            </p>
         </div>
-        <h2 class="pos-title">POS Terminal</h2>
-        <p class="pos-subtitle">Enter your 4-digit PIN to begin</p>
-    </div>
 
-    <!-- Error Alert -->
-    @if (!string.IsNullOrEmpty(errorMessage))
-    {
-        <div class="pos-error-badge">
-            <i class="bi bi-exclamation-circle-fill me-1"></i>
-            <span>@errorMessage</span>
-        </div>
-    }
-    else if (lockStatus?.HasUnresolvedPreviousDayShift == true)
-    {
-        <div class="w-100 rounded-3 px-3 py-2 mb-3 small text-start" style="background: rgba(245, 158, 11, 0.16); border: 1px solid rgba(245, 158, 11, 0.55); color: #fde68a;">
-            <div class="fw-bold d-flex align-items-center gap-1 mb-1">
-                <i class="bi bi-exclamation-triangle-fill text-warning"></i>
-                <span>Unresolved Previous-Day Cashier Shift</span>
+        @if (lockStatus?.HasUnresolvedPreviousDayShift == true)
+        {
+            <div class="pos-shift-notice pos-shift-notice-warning">
+                <div class="fw-semibold d-flex align-items-center gap-2 mb-1">
+                    <i class="bi bi-exclamation-triangle"></i>
+                    <span>Unresolved previous-day shift</span>
+                </div>
+                <div class="mb-1">
+                    Business date: <strong class="font-monospace">@lockStatus.UnresolvedShiftBusinessDate</strong> •
+                    Cashier: <strong>@lockStatus.UnresolvedShiftCashierId</strong>
+                </div>
+                @if (string.Equals(lockStatus.UnresolvedShiftRecoveryStatus, TerminalClosingLockDto.RecoveryStatusUnverifiedCash, StringComparison.OrdinalIgnoreCase))
+                {
+                    <div class="text-danger mb-1">
+                        <i class="bi bi-search me-1"></i>Cash unverified — flagged for investigation
+                        @if (!string.IsNullOrWhiteSpace(lockStatus.UnresolvedShiftInvestigationReason))
+                        {
+                            <span>: @lockStatus.UnresolvedShiftInvestigationReason</span>
+                        }
+                    </div>
+                }
+                <div class="text-secondary" style="font-size: 0.75rem;">
+                    Enter a Manager or Supervisor PIN to complete overnight shift recovery.
+                </div>
             </div>
-            <div class="mb-1">
-                Business Date: <strong class="font-monospace">@lockStatus.UnresolvedShiftBusinessDate</strong> •
-                Original Cashier: <strong>@lockStatus.UnresolvedShiftCashierId</strong>
+        }
+        else if (!string.IsNullOrWhiteSpace(lockStatus?.ActiveShiftOwnerCashierId))
+        {
+            <div class="pos-shift-notice pos-shift-notice-info text-center">
+                <i class="bi bi-person-lock me-1"></i>
+                Open shift assigned to <strong>@lockStatus.ActiveShiftOwnerCashierId</strong>. Sign in as this cashier or an authorized supervisor until Close Cashier is completed.
             </div>
-            @if (string.Equals(lockStatus.UnresolvedShiftRecoveryStatus, TerminalClosingLockDto.RecoveryStatusUnverifiedCash, StringComparison.OrdinalIgnoreCase))
+        }
+
+        <div class="pin-display" aria-label="PIN progress">
+            @for (int i = 0; i < 4; i++)
             {
-                <div class="text-danger fw-semibold mb-1">
-                    <i class="bi bi-search me-1"></i>Cash Unverified — Flagged for Investigation
-                    @if (!string.IsNullOrWhiteSpace(lockStatus.UnresolvedShiftInvestigationReason))
-                    {
-                        <span>: @lockStatus.UnresolvedShiftInvestigationReason</span>
-                    }
+                var isFilled = pin.Length > i;
+                <div class="pin-dot @(isFilled ? "filled" : "")"></div>
+            }
+        </div>
+
+        <div class="numpad-grid">
+            <button type="button" class="numpad-btn" @onclick="() => AppendDigit('1')" disabled="@isLoading">1</button>
+            <button type="button" class="numpad-btn" @onclick="() => AppendDigit('2')" disabled="@isLoading">2</button>
+            <button type="button" class="numpad-btn" @onclick="() => AppendDigit('3')" disabled="@isLoading">3</button>
+
+            <button type="button" class="numpad-btn" @onclick="() => AppendDigit('4')" disabled="@isLoading">4</button>
+            <button type="button" class="numpad-btn" @onclick="() => AppendDigit('5')" disabled="@isLoading">5</button>
+            <button type="button" class="numpad-btn" @onclick="() => AppendDigit('6')" disabled="@isLoading">6</button>
+
+            <button type="button" class="numpad-btn" @onclick="() => AppendDigit('7')" disabled="@isLoading">7</button>
+            <button type="button" class="numpad-btn" @onclick="() => AppendDigit('8')" disabled="@isLoading">8</button>
+            <button type="button" class="numpad-btn" @onclick="() => AppendDigit('9')" disabled="@isLoading">9</button>
+
+            <button type="button" class="numpad-btn action-btn clear-btn" @onclick="ClearPin" disabled="@isLoading" aria-label="Clear PIN">
+                <span>C</span>
+            </button>
+            <button type="button" class="numpad-btn" @onclick="() => AppendDigit('0')" disabled="@isLoading">0</button>
+            <button type="button" class="numpad-btn action-btn backspace-btn" @onclick="Backspace" disabled="@isLoading" aria-label="Backspace">
+                <i class="bi bi-backspace"></i>
+            </button>
+        </div>
+
+        <div class="pos-footer flex-column">
+            @if (isLoading)
+            {
+                <div class="loading-indicator">
+                    <span class="spinner"></span>
+                    <span>Authenticating cashier...</span>
                 </div>
             }
-            <div style="font-size: 0.78rem; color: #fef3c7;">
-                A new cashier cannot take over this drawer. A Manager or Supervisor must enter their PIN to review and perform Overnight Shift Recovery.
-            </div>
+            else
+            {
+                <div class="helper-text">Enter 4-digit cashier PIN</div>
+            }
+            @if (ShowDevServerSwitcher)
+            {
+                <div class="pos-dev-server-row">
+                    <button type="button" class="pos-dev-server-btn" @onclick="ToggleServerEndpointAsync" title="Switch between Localhost and UAT">
+                        <i class="bi bi-hdd-network me-1"></i>Server: @CurrentServerDisplay <i class="bi bi-pencil-square ms-1"></i>
+                    </button>
+                </div>
+            }
         </div>
-    }
-    else if (!string.IsNullOrWhiteSpace(lockStatus?.ActiveShiftOwnerCashierId))
-    {
-        <div class="w-100 rounded-3 px-3 py-2 mb-3 small text-center" style="background: rgba(59, 130, 246, 0.14); border: 1px solid rgba(59, 130, 246, 0.35); color: #bfdbfe;">
-            <i class="bi bi-person-lock me-1"></i>
-            Open shift assigned to <strong>@lockStatus.ActiveShiftOwnerCashierId</strong>. Only this cashier or an authorized supervisor (Senior Cashier / Manager) may sign in until Close Cashier is completed.
-        </div>
-    }
-
-    <!-- PIN Visual Dots -->
-    <div class="pin-display">
-        @for (int i = 0; i < 4; i++)
-        {
-            var isFilled = pin.Length > i;
-            <div class="pin-dot @(isFilled ? "filled" : "")"></div>
-        }
-    </div>
-
-    <!-- POS Numpad Grid -->
-    <div class="numpad-grid">
-        <button type="button" class="numpad-btn" @onclick="() => AppendDigit('1')" disabled="@isLoading">1</button>
-        <button type="button" class="numpad-btn" @onclick="() => AppendDigit('2')" disabled="@isLoading">2</button>
-        <button type="button" class="numpad-btn" @onclick="() => AppendDigit('3')" disabled="@isLoading">3</button>
-
-        <button type="button" class="numpad-btn" @onclick="() => AppendDigit('4')" disabled="@isLoading">4</button>
-        <button type="button" class="numpad-btn" @onclick="() => AppendDigit('5')" disabled="@isLoading">5</button>
-        <button type="button" class="numpad-btn" @onclick="() => AppendDigit('6')" disabled="@isLoading">6</button>
-
-        <button type="button" class="numpad-btn" @onclick="() => AppendDigit('7')" disabled="@isLoading">7</button>
-        <button type="button" class="numpad-btn" @onclick="() => AppendDigit('8')" disabled="@isLoading">8</button>
-        <button type="button" class="numpad-btn" @onclick="() => AppendDigit('9')" disabled="@isLoading">9</button>
-
-        <button type="button" class="numpad-btn action-btn clear-btn" @onclick="ClearPin" disabled="@isLoading">
-            <span>C</span>
-        </button>
-        <button type="button" class="numpad-btn" @onclick="() => AppendDigit('0')" disabled="@isLoading">0</button>
-        <button type="button" class="numpad-btn action-btn backspace-btn" @onclick="Backspace" disabled="@isLoading">
-            <i class="bi bi-backspace-fill fs-5"></i>
-        </button>
-    </div>
-
-    <!-- Status / Loading -->
-    <div class="pos-footer">
-        @if (isLoading)
-        {
-            <div class="loading-indicator">
-                <span class="spinner"></span>
-                <span>Authenticating cashier...</span>
-            </div>
-        }
-        else
-        {
-            <div class="helper-text">Tap keypad to enter PIN</div>
-        }
-        @if (ShowDevServerSwitcher)
-        {
-            <div class="mt-3 pt-2 text-center border-top border-secondary border-opacity-25 w-100">
-                <button type="button" class="btn btn-link text-secondary text-decoration-none p-0 font-monospace" style="font-size: 0.72rem;" @onclick="ToggleServerEndpointAsync" title="Click to switch between Localhost and UAT">
-                    <i class="bi bi-hdd-network me-1"></i>Server: @CurrentServerDisplay <i class="bi bi-pencil-square ms-1"></i>
-                </button>
-            </div>
-        }
-    </div>
     }
 </div>
-
-<style>
-    .pos-login-card {
-        background: #1e293b;
-        border: 1px solid #334155;
-        border-radius: 1.5rem;
-        padding: 2.5rem 2rem;
-        width: 100%;
-        max-width: 420px;
-        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
-        color: #f8fafc;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        user-select: none;
-    }
-
-    .pos-header {
-        text-align: center;
-        margin-bottom: 1.5rem;
-    }
-
-    .pos-logo-icon {
-        width: 64px;
-        height: 64px;
-        border-radius: 1rem;
-        background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        margin: 0 auto 1rem;
-        color: #ffffff;
-        box-shadow: 0 10px 15px -3px rgba(59, 130, 246, 0.4);
-    }
-
-    .pos-title {
-        font-size: 1.5rem;
-        font-weight: 700;
-        margin: 0;
-        color: #f8fafc;
-        letter-spacing: -0.025em;
-    }
-
-    .pos-subtitle {
-        font-size: 0.9rem;
-        color: #94a3b8;
-        margin: 0.35rem 0 0;
-    }
-
-    .pos-error-badge {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-        background: rgba(239, 68, 68, 0.15);
-        border: 1px solid rgba(239, 68, 68, 0.4);
-        color: #fca5a5;
-        font-size: 0.85rem;
-        font-weight: 500;
-        padding: 0.5rem 1rem;
-        border-radius: 0.75rem;
-        margin-bottom: 1.25rem;
-        animation: shake 0.3s ease-in-out;
-    }
-
-    @@keyframes shake {
-        0%, 100% { transform: translateX(0); }
-        25% { transform: translateX(-6px); }
-        75% { transform: translateX(6px); }
-    }
-
-    .pin-display {
-        display: flex;
-        justify-content: center;
-        gap: 1.25rem;
-        margin-bottom: 2rem;
-        padding: 0.75rem 0;
-    }
-
-    .pin-dot {
-        width: 18px;
-        height: 18px;
-        border-radius: 50%;
-        border: 2px solid #475569;
-        background: transparent;
-        transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
-    }
-
-    .pin-dot.filled {
-        background: #3b82f6;
-        border-color: #60a5fa;
-        transform: scale(1.15);
-        box-shadow: 0 0 12px rgba(59, 130, 246, 0.6);
-    }
-
-    .hidden-pin-input {
-        position: absolute;
-        opacity: 0;
-        pointer-events: none;
-        width: 0;
-        height: 0;
-    }
-
-    .numpad-grid {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 0.85rem;
-        width: 100%;
-        max-width: 320px;
-    }
-
-    .numpad-btn {
-        height: 68px;
-        border-radius: 1rem;
-        border: 1px solid #334155;
-        background: #0f172a;
-        color: #f8fafc;
-        font-size: 1.5rem;
-        font-weight: 600;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        cursor: pointer;
-        transition: all 0.12s ease;
-        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2);
-    }
-
-    .numpad-btn:hover:not(:disabled) {
-        background: #1e293b;
-        border-color: #475569;
-        transform: translateY(-2px);
-    }
-
-    .numpad-btn:active:not(:disabled) {
-        background: #334155;
-        transform: translateY(1px);
-    }
-
-    .numpad-btn:disabled {
-        opacity: 0.5;
-        cursor: not-allowed;
-    }
-
-    .action-btn {
-        font-size: 1.15rem;
-    }
-
-    .clear-btn {
-        color: #f87171;
-        background: rgba(239, 68, 68, 0.1);
-        border-color: rgba(239, 68, 68, 0.25);
-    }
-
-    .clear-btn:hover:not(:disabled) {
-        background: rgba(239, 68, 68, 0.2);
-        border-color: rgba(239, 68, 68, 0.4);
-    }
-
-    .backspace-btn {
-        color: #94a3b8;
-    }
-
-    .pos-footer {
-        margin-top: 1.75rem;
-        min-height: 24px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-    }
-
-    .helper-text {
-        font-size: 0.8rem;
-        color: #64748b;
-    }
-
-    .loading-indicator {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-        color: #60a5fa;
-        font-size: 0.85rem;
-        font-weight: 500;
-    }
-
-    .spinner {
-        width: 14px;
-        height: 14px;
-        border: 2px solid rgba(96, 165, 250, 0.25);
-        border-top-color: #60a5fa;
-        border-radius: 50%;
-        animation: spin 0.7s linear infinite;
-    }
-
-    @@keyframes spin {
-        to { transform: rotate(360deg); }
-    }
-</style>
 
 @code {
     private string pin = string.Empty;
@@ -501,15 +293,7 @@
             Microsoft.Maui.Storage.Preferences.Default.Set("UAT_ApiBaseUrl", nextTarget);
             Http.BaseAddress = new Uri(nextTarget);
             await RefreshTerminalLockStatusAsync();
-            await Swal.FireAsync(new SweetAlertOptions
-            {
-                Toast = true,
-                Position = SweetAlertPosition.TopEnd,
-                ShowConfirmButton = false,
-                Timer = 2500,
-                Icon = SweetAlertIcon.Success,
-                Title = $"Target set to {nextTarget}"
-            });
+            Toast.Success($"Target set to {nextTarget}", "Server updated");
             StateHasChanged();
         }
 #else
@@ -906,6 +690,7 @@
             if (lockStatus?.IsTerminalLocked == true)
             {
                 errorMessage = lockStatus.LockMessage ?? "POS Terminal is locked for the remainder of the current business day until 4:00 AM (Asia/Manila).";
+                Toast.Warning(errorMessage, "Terminal locked");
                 return;
             }
 
@@ -969,6 +754,7 @@
                 if (outlet == null)
                 {
                     errorMessage = "This device UUID is not paired to an active terminal.";
+                    Toast.Error(errorMessage, "Terminal not paired");
                     return;
                 }
                 if (!string.IsNullOrEmpty(outlet.Token))
@@ -1050,17 +836,23 @@
                 errorMessage = isNetworkError
                     ? "Offline PIN not found in local cache. Log in online once to sync staff PINs."
                     : "Invalid PIN. Please try again.";
+                if (isNetworkError)
+                    Toast.Warning(errorMessage, "Offline sign-in unavailable");
+                else
+                    Toast.Error(errorMessage, "Sign-in failed");
                 pin = string.Empty;
             }
         }
         catch (InvalidOperationException ex)
         {
             errorMessage = ex.Message;
+            Toast.Warning(ex.Message, "Sign-in blocked");
         }
         catch (Exception ex)
         {
             if (await TryOfflinePinLoginAsync(pin)) return;
-            errorMessage = $"Server error: {ex.Message}";
+            errorMessage = "Sign-in error";
+            Toast.ErrorFromException(ex, "Unable to sign in right now. Please try again.", "Sign-in failed");
             pin = string.Empty;
         }
         finally

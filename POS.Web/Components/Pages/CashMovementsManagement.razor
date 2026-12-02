@@ -14,126 +14,115 @@
 @inject IJSRuntime JS
 @inject SweetAlertService Swal
 
-<PageTitle>Cash Drawer, Closings & Reconciliation - POS Admin</PageTitle>
+<PageTitle>Cash Movements &amp; Reconciliation — AGRES</PageTitle>
 
-<div class="w-100 py-2">
-    <!-- Header -->
-    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-3 mb-3">
+<div>
+    <div class="agres-page-header">
         <div>
-            <h2 class="fw-bolder mb-1 text-dark" style="letter-spacing: -0.5px;">Cash Drawer, Blind Closings & Reconciliation</h2>
-            <span class="text-secondary" style="font-size: 0.95rem;">Audit shift closings, denomination counts, cashier-declared payments, supervisor recounts, and drawer movements across Branch → Outlet → Terminal</span>
+            <h1 class="agres-page-title">Cash Drawer &amp; Shift Reconciliation</h1>
+            <p class="agres-page-subtitle">Shift closings, denomination counts, supervisor recounts, and drawer movements</p>
         </div>
-        <div class="d-flex gap-2 flex-wrap">
-            <button class="btn btn-outline-secondary rounded-3 px-3 py-2 fw-semibold shadow-sm" @onclick="ExportCsvAsync">
-                <i class="bi bi-download me-1"></i> Export CSV
+        <div class="agres-page-actions">
+            <button type="button" class="btn btn-outline-secondary btn-sm text-nowrap" @onclick="ExportCsvAsync">
+                <i class="bi bi-download me-1"></i>Export CSV
             </button>
-            <button class="btn btn-outline-secondary rounded-3 px-3 py-2 fw-semibold shadow-sm" @onclick="LoadAllDataAsync">
-                <i class="bi bi-arrow-clockwise me-1"></i> Refresh
+            <button type="button" class="btn btn-outline-secondary btn-sm text-nowrap" @onclick="LoadAllDataAsync">
+                <i class="bi bi-arrow-clockwise me-1"></i>Refresh
             </button>
-            <button class="btn btn-primary rounded-3 px-4 py-2 fw-bold shadow-sm" @onclick="OpenNewCategoryModal">
-                <i class="bi bi-plus-circle me-1"></i> New Movement Category
+            <button type="button" class="btn btn-primary btn-sm text-nowrap" @onclick="OpenNewCategoryModal">
+                <i class="bi bi-plus-lg me-1"></i>New Category
             </button>
         </div>
     </div>
 
-    <!-- Navigation Tabs -->
-    <ul class="nav nav-pills gap-2 mb-4">
-        <li class="nav-item">
-            <button class="nav-link rounded-3 fw-bold @(activeTab == "CLOSINGS" ? "active bg-dark text-white" : "bg-white text-dark border")"
-                    @onclick='() => activeTab = "CLOSINGS"'>
-                <i class="bi bi-calculator me-1"></i> Shift Closings & Reconciliation
-                <span class="badge bg-secondary ms-1">@shifts.Count</span>
+    <ul class="agres-tabs" role="tablist">
+        <li>
+            <button type="button" class="agres-tab-btn @(activeTab == "CLOSINGS" ? "active" : "")" @onclick='() => activeTab = "CLOSINGS"'>
+                Shift Closings <span class="agres-tab-count">@shifts.Count</span>
             </button>
         </li>
-        <li class="nav-item">
-            <button class="nav-link rounded-3 fw-bold @(activeTab == "HISTORY" ? "active bg-dark text-white" : "bg-white text-dark border")"
-                    @onclick='() => activeTab = "HISTORY"'>
-                <i class="bi bi-clock-history me-1"></i> Movement History
+        <li>
+            <button type="button" class="agres-tab-btn @(activeTab == "HISTORY" ? "active" : "")" @onclick='() => activeTab = "HISTORY"'>
+                Movement History
             </button>
         </li>
-        <li class="nav-item">
-            <button class="nav-link rounded-3 fw-bold @(activeTab == "PENDING" ? "active bg-dark text-white" : "bg-white text-dark border")"
-                    @onclick='() => activeTab = "PENDING"'>
-                <i class="bi bi-shield-exclamation me-1"></i> Pending Approvals
+        <li>
+            <button type="button" class="agres-tab-btn @(activeTab == "PENDING" ? "active" : "")" @onclick='() => activeTab = "PENDING"'>
+                Pending Approvals
                 @if (PendingMovements.Count() > 0)
                 {
-                    <span class="badge bg-danger ms-1">@PendingMovements.Count()</span>
+                    <span class="agres-status is-danger ms-1">@PendingMovements.Count()</span>
                 }
             </button>
         </li>
-        <li class="nav-item">
-            <button class="nav-link rounded-3 fw-bold @(activeTab == "AUDIT" ? "active bg-dark text-white" : "bg-white text-dark border")"
-                    @onclick='() => activeTab = "AUDIT"'>
-                <i class="bi bi-journal-check me-1"></i> Reversal & Audit Trail
+        <li>
+            <button type="button" class="agres-tab-btn @(activeTab == "AUDIT" ? "active" : "")" @onclick='() => activeTab = "AUDIT"'>
+                Audit Trail
             </button>
         </li>
-        <li class="nav-item">
-            <button class="nav-link rounded-3 fw-bold @(activeTab == "SUMMARY" ? "active bg-dark text-white" : "bg-white text-dark border")"
-                    @onclick='() => activeTab = "SUMMARY"'>
-                <i class="bi bi-bar-chart-line me-1"></i> Summary by Category & Terminal
+        <li>
+            <button type="button" class="agres-tab-btn @(activeTab == "SUMMARY" ? "active" : "")" @onclick='() => activeTab = "SUMMARY"'>
+                Summary
             </button>
         </li>
-        <li class="nav-item">
-            <button class="nav-link rounded-3 fw-bold @(activeTab == "CATEGORIES" ? "active bg-dark text-white" : "bg-white text-dark border")"
-                    @onclick='() => activeTab = "CATEGORIES"'>
-                <i class="bi bi-tags me-1"></i> Movement Categories
+        <li>
+            <button type="button" class="agres-tab-btn @(activeTab == "CATEGORIES" ? "active" : "")" @onclick='() => activeTab = "CATEGORIES"'>
+                Categories
             </button>
         </li>
     </ul>
 
-    <!-- Summary KPI Cards -->
     @if (summaryReport != null && activeTab != "CATEGORIES")
     {
         <div class="row g-3 mb-4">
-            <div class="col-md-2">
-                <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
-                    <span class="text-secondary small fw-bold text-uppercase">Cash Paid-In</span>
-                    <h4 class="fw-bolder text-success mb-0 mt-1">+₱@summaryReport.TotalPaidIn.ToString("N2")</h4>
+            <div class="col-6 col-md-4 col-xl-2">
+                <div class="agres-kpi-card">
+                    <span class="agres-kpi-label">Cash paid-in</span>
+                    <div class="agres-kpi-value agres-kpi-sm is-positive">@CurrencyFormat.SignedPeso(summaryReport.TotalPaidIn)</div>
                 </div>
             </div>
-            <div class="col-md-2">
-                <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
-                    <span class="text-secondary small fw-bold text-uppercase">Petty Cash Out</span>
-                    <h4 class="fw-bolder text-danger mb-0 mt-1">₱-@summaryReport.TotalPettyCash.ToString("N2")</h4>
+            <div class="col-6 col-md-4 col-xl-2">
+                <div class="agres-kpi-card">
+                    <span class="agres-kpi-label">Petty cash out</span>
+                    <div class="agres-kpi-value agres-kpi-sm is-negative">@CurrencyFormat.DeductionPeso(summaryReport.TotalPettyCash)</div>
                 </div>
             </div>
-            <div class="col-md-2">
-                <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
-                    <span class="text-secondary small fw-bold text-uppercase">Total Paid-Out</span>
-                    <h4 class="fw-bolder text-danger mb-0 mt-1">₱-@summaryReport.TotalPaidOut.ToString("N2")</h4>
+            <div class="col-6 col-md-4 col-xl-2">
+                <div class="agres-kpi-card">
+                    <span class="agres-kpi-label">Total paid-out</span>
+                    <div class="agres-kpi-value agres-kpi-sm is-negative">@CurrencyFormat.DeductionPeso(summaryReport.TotalPaidOut)</div>
                 </div>
             </div>
-            <div class="col-md-2">
-                <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
-                    <span class="text-secondary small fw-bold text-uppercase">Cash Drops</span>
-                    <h4 class="fw-bolder text-primary mb-0 mt-1">-₱@summaryReport.TotalCashDrops.ToString("N2")</h4>
+            <div class="col-6 col-md-4 col-xl-2">
+                <div class="agres-kpi-card">
+                    <span class="agres-kpi-label">Cash drops</span>
+                    <div class="agres-kpi-value agres-kpi-sm">@CurrencyFormat.DeductionPeso(summaryReport.TotalCashDrops)</div>
                 </div>
             </div>
-            <div class="col-md-2">
-                <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
-                    <span class="text-secondary small fw-bold text-uppercase">Reversed Amount</span>
-                    <h4 class="fw-bolder text-secondary mb-0 mt-1">₱@summaryReport.TotalReversed.ToString("N2")</h4>
+            <div class="col-6 col-md-4 col-xl-2">
+                <div class="agres-kpi-card">
+                    <span class="agres-kpi-label">Reversed</span>
+                    <div class="agres-kpi-value agres-kpi-sm" style="color: var(--agres-text-secondary);">@CurrencyFormat.Peso(summaryReport.TotalReversed)</div>
                 </div>
             </div>
-            <div class="col-md-2">
-                <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
-                    <span class="text-secondary small fw-bold text-uppercase">Net Drawer Mvmt</span>
-                    <h4 class="fw-bolder @(summaryReport.NetCashMovement >= 0 ? "text-dark" : "text-warning") mb-0 mt-1">
-                        ₱@summaryReport.NetCashMovement.ToString("N2")
-                    </h4>
+            <div class="col-6 col-md-4 col-xl-2">
+                <div class="agres-kpi-card agres-kpi-accent">
+                    <span class="agres-kpi-label">Net drawer movement</span>
+                    <div class="agres-kpi-value agres-kpi-sm @(summaryReport.NetCashMovement < 0 ? "is-warning" : "")">
+                        @CurrencyFormat.SignedPeso(summaryReport.NetCashMovement)
+                    </div>
                 </div>
             </div>
         </div>
     }
 
-    <!-- Filter Bar (Cascading Branch -> Outlet -> Terminal) -->
     @if (activeTab != "CATEGORIES")
     {
-        <div class="card border-0 shadow-sm rounded-4 p-3 mb-4 bg-white">
+        <div class="agres-filter-bar">
             <div class="row g-2 align-items-end">
-                <div class="col-md-2">
-                    <label class="form-label small fw-bold text-secondary mb-1">Branch</label>
-                    <select class="form-select form-select-sm rounded-3" value="@(filterBranchId?.ToString() ?? "")" @onchange="OnBranchFilterChanged" disabled="@(lockedBranchId.HasValue)">
+                <div class="col-6 col-md-2">
+                    <label class="form-label">Branch</label>
+                    <select class="form-select form-select-sm" value="@(filterBranchId?.ToString() ?? "")" @onchange="OnBranchFilterChanged" disabled="@(lockedBranchId.HasValue)">
                         @if (!lockedBranchId.HasValue)
                         {
                             <option value="">All Branches</option>
@@ -144,9 +133,9 @@
                         }
                     </select>
                 </div>
-                <div class="col-md-2">
-                    <label class="form-label small fw-bold text-secondary mb-1">Outlet</label>
-                    <select class="form-select form-select-sm rounded-3" value="@(filterOutletId?.ToString() ?? "")" @onchange="OnOutletFilterChanged">
+                <div class="col-6 col-md-2">
+                    <label class="form-label">Outlet</label>
+                    <select class="form-select form-select-sm" value="@(filterOutletId?.ToString() ?? "")" @onchange="OnOutletFilterChanged">
                         <option value="">All Outlets</option>
                         @foreach (var o in FilteredOutlets)
                         {
@@ -154,9 +143,9 @@
                         }
                     </select>
                 </div>
-                <div class="col-md-2">
-                    <label class="form-label small fw-bold text-secondary mb-1">Terminal</label>
-                    <select class="form-select form-select-sm rounded-3" value="@(filterTerminalId?.ToString() ?? "")" @onchange="OnTerminalFilterChanged" disabled="@(lockedTerminalId.HasValue)">
+                <div class="col-6 col-md-2">
+                    <label class="form-label">Terminal</label>
+                    <select class="form-select form-select-sm" value="@(filterTerminalId?.ToString() ?? "")" @onchange="OnTerminalFilterChanged" disabled="@(lockedTerminalId.HasValue)">
                         @if (!lockedTerminalId.HasValue)
                         {
                             <option value="">All Terminals</option>
@@ -167,43 +156,43 @@
                         }
                     </select>
                 </div>
-                <div class="col-md-2">
-                    <label class="form-label small fw-bold text-secondary mb-1">Cashier / User</label>
-                    <input type="text" class="form-control form-control-sm rounded-3" placeholder="Username" @bind="filterCashierId" />
+                <div class="col-6 col-md-2">
+                    <label class="form-label">Cashier</label>
+                    <input type="text" class="form-control form-control-sm" placeholder="Username" @bind="filterCashierId" />
                 </div>
-                <div class="col-md-2">
-                    <label class="form-label small fw-bold text-secondary mb-1">Start Date</label>
-                    <input type="date" class="form-control form-control-sm rounded-3" @bind="filterStartDate" />
+                <div class="col-6 col-md-2">
+                    <label class="form-label">Start Date</label>
+                    <input type="date" class="form-control form-control-sm" @bind="filterStartDate" />
                 </div>
-                <div class="col-md-2">
-                    <label class="form-label small fw-bold text-secondary mb-1">End Date</label>
-                    <input type="date" class="form-control form-control-sm rounded-3" @bind="filterEndDate" />
+                <div class="col-6 col-md-2">
+                    <label class="form-label">End Date</label>
+                    <input type="date" class="form-control form-control-sm" @bind="filterEndDate" />
                 </div>
                 @if (activeTab != "CLOSINGS")
                 {
-                    <div class="col-md-3">
-                        <label class="form-label small fw-bold text-secondary mb-1">Movement Type</label>
-                        <select class="form-select form-select-sm rounded-3" @bind="filterMovementType">
+                    <div class="col-6 col-md-3">
+                        <label class="form-label">Movement Type</label>
+                        <select class="form-select form-select-sm" @bind="filterMovementType">
                             <option value="">All Types</option>
-                            <option value="PETTY_CASH">PETTY_CASH</option>
-                            <option value="CASH_OUT">CASH_OUT</option>
-                            <option value="CASH_IN">CASH_IN</option>
-                            <option value="CASH_DROP">CASH_DROP</option>
+                            <option value="PETTY_CASH">Petty Cash</option>
+                            <option value="CASH_OUT">Cash Out</option>
+                            <option value="CASH_IN">Cash In</option>
+                            <option value="CASH_DROP">Cash Drop</option>
                         </select>
                     </div>
-                    <div class="col-md-3">
-                        <label class="form-label small fw-bold text-secondary mb-1">Movement Status</label>
-                        <select class="form-select form-select-sm rounded-3" @bind="filterStatus">
+                    <div class="col-6 col-md-3">
+                        <label class="form-label">Status</label>
+                        <select class="form-select form-select-sm" @bind="filterStatus">
                             <option value="">All Statuses</option>
-                            <option value="POSTED">POSTED</option>
-                            <option value="PENDING_APPROVAL">PENDING_APPROVAL</option>
-                            <option value="REJECTED">REJECTED</option>
-                            <option value="REVERSED">REVERSED</option>
+                            <option value="POSTED">Posted</option>
+                            <option value="PENDING_APPROVAL">Pending Approval</option>
+                            <option value="REJECTED">Rejected</option>
+                            <option value="REVERSED">Reversed</option>
                         </select>
                     </div>
-                    <div class="col-md-3">
-                        <label class="form-label small fw-bold text-secondary mb-1">Category</label>
-                        <select class="form-select form-select-sm rounded-3" @bind="filterCategoryId">
+                    <div class="col-6 col-md-3">
+                        <label class="form-label">Category</label>
+                        <select class="form-select form-select-sm" @bind="filterCategoryId">
                             <option value="">All Categories</option>
                             @foreach (var c in categories)
                             {
@@ -214,22 +203,20 @@
                 }
                 else
                 {
-                    <div class="col-md-3">
-                        <label class="form-label small fw-bold text-secondary mb-1">Shift Status</label>
-                        <select class="form-select form-select-sm rounded-3" @bind="filterShiftStatus">
-                            <option value="">All Shifts (Open & Closed)</option>
-                            <option value="CLOSED">CLOSED</option>
-                            <option value="OPEN">OPEN</option>
+                    <div class="col-6 col-md-3">
+                        <label class="form-label">Shift Status</label>
+                        <select class="form-select form-select-sm" @bind="filterShiftStatus">
+                            <option value="">All Shifts</option>
+                            <option value="CLOSED">Closed</option>
+                            <option value="OPEN">Open</option>
                         </select>
                     </div>
                 }
-                <div class="col-md-3 ms-auto d-flex gap-1 justify-content-end">
-                    <button class="btn btn-dark btn-sm rounded-3 px-3 fw-bold" @onclick="ApplyFiltersAsync">
-                        <i class="bi bi-funnel-fill me-1"></i> Filter
+                <div class="col-12 col-md-3 ms-auto d-flex gap-2 justify-content-end">
+                    <button type="button" class="btn btn-primary btn-sm" @onclick="ApplyFiltersAsync">
+                        <i class="bi bi-funnel me-1"></i>Filter
                     </button>
-                    <button class="btn btn-outline-secondary btn-sm rounded-3 px-2" @onclick="ClearFiltersAsync" title="Reset Filters">
-                        <i class="bi bi-x-lg"></i> Reset
-                    </button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="ClearFiltersAsync">Reset</button>
                 </div>
             </div>
         </div>
@@ -237,50 +224,48 @@
 
     @if (!isAuthorizedSupervisor)
     {
-        <div class="alert alert-danger rounded-4 p-4 shadow-sm">
-            <h5 class="fw-bold mb-1"><i class="bi bi-shield-lock-fill me-2"></i>Supervisor Authorization Required</h5>
-            <p class="mb-0">Blind closing reconciliation, expected amounts, and variances are restricted to authorized supervisors and administrators.</p>
+        <div class="alert alert-danger p-4">
+            <h5 class="fw-semibold mb-1">Supervisor Authorization Required</h5>
+            <p class="small mb-0">Blind closing reconciliation, expected amounts, and variances are restricted to authorized supervisors and administrators.</p>
         </div>
     }
     else if (isLoading)
     {
-        <div class="text-center py-5 text-muted">
+        <div class="agres-loading-state">
             <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
-            Loading drawer & shift reconciliation records...
+            Loading drawer and shift reconciliation records...
         </div>
     }
     else if (activeTab == "CLOSINGS")
     {
-        <div class="card border-0 shadow-sm rounded-4 overflow-hidden bg-white">
-            <div class="card-header bg-light py-3 px-4 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div class="agres-table-card">
+            <div class="agres-table-card-header">
                 <div>
-                    <h6 class="fw-bold mb-0 text-dark">Shift Closing & Blind Declaration Reconciliation</h6>
-                    <small class="text-secondary">
-                        Sales revenue is separated from opening float and drawer movements. Non-cash declarations are labeled <strong>Cashier-Declared (Not Provider-Verified)</strong>. Individual payment method shortages/overages are shown even when net variance is zero.
-                    </small>
+                    <h2 class="agres-table-card-title">Shift Closing &amp; Blind Declaration Reconciliation</h2>
+                    <div class="small" style="color: var(--agres-text-muted);">Non-cash declarations are cashier-declared (not provider-verified). Individual method variances are never hidden.</div>
                 </div>
             </div>
             <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0 small">
-                    <thead class="table-light text-uppercase small text-secondary">
+                <table class="table agres-table align-middle mb-0 small" style="min-width: 1120px;">
+                    <thead>
                         <tr>
-                            <th class="py-3 px-3">Shift & Terminal</th>
-                            <th class="py-3">Cashier & Timestamps</th>
-                            <th class="py-3 text-end">Float & Net Mvmt</th>
-                            <th class="py-3 text-end">Cash Net Sales</th>
-                            <th class="py-3 text-end">Expected Cash</th>
-                            <th class="py-3 text-end">Counted Cash</th>
-                            <th class="py-3 text-end">Cash Variance</th>
-                            <th class="py-3 text-end">Non-Cash (Exp / Decl)</th>
-                            <th class="py-3 text-center">Per-Method Reconciliation</th>
-                            <th class="py-3 text-end px-3">Actions</th>
+                            <th>Shift &amp; Terminal</th>
+                            <th>Cashier &amp; Timestamps</th>
+                            <th class="text-end">Float &amp; Net Mvmt</th>
+                            <th class="text-end">Cash Net Sales</th>
+                            <th class="text-end">Expected Cash</th>
+                            <th class="text-end">Counted Cash</th>
+                            <th class="text-end">Cash Variance</th>
+                            <th class="text-end">Non-Cash (Exp / Decl)</th>
+                            <th class="text-center">Reconciliation</th>
+                            <th class="text-end">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
                         @if (!shifts.Any())
                         {
                             <tr>
-                                <td colspan="10" class="text-center py-5 text-muted">No shift records found for the selected Branch / Outlet / Terminal and date range.</td>
+                                <td colspan="10" class="text-center py-5 small" style="color: var(--agres-text-muted);">No shift records found for the selected filters.</td>
                             </tr>
                         }
                         else
@@ -290,106 +275,100 @@
                                 decimal netMvmt = s.TotalCashIn - s.TotalCashOut - s.TotalCashDrops;
                                 decimal cashNetSales = s.TotalCashSales - s.TotalCashRefunds;
                                 <tr>
-                                    <td class="px-3">
-                                        <div class="fw-bold text-dark">
-                                            Shift #@s.ShiftId
-                                            <span class="badge @(s.Status == "CLOSED" ? "bg-secondary" : "bg-success") ms-1">@s.Status</span>
+                                    <td>
+                                        <div class="fw-medium">
+                                            <span class="agres-mono">Shift #@s.ShiftId</span>
+                                            <span class="agres-status @(s.Status == "CLOSED" ? "is-neutral" : "is-success") ms-1">@s.Status</span>
                                         </div>
-                                        <div class="text-secondary">@s.BranchName → @s.OutletName</div>
-                                        <div>
-                                            <span class="badge bg-light text-dark border">@s.TerminalName (@s.TerminalCode)</span>
+                                        <div style="color: var(--agres-text-secondary);">@s.BranchName &rarr; @s.OutletName</div>
+                                        <div class="agres-mono" style="color: var(--agres-text-muted);">
+                                            @s.TerminalName (@s.TerminalCode)
                                             @if (s.RecountHistory.Count > 0)
                                             {
-                                                <span class="badge bg-info-subtle text-info border ms-1">@s.RecountHistory.Count Recount(s)</span>
+                                                <span class="agres-status is-accent ms-1">@s.RecountHistory.Count recount</span>
                                             }
                                         </div>
                                     </td>
                                     <td>
-                                        <div class="fw-semibold text-dark">@s.CashierId</div>
-                                        <div class="text-secondary">Open: @POS.Shared.Services.BusinessDayClock.FormatManila(s.OpenedAt, "yyyy-MM-dd hh:mm tt")</div>
-                                        <div class="text-secondary">Close: @POS.Shared.Services.BusinessDayClock.FormatManila(s.ClosedAt, "yyyy-MM-dd hh:mm tt", "Active")</div>
+                                        <div class="fw-medium">@s.CashierId</div>
+                                        <div class="agres-mono" style="color: var(--agres-text-muted);">Open: @POS.Shared.Services.BusinessDayClock.FormatManila(s.OpenedAt, "yyyy-MM-dd hh:mm tt")</div>
+                                        <div class="agres-mono" style="color: var(--agres-text-muted);">Close: @POS.Shared.Services.BusinessDayClock.FormatManila(s.ClosedAt, "yyyy-MM-dd hh:mm tt", "Active")</div>
                                         @if (!string.IsNullOrWhiteSpace(s.Notes))
                                         {
-                                            <div class="text-muted fst-italic text-truncate" style="max-width: 190px;" title="@s.Notes">Note: @s.Notes</div>
+                                            <div class="text-truncate" style="max-width: 190px; color: var(--agres-text-muted);" title="@s.Notes">Note: @s.Notes</div>
                                         }
                                     </td>
-                                    <td class="text-end">
-                                        <div>Float: ₱@s.OpeningFloat.ToString("N2")</div>
+                                    <td class="text-end agres-mono">
+                                        <div>Float: @CurrencyFormat.Peso(s.OpeningFloat)</div>
                                         @if (s.ExpectedOpeningFund.HasValue && s.ExpectedOpeningFund.Value != s.OpeningFloat)
                                         {
-                                            <div class="small text-muted">Cfg: ₱@s.ExpectedOpeningFund.Value.ToString("N2")</div>
+                                            <div style="color: var(--agres-text-muted);">Cfg: @CurrencyFormat.Peso(s.ExpectedOpeningFund.Value)</div>
                                             @if (s.OpeningDiscrepancy.HasValue && s.OpeningDiscrepancy.Value != 0m)
                                             {
-                                                <div class="small @(s.OpeningDiscrepancy.Value < 0m ? "text-danger" : "text-warning") fw-semibold">
-                                                    Open @(s.OpeningDiscrepancy.Value > 0m ? "+" : "")₱@s.OpeningDiscrepancy.Value.ToString("N2")
+                                                <div style="color: @(s.OpeningDiscrepancy.Value < 0m ? "var(--agres-danger)" : "var(--agres-warning)");">
+                                                    Open @CurrencyFormat.SignedPeso(s.OpeningDiscrepancy.Value)
                                                 </div>
                                             }
                                         }
-                                        <div class="text-secondary">Mvmt: @(netMvmt >= 0 ? "+" : "")₱@netMvmt.ToString("N2")</div>
+                                        <div style="color: var(--agres-text-secondary);">Mvmt: @CurrencyFormat.SignedPeso(netMvmt)</div>
                                     </td>
-                                    <td class="text-end">
-                                        <div class="fw-semibold">₱@cashNetSales.ToString("N2")</div>
+                                    <td class="text-end agres-mono">
+                                        <div class="fw-medium">@CurrencyFormat.Peso(cashNetSales)</div>
                                         @if (s.TotalCashRefunds > 0m)
                                         {
-                                            <small class="text-danger">Ref: -₱@s.TotalCashRefunds.ToString("N2")</small>
+                                            <div style="color: var(--agres-danger);">Ref: @CurrencyFormat.DeductionPeso(s.TotalCashRefunds)</div>
                                         }
                                     </td>
-                                    <td class="text-end fw-semibold">₱@s.ExpectedBalance.ToString("N2")</td>
-                                    <td class="text-end">
+                                    <td class="text-end agres-mono fw-medium">@CurrencyFormat.Peso(s.ExpectedBalance)</td>
+                                    <td class="text-end agres-mono">
                                         @if (s.ActualCountedBalance.HasValue)
                                         {
-                                            <div class="fw-bold">₱@s.ActualCountedBalance.Value.ToString("N2")</div>
-                                            @if (s.HasRecordedDenominations)
-                                            {
-                                                <span class="badge bg-success-subtle text-success">Denoms Recorded</span>
-                                            }
-                                            else
-                                            {
-                                                <span class="badge bg-warning-subtle text-dark border">Denoms: Not Recorded</span>
-                                            }
-                                        }
-                                        else
-                                        {
-                                            <span class="text-muted">—</span>
-                                        }
-                                    </td>
-                                    <td class="text-end">
-                                        @if (s.Discrepancy.HasValue)
-                                        {
-                                            <span class="fw-bold @(s.Discrepancy.Value == 0m ? "text-success" : (s.Discrepancy.Value < 0m ? "text-danger" : "text-warning"))">
-                                                @(s.Discrepancy.Value > 0m ? "+" : "")₱@s.Discrepancy.Value.ToString("N2")
+                                            <div class="fw-medium">@CurrencyFormat.Peso(s.ActualCountedBalance.Value)</div>
+                                            <span class="agres-status @(s.HasRecordedDenominations ? "is-success" : "is-warning")">
+                                                @(s.HasRecordedDenominations ? "Denoms" : "No denoms")
                                             </span>
                                         }
                                         else
                                         {
-                                            <span class="text-muted">—</span>
+                                            <span style="color: var(--agres-text-muted);">—</span>
                                         }
                                     </td>
-                                    <td class="text-end">
-                                        <div>Exp: ₱@s.TotalNonCashExpected.ToString("N2")</div>
-                                        <div class="fw-semibold">Decl: ₱@s.TotalNonCashDeclared.ToString("N2")</div>
-                                        <small class="text-muted">Cashier-Declared</small>
+                                    <td class="text-end agres-mono fw-medium">
+                                        @if (s.Discrepancy.HasValue)
+                                        {
+                                            <span style="color: @(s.Discrepancy.Value == 0m ? "var(--agres-success)" : (s.Discrepancy.Value < 0m ? "var(--agres-danger)" : "var(--agres-warning)"));">
+                                                @CurrencyFormat.SignedPeso(s.Discrepancy.Value)
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <span style="color: var(--agres-text-muted);">—</span>
+                                        }
+                                    </td>
+                                    <td class="text-end agres-mono">
+                                        <div>Exp: @CurrencyFormat.Peso(s.TotalNonCashExpected)</div>
+                                        <div class="fw-medium">Decl: @CurrencyFormat.Peso(s.TotalNonCashDeclared)</div>
                                     </td>
                                     <td class="text-center">
-                                        <span class="badge @(s.OverallReconciliationStatus == "BALANCED" ? "bg-success-subtle text-success" : s.OverallReconciliationStatus == "NOT RECONCILED" ? "bg-secondary-subtle text-secondary" : "bg-danger-subtle text-danger")">
+                                        <span class="agres-status @(s.OverallReconciliationStatus == "BALANCED" ? "is-success" : s.OverallReconciliationStatus == "NOT RECONCILED" ? "is-neutral" : "is-danger")">
                                             @s.OverallReconciliationStatus
                                         </span>
                                         @foreach (var pm in s.PaymentReconciliations.Where(r => r.Variance != 0m))
                                         {
-                                            <div class="small text-danger mt-1">
-                                                @pm.PaymentMethodCode: @(pm.Variance > 0m ? "+" : "")₱@pm.Variance.ToString("N2") (@pm.Status)
+                                            <div class="agres-mono mt-1" style="color: var(--agres-danger);">
+                                                @pm.PaymentMethodCode: @CurrencyFormat.SignedPeso(pm.Variance)
                                             </div>
                                         }
                                     </td>
-                                    <td class="text-end px-3">
-                                        <div class="d-flex justify-content-end gap-1">
-                                            <button class="btn btn-sm btn-outline-dark" @onclick='() => OpenShiftDetailModal(s, "RECONCILIATION")' title="Inspect Reconciliation, Denominations & Recount History">
-                                                <i class="bi bi-clipboard-data me-1"></i> Audit
+                                    <td class="text-end">
+                                        <div class="d-inline-flex gap-1">
+                                            <button type="button" class="btn btn-sm btn-outline-secondary text-nowrap" @onclick='() => OpenShiftDetailModal(s, "RECONCILIATION")' title="Inspect Reconciliation">
+                                                Audit
                                             </button>
                                             @if (s.Status == "CLOSED")
                                             {
-                                                <button class="btn btn-sm btn-outline-primary" @onclick="() => OpenRecountModal(s)" title="Supervisor Recount / Correction">
-                                                    <i class="bi bi-pencil-square"></i> Recount
+                                                <button type="button" class="btn btn-sm btn-outline-primary text-nowrap" @onclick="() => OpenRecountModal(s)" title="Supervisor Recount">
+                                                    Recount
                                                 </button>
                                             }
                                         </div>
@@ -404,29 +383,29 @@
     }
     else if (activeTab == "HISTORY")
     {
-        <div class="card border-0 shadow-sm rounded-4 overflow-hidden bg-white">
+        <div class="agres-table-card">
             <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
-                    <thead class="table-light text-uppercase small text-secondary">
+                <table class="table agres-table align-middle mb-0" style="min-width: 1060px;">
+                    <thead>
                         <tr>
-                            <th class="py-3 px-4">Voucher Ref</th>
-                            <th class="py-3">Date / Time</th>
-                            <th class="py-3">Branch → Outlet → Terminal</th>
-                            <th class="py-3">Shift</th>
-                            <th class="py-3">Type</th>
-                            <th class="py-3">Category</th>
-                            <th class="py-3">Reason</th>
-                            <th class="py-3">Created / Approved</th>
-                            <th class="py-3">Status</th>
-                            <th class="py-3 text-end">Amount</th>
-                            <th class="py-3 text-end px-4">Actions</th>
+                            <th>Voucher Ref</th>
+                            <th>Date / Time</th>
+                            <th>Branch / Outlet / Terminal</th>
+                            <th>Shift</th>
+                            <th>Type</th>
+                            <th>Category</th>
+                            <th>Reason</th>
+                            <th>Created / Approved</th>
+                            <th>Status</th>
+                            <th class="text-end">Amount</th>
+                            <th class="text-end">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
                         @if (!movements.Any())
                         {
                             <tr>
-                                <td colspan="11" class="text-center py-5 text-muted">No cash movements found for the selected filters.</td>
+                                <td colspan="11" class="text-center py-5 small" style="color: var(--agres-text-muted);">No cash movements found for the selected filters.</td>
                             </tr>
                         }
                         else
@@ -434,44 +413,44 @@
                             @foreach (var m in movements)
                             {
                                 <tr>
-                                    <td class="px-4 fw-bold font-monospace small">@m.ReferenceNumber</td>
-                                    <td class="small">@POS.Shared.Services.BusinessDayClock.FormatManila(m.CreatedAt, "yyyy-MM-dd hh:mm tt")</td>
-                                    <td class="small">
-                                        <div class="fw-semibold text-dark">@m.BranchName → @m.OutletName</div>
-                                        <span class="badge bg-light text-dark border">@m.TerminalName (@m.TerminalCode)</span>
+                                    <td class="agres-mono fw-medium small">@m.ReferenceNumber</td>
+                                    <td class="agres-mono small text-nowrap" style="color: var(--agres-text-secondary);">@POS.Shared.Services.BusinessDayClock.FormatManila(m.CreatedAt, "yyyy-MM-dd hh:mm tt")</td>
+                                    <td class="small lh-sm">
+                                        <div class="fw-medium">@m.BranchName &rarr; @m.OutletName</div>
+                                        <div class="agres-mono" style="color: var(--agres-text-muted);">@m.TerminalName (@m.TerminalCode)</div>
                                     </td>
-                                    <td class="small font-monospace">#@m.ShiftId</td>
+                                    <td class="small agres-mono">#@m.ShiftId</td>
                                     <td><span class="badge @GetTypeBadgeClass(m.MovementType)">@m.MovementType</span></td>
-                                    <td class="small fw-semibold">@(m.CategoryName ?? "—")</td>
+                                    <td class="small fw-medium">@(m.CategoryName ?? "—")</td>
                                     <td class="small text-truncate" style="max-width: 220px;" title="@m.Reason">@m.Reason</td>
                                     <td class="small">
                                         <div>By: <strong>@m.CreatedBy</strong></div>
                                         @if (!string.IsNullOrWhiteSpace(m.ApprovedBy))
                                         {
-                                            <div class="text-success">Appr: @m.ApprovedBy</div>
+                                            <div style="color: var(--agres-success);">Appr: @m.ApprovedBy</div>
                                         }
                                     </td>
                                     <td><span class="badge @GetStatusBadgeClass(m.Status)">@m.Status</span></td>
-                                    <td class="text-end fw-bold @(IsInflow(m.MovementType) ? "text-success" : "text-danger")">
-                                        @(IsInflow(m.MovementType) ? "+" : "-")₱@m.Amount.ToString("N2")
+                                    <td class="text-end agres-mono fw-medium" style="color: @(IsInflow(m.MovementType) ? "var(--agres-success)" : "var(--agres-danger)");">
+                                        @(IsInflow(m.MovementType) ? CurrencyFormat.SignedPeso(Math.Abs(m.Amount)) : CurrencyFormat.DeductionPeso(m.Amount))
                                     </td>
-                                    <td class="text-end px-4">
-                                        <div class="d-flex justify-content-end gap-1">
-                                            <button class="btn btn-sm btn-outline-secondary" @onclick="() => selectedMovement = m" title="View Voucher">
+                                    <td class="text-end">
+                                        <div class="actions-cell-wrap">
+                                            <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => selectedMovement = m" title="View Voucher" aria-label="View Voucher">
                                                 <i class="bi bi-receipt"></i>
                                             </button>
                                             @if (m.Status == "PENDING_APPROVAL")
                                             {
-                                                <button class="btn btn-sm btn-success" @onclick='() => OpenActionModal(m, "APPROVE")' title="Approve">
+                                                <button type="button" class="btn btn-sm btn-outline-success" @onclick='() => OpenActionModal(m, "APPROVE")' title="Approve" aria-label="Approve">
                                                     <i class="bi bi-check-lg"></i>
                                                 </button>
-                                                <button class="btn btn-sm btn-danger" @onclick='() => OpenActionModal(m, "REJECT")' title="Reject">
+                                                <button type="button" class="btn btn-sm btn-outline-danger" @onclick='() => OpenActionModal(m, "REJECT")' title="Reject" aria-label="Reject">
                                                     <i class="bi bi-x-lg"></i>
                                                 </button>
                                             }
                                             else if (m.Status == "POSTED" && m.MovementType != "REVERSAL")
                                             {
-                                                <button class="btn btn-sm btn-outline-danger" @onclick='() => OpenActionModal(m, "REVERSE")' title="Reverse Movement">
+                                                <button type="button" class="btn btn-sm btn-outline-danger" @onclick='() => OpenActionModal(m, "REVERSE")' title="Reverse Movement" aria-label="Reverse Movement">
                                                     <i class="bi bi-arrow-counterclockwise"></i>
                                                 </button>
                                             }
@@ -487,32 +466,30 @@
     }
     else if (activeTab == "PENDING")
     {
-        <div class="card border-0 shadow-sm rounded-4 overflow-hidden bg-white">
-            <div class="card-header bg-warning-subtle py-3 px-4 border-0">
-                <h6 class="fw-bold mb-0 text-dark">
-                    <i class="bi bi-shield-lock me-2"></i>Movements Awaiting Supervisor / Manager Authorization
-                </h6>
+        <div class="agres-table-card">
+            <div class="agres-table-card-header">
+                <h2 class="agres-table-card-title">Movements Awaiting Supervisor Authorization</h2>
             </div>
             <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
-                    <thead class="table-light text-uppercase small text-secondary">
+                <table class="table agres-table align-middle mb-0" style="min-width: 960px;">
+                    <thead>
                         <tr>
-                            <th class="py-3 px-4">Voucher Ref</th>
-                            <th class="py-3">Requested At</th>
-                            <th class="py-3">Branch → Outlet → Terminal</th>
-                            <th class="py-3">Shift</th>
-                            <th class="py-3">Requested By</th>
-                            <th class="py-3">Type / Category</th>
-                            <th class="py-3">Reason</th>
-                            <th class="py-3 text-end">Amount</th>
-                            <th class="py-3 text-end px-4">Decision</th>
+                            <th>Voucher Ref</th>
+                            <th>Requested At</th>
+                            <th>Branch / Outlet / Terminal</th>
+                            <th>Shift</th>
+                            <th>Requested By</th>
+                            <th>Type / Category</th>
+                            <th>Reason</th>
+                            <th class="text-end">Amount</th>
+                            <th class="text-end">Decision</th>
                         </tr>
                     </thead>
                     <tbody>
                         @if (!PendingMovements.Any())
                         {
                             <tr>
-                                <td colspan="9" class="text-center py-5 text-muted">No pending cash movement approvals.</td>
+                                <td colspan="9" class="text-center py-5 small" style="color: var(--agres-text-muted);">No pending cash movement approvals.</td>
                             </tr>
                         }
                         else
@@ -520,27 +497,23 @@
                             @foreach (var m in PendingMovements)
                             {
                                 <tr>
-                                    <td class="px-4 fw-bold font-monospace small">@m.ReferenceNumber</td>
-                                    <td class="small">@POS.Shared.Services.BusinessDayClock.FormatManila(m.CreatedAt, "yyyy-MM-dd hh:mm tt")</td>
-                                    <td class="small">
-                                        <div class="fw-semibold">@m.BranchName → @m.OutletName</div>
-                                        <span class="badge bg-light text-dark border">@m.TerminalName (@m.TerminalCode)</span>
+                                    <td class="agres-mono fw-medium small">@m.ReferenceNumber</td>
+                                    <td class="agres-mono small text-nowrap" style="color: var(--agres-text-secondary);">@POS.Shared.Services.BusinessDayClock.FormatManila(m.CreatedAt, "yyyy-MM-dd hh:mm tt")</td>
+                                    <td class="small lh-sm">
+                                        <div class="fw-medium">@m.BranchName &rarr; @m.OutletName</div>
+                                        <div class="agres-mono" style="color: var(--agres-text-muted);">@m.TerminalName (@m.TerminalCode)</div>
                                     </td>
-                                    <td class="small font-monospace">#@m.ShiftId</td>
-                                    <td class="fw-semibold">@m.CreatedBy</td>
+                                    <td class="small agres-mono">#@m.ShiftId</td>
+                                    <td class="fw-medium">@m.CreatedBy</td>
                                     <td>
                                         <span class="badge @GetTypeBadgeClass(m.MovementType) me-1">@m.MovementType</span>
                                         <span class="small">@m.CategoryName</span>
                                     </td>
                                     <td class="small">@m.Reason</td>
-                                    <td class="text-end fw-bold text-danger">₱@m.Amount.ToString("N2")</td>
-                                    <td class="text-end px-4">
-                                        <button class="btn btn-sm btn-success fw-semibold me-1" @onclick='() => OpenActionModal(m, "APPROVE")'>
-                                            <i class="bi bi-check-circle me-1"></i> Approve
-                                        </button>
-                                        <button class="btn btn-sm btn-outline-danger fw-semibold" @onclick='() => OpenActionModal(m, "REJECT")'>
-                                            <i class="bi bi-x-circle me-1"></i> Reject
-                                        </button>
+                                    <td class="text-end agres-mono fw-medium" style="color: var(--agres-danger);">@CurrencyFormat.Peso(m.Amount)</td>
+                                    <td class="text-end text-nowrap">
+                                        <button type="button" class="btn btn-sm btn-primary me-1" @onclick='() => OpenActionModal(m, "APPROVE")'>Approve</button>
+                                        <button type="button" class="btn btn-sm btn-outline-danger" @onclick='() => OpenActionModal(m, "REJECT")'>Reject</button>
                                     </td>
                                 </tr>
                             }
@@ -552,68 +525,66 @@
     }
     else if (activeTab == "AUDIT")
     {
-        <div class="card border-0 shadow-sm rounded-4 overflow-hidden bg-white">
-            <div class="card-header bg-light py-3 px-4 border-0">
-                <h6 class="fw-bold mb-0 text-dark">
-                    <i class="bi bi-journal-text me-2"></i>Immutable Audit Log (Created, Approved, Rejected & Reversed Movements)
-                </h6>
+        <div class="agres-table-card">
+            <div class="agres-table-card-header">
+                <h2 class="agres-table-card-title">Movement Audit Trail</h2>
             </div>
             <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
-                    <thead class="table-light text-uppercase small text-secondary">
+                <table class="table agres-table align-middle mb-0" style="min-width: 960px;">
+                    <thead>
                         <tr>
-                            <th class="py-3 px-4">Voucher Ref</th>
-                            <th class="py-3">Branch → Outlet → Terminal</th>
-                            <th class="py-3">Type</th>
-                            <th class="py-3">Status</th>
-                            <th class="py-3">Created By / At</th>
-                            <th class="py-3">Approved By / At</th>
-                            <th class="py-3">Reversal / Rejection Audit</th>
-                            <th class="py-3 text-end px-4">Amount</th>
+                            <th>Voucher Ref</th>
+                            <th>Branch / Outlet / Terminal</th>
+                            <th>Type</th>
+                            <th>Status</th>
+                            <th>Created By / At</th>
+                            <th>Approved By / At</th>
+                            <th>Reversal / Rejection Audit</th>
+                            <th class="text-end">Amount</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach (var m in movements)
                         {
                             <tr>
-                                <td class="px-4 fw-bold font-monospace small">@m.ReferenceNumber</td>
-                                <td class="small">
-                                    <div class="fw-semibold">@m.BranchName → @m.OutletName</div>
-                                    <span class="badge bg-light text-dark border">@m.TerminalName (@m.TerminalCode)</span>
+                                <td class="agres-mono fw-medium small">@m.ReferenceNumber</td>
+                                <td class="small lh-sm">
+                                    <div class="fw-medium">@m.BranchName &rarr; @m.OutletName</div>
+                                    <div class="agres-mono" style="color: var(--agres-text-muted);">@m.TerminalName (@m.TerminalCode)</div>
                                 </td>
                                 <td><span class="badge @GetTypeBadgeClass(m.MovementType)">@m.MovementType</span></td>
                                 <td><span class="badge @GetStatusBadgeClass(m.Status)">@m.Status</span></td>
                                 <td class="small">
-                                    <div><strong>@m.CreatedBy</strong></div>
-                                    <div class="text-secondary">@POS.Shared.Services.BusinessDayClock.FormatManila(m.CreatedAt, "yyyy-MM-dd HH:mm:ss")</div>
+                                    <div class="fw-medium">@m.CreatedBy</div>
+                                    <div class="agres-mono" style="color: var(--agres-text-muted);">@POS.Shared.Services.BusinessDayClock.FormatManila(m.CreatedAt, "yyyy-MM-dd HH:mm:ss")</div>
                                 </td>
                                 <td class="small">
                                     @if (!string.IsNullOrWhiteSpace(m.ApprovedBy))
                                     {
-                                        <div><strong class="text-success">@m.ApprovedBy</strong></div>
-                                        <div class="text-secondary">@POS.Shared.Services.BusinessDayClock.FormatManila(m.ApprovedAt, "yyyy-MM-dd HH:mm:ss", "")</div>
+                                        <div class="fw-medium" style="color: var(--agres-success);">@m.ApprovedBy</div>
+                                        <div class="agres-mono" style="color: var(--agres-text-muted);">@POS.Shared.Services.BusinessDayClock.FormatManila(m.ApprovedAt, "yyyy-MM-dd HH:mm:ss", "")</div>
                                     }
                                     else
                                     {
-                                        <span class="text-muted">—</span>
+                                        <span style="color: var(--agres-text-muted);">—</span>
                                     }
                                 </td>
                                 <td class="small">
                                     @if (!string.IsNullOrWhiteSpace(m.ReversedBy))
                                     {
-                                        <div class="text-danger fw-semibold">Reversed by @m.ReversedBy (@POS.Shared.Services.BusinessDayClock.FormatManila(m.ReversedAt, "yyyy-MM-dd HH:mm", ""))</div>
-                                        <div>Reason: @m.ReversalReason</div>
+                                        <div class="fw-medium" style="color: var(--agres-danger);">Reversed by @m.ReversedBy (@POS.Shared.Services.BusinessDayClock.FormatManila(m.ReversedAt, "yyyy-MM-dd HH:mm", ""))</div>
+                                        <div>@m.ReversalReason</div>
                                     }
                                     else if (!string.IsNullOrWhiteSpace(m.RejectionReason))
                                     {
-                                        <div class="text-danger fw-semibold">Rejected: @m.RejectionReason</div>
+                                        <div class="fw-medium" style="color: var(--agres-danger);">Rejected: @m.RejectionReason</div>
                                     }
                                     else
                                     {
                                         <div>@m.Reason</div>
                                     }
                                 </td>
-                                <td class="text-end px-4 fw-bold">₱@m.Amount.ToString("N2")</td>
+                                <td class="text-end agres-mono fw-medium">@CurrencyFormat.Peso(m.Amount)</td>
                             </tr>
                         }
                     </tbody>
@@ -625,31 +596,33 @@
     {
         <div class="row g-4">
             <div class="col-12">
-                <div class="card border-0 shadow-sm rounded-4 overflow-hidden bg-white">
-                    <div class="card-header bg-light py-3 px-4 border-0">
-                        <h6 class="fw-bold mb-0 text-dark">Cash Movement Summary by Branch → Outlet → Terminal</h6>
-                        <small class="text-secondary">Terminal attribution is derived from each movement's recorded terminal. Historical movements without a terminal reference appear as Unknown / Legacy Terminal.</small>
+                <div class="agres-table-card">
+                    <div class="agres-table-card-header">
+                        <div>
+                            <h2 class="agres-table-card-title">Summary by Terminal</h2>
+                            <div class="small" style="color: var(--agres-text-muted);">Derived from each movement's recorded terminal</div>
+                        </div>
                     </div>
                     <div class="table-responsive">
-                        <table class="table align-middle mb-0">
-                            <thead class="table-light text-uppercase small text-secondary">
+                        <table class="table agres-table align-middle mb-0" style="min-width: 900px;">
+                            <thead>
                                 <tr>
-                                    <th class="py-3 px-4">Branch</th>
-                                    <th class="py-3">Outlet</th>
-                                    <th class="py-3">Terminal</th>
-                                    <th class="py-3 text-center">Posted Count</th>
-                                    <th class="py-3 text-end">Paid-In</th>
-                                    <th class="py-3 text-end">Petty Cash</th>
-                                    <th class="py-3 text-end">Total Paid-Out</th>
-                                    <th class="py-3 text-end">Cash Drops</th>
-                                    <th class="py-3 text-end px-4">Net Drawer Movement</th>
+                                    <th>Branch</th>
+                                    <th>Outlet</th>
+                                    <th>Terminal</th>
+                                    <th class="text-center">Posted</th>
+                                    <th class="text-end">Paid-In</th>
+                                    <th class="text-end">Petty Cash</th>
+                                    <th class="text-end">Total Paid-Out</th>
+                                    <th class="text-end">Cash Drops</th>
+                                    <th class="text-end">Net Movement</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @if (summaryReport == null || !summaryReport.ByTerminal.Any())
                                 {
                                     <tr>
-                                        <td colspan="9" class="text-center py-4 text-muted">No terminal cash movements found for the selected criteria.</td>
+                                        <td colspan="9" class="text-center py-4 small" style="color: var(--agres-text-muted);">No terminal cash movements found for the selected criteria.</td>
                                     </tr>
                                 }
                                 else
@@ -657,19 +630,19 @@
                                     @foreach (var t in summaryReport.ByTerminal)
                                     {
                                         <tr>
-                                            <td class="px-4 fw-semibold">@t.BranchName</td>
+                                            <td class="fw-medium">@t.BranchName</td>
                                             <td>@t.OutletName</td>
                                             <td>
-                                                <span class="fw-bold text-dark">@t.TerminalName</span>
-                                                <span class="badge bg-light text-secondary border ms-1">@t.TerminalCode</span>
+                                                <span class="fw-medium">@t.TerminalName</span>
+                                                <span class="agres-mono small ms-1" style="color: var(--agres-text-muted);">@t.TerminalCode</span>
                                             </td>
-                                            <td class="text-center">@t.PostedCount</td>
-                                            <td class="text-end text-success">+₱@t.TotalPaidIn.ToString("N2")</td>
-                                            <td class="text-end text-danger">-₱@t.TotalPettyCash.ToString("N2")</td>
-                                            <td class="text-end text-danger">-₱@t.TotalPaidOut.ToString("N2")</td>
-                                            <td class="text-end text-primary">-₱@t.TotalCashDrops.ToString("N2")</td>
-                                            <td class="text-end px-4 fw-bold @(t.NetCashMovement >= 0 ? "text-dark" : "text-warning")">
-                                                @(t.NetCashMovement >= 0 ? "+" : "")₱@t.NetCashMovement.ToString("N2")
+                                            <td class="text-center"><span class="quantity-badge">@t.PostedCount</span></td>
+                                            <td class="text-end agres-mono" style="color: var(--agres-success);">@CurrencyFormat.SignedPeso(t.TotalPaidIn)</td>
+                                            <td class="text-end agres-mono" style="color: var(--agres-danger);">@CurrencyFormat.DeductionPeso(t.TotalPettyCash)</td>
+                                            <td class="text-end agres-mono" style="color: var(--agres-danger);">@CurrencyFormat.DeductionPeso(t.TotalPaidOut)</td>
+                                            <td class="text-end agres-mono">@CurrencyFormat.DeductionPeso(t.TotalCashDrops)</td>
+                                            <td class="text-end agres-mono fw-medium" style="color: @(t.NetCashMovement >= 0 ? "var(--agres-text-primary)" : "var(--agres-warning)");">
+                                                @CurrencyFormat.SignedPeso(t.NetCashMovement)
                                             </td>
                                         </tr>
                                     }
@@ -681,28 +654,28 @@
             </div>
 
             <div class="col-12">
-                <div class="card border-0 shadow-sm rounded-4 overflow-hidden bg-white">
-                    <div class="card-header bg-light py-3 px-4 border-0 d-flex justify-content-between align-items-center">
+                <div class="agres-table-card">
+                    <div class="agres-table-card-header">
                         <div>
-                            <h6 class="fw-bold mb-0 text-dark">Cash Movement Summary by Category & Type</h6>
-                            <small class="text-secondary">Note: Petty Cash and Cash Paid-Out are non-sales drawer movements and never reduce BIR Gross Sales or Output VAT.</small>
+                            <h2 class="agres-table-card-title">Summary by Category &amp; Type</h2>
+                            <div class="small" style="color: var(--agres-text-muted);">Non-sales drawer movements never reduce BIR Gross Sales or Output VAT</div>
                         </div>
                     </div>
                     <div class="table-responsive">
-                        <table class="table align-middle mb-0">
-                            <thead class="table-light text-uppercase small text-secondary">
+                        <table class="table agres-table align-middle mb-0" style="min-width: 640px;">
+                            <thead>
                                 <tr>
-                                    <th class="py-3 px-4">Category</th>
-                                    <th class="py-3">Movement Type</th>
-                                    <th class="py-3 text-center">Posted Transactions</th>
-                                    <th class="py-3 text-end px-4">Total Amount (PHP)</th>
+                                    <th>Category</th>
+                                    <th>Movement Type</th>
+                                    <th class="text-center">Transactions</th>
+                                    <th class="text-end">Total Amount (₱)</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @if (summaryReport == null || !summaryReport.ByCategory.Any())
                                 {
                                     <tr>
-                                        <td colspan="4" class="text-center py-4 text-muted">No posted movements for the selected criteria.</td>
+                                        <td colspan="4" class="text-center py-4 small" style="color: var(--agres-text-muted);">No posted movements for the selected criteria.</td>
                                     </tr>
                                 }
                                 else
@@ -710,11 +683,11 @@
                                     @foreach (var item in summaryReport.ByCategory)
                                     {
                                         <tr>
-                                            <td class="px-4 fw-bold">@item.CategoryName</td>
+                                            <td class="fw-medium">@item.CategoryName</td>
                                             <td><span class="badge @GetTypeBadgeClass(item.MovementType)">@item.MovementType</span></td>
-                                            <td class="text-center">@item.Count</td>
-                                            <td class="text-end px-4 fw-bold @(IsInflow(item.MovementType) ? "text-success" : "text-danger")">
-                                                @(IsInflow(item.MovementType) ? "+" : "-")₱@item.TotalAmount.ToString("N2")
+                                            <td class="text-center"><span class="quantity-badge">@item.Count</span></td>
+                                            <td class="text-end agres-mono fw-medium" style="color: @(IsInflow(item.MovementType) ? "var(--agres-success)" : "var(--agres-danger)");">
+                                                @(IsInflow(item.MovementType) ? CurrencyFormat.SignedPeso(Math.Abs(item.TotalAmount)) : CurrencyFormat.DeductionPeso(item.TotalAmount))
                                             </td>
                                         </tr>
                                     }
@@ -728,36 +701,32 @@
     }
     else if (activeTab == "CATEGORIES")
     {
-        <div class="card border-0 shadow-sm rounded-4 overflow-hidden bg-white">
+        <div class="agres-table-card">
             <div class="table-responsive">
-                <table class="table align-middle mb-0">
-                    <thead class="table-light text-uppercase small text-secondary">
+                <table class="table agres-table align-middle mb-0" style="min-width: 720px;">
+                    <thead>
                         <tr>
-                            <th class="py-3 px-4">ID</th>
-                            <th class="py-3">Name</th>
-                            <th class="py-3">Movement Type</th>
-                            <th class="py-3">Description</th>
-                            <th class="py-3 text-center">Requires Supervisor Approval</th>
-                            <th class="py-3 text-center">Active</th>
-                            <th class="py-3 text-end px-4">Actions</th>
+                            <th>ID</th>
+                            <th>Name</th>
+                            <th>Movement Type</th>
+                            <th>Description</th>
+                            <th class="text-center">Supervisor Approval</th>
+                            <th class="text-center">Status</th>
+                            <th class="text-end">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach (var cat in categories)
                         {
                             <tr>
-                                <td class="px-4 font-monospace">#@cat.CategoryId</td>
-                                <td class="fw-bold">@cat.Name</td>
+                                <td class="agres-mono" style="color: var(--agres-text-secondary);">#@cat.CategoryId</td>
+                                <td class="fw-medium">@cat.Name</td>
                                 <td><span class="badge @GetTypeBadgeClass(cat.MovementType)">@cat.MovementType</span></td>
-                                <td class="text-secondary small">@(cat.Description ?? "—")</td>
+                                <td class="small" style="color: var(--agres-text-secondary);">@(cat.Description ?? "—")</td>
                                 <td class="text-center">
-                                    @if (cat.RequiresApproval)
-                                    {
-                                        <span class="badge bg-warning text-dark">Required</span>
-                                    }
-                                    else
-                                    {
-                                        <span class="badge bg-secondary-subtle text-dark">Standard</span>
+                                    <span class="agres-status @(cat.RequiresApproval ? "is-warning" : "is-neutral")">
+                                        @(cat.RequiresApproval ? "Required" : "Standard")
+                                    </span>
                                     }
                                 </td>
                                 <td class="text-center">
@@ -786,89 +755,89 @@
 <!-- Shift Closing Reconciliation / Declaration / X-Reading Detail Modal -->
 @if (selectedShift != null)
 {
-    <div class="modal fade show d-block" tabindex="-1" style="background: rgba(15,23,42,0.55);">
+    <div class="modal fade show d-block" tabindex="-1" style="background: rgba(15,23,42,0.45);">
         <div class="modal-dialog modal-xl modal-dialog-scrollable">
-            <div class="modal-content rounded-4 border-0 shadow-lg">
-                <div class="modal-header bg-dark text-white py-3 px-4">
+            <div class="modal-content">
+                <div class="modal-header">
                     <div>
-                        <h5 class="modal-title fw-bold mb-0">
+                        <h5 class="modal-title mb-0">
                             Shift #@selectedShift.ShiftId —
                             @(shiftDetailMode == "DECLARATION" ? "Cashier Blind Declaration Acknowledgment" : shiftDetailMode == "XREADING" ? "Supervisor X-Reading Report" : "Shift Closing Reconciliation & Audit")
                         </h5>
-                        <small class="text-white-50">@selectedShift.BranchName → @selectedShift.OutletName → @selectedShift.TerminalName (@selectedShift.TerminalCode) • Cashier: @selectedShift.CashierId</small>
+                        <div class="text-secondary small">@selectedShift.BranchName &rarr; @selectedShift.OutletName &rarr; @selectedShift.TerminalName (@selectedShift.TerminalCode) &middot; Cashier: @selectedShift.CashierId</div>
                     </div>
-                    <button type="button" class="btn-close btn-close-white" @onclick="() => selectedShift = null"></button>
+                    <button type="button" class="btn-close" @onclick="() => selectedShift = null"></button>
                 </div>
-                <div class="modal-body p-4">
+                <div class="modal-body">
                     <!-- Report Document Switcher -->
                     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3 pb-3 border-bottom">
-                        <div class="btn-group">
-                            <button class="btn btn-sm @(shiftDetailMode == "RECONCILIATION" ? "btn-dark fw-bold" : "btn-outline-dark")"
+                        <div class="agres-segmented">
+                            <button type="button" class="agres-segmented-btn @(shiftDetailMode == "RECONCILIATION" ? "active" : "")"
                                     @onclick='() => shiftDetailMode = "RECONCILIATION"'>
-                                1. Shift Closing Reconciliation (Shift Scope)
+                                1. Shift Reconciliation
                             </button>
-                            <button class="btn btn-sm @(shiftDetailMode == "DECLARATION" ? "btn-dark fw-bold" : "btn-outline-dark")"
+                            <button type="button" class="agres-segmented-btn @(shiftDetailMode == "DECLARATION" ? "active" : "")"
                                     @onclick='() => shiftDetailMode = "DECLARATION"'>
-                                2. Cashier Declaration Acknowledgment (Blind Scope)
+                                2. Blind Declaration
                             </button>
-                            <button class="btn btn-sm @(shiftDetailMode == "XREADING" ? "btn-dark fw-bold" : "btn-outline-dark")"
+                            <button type="button" class="agres-segmented-btn @(shiftDetailMode == "XREADING" ? "active" : "")"
                                     @onclick='() => shiftDetailMode = "XREADING"'>
-                                3. X-Reading Report (Business Day + Shift Scope)
+                                3. X-Reading Report
                             </button>
                         </div>
-                        <button class="btn btn-sm btn-outline-secondary fw-semibold" @onclick="PrintReportAsync">
-                            <i class="bi bi-printer me-1"></i> Print Active View
+                        <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="PrintReportAsync">
+                            <i class="bi bi-printer me-1"></i> Print active view
                         </button>
                     </div>
 
                     @if (shiftDetailMode == "DECLARATION")
                     {
-                        <div class="alert alert-secondary py-2 px-3 small mb-3">
-                            <strong>Cashier Declaration Acknowledgment (Blind Closing Scope):</strong> Shows only the physical denomination counts and cashier-entered non-cash totals submitted by the cashier at closing. Expected totals, system sales, and variances are intentionally excluded from this document.
+                        <div class="agres-notice agres-notice-info mb-3">
+                            <strong>Cashier Declaration Acknowledgment (Blind Closing Scope):</strong> Shows only physical denomination counts and cashier-entered non-cash totals submitted at closing. Expected totals, system sales, and variances are intentionally excluded.
                         </div>
-                        <div class="border rounded-3 p-3 bg-light mb-3 small">
+                        <div class="border rounded p-3 bg-light mb-3 small">
                             <div class="row">
                                 <div class="col-md-6">
-                                    <div><strong>Branch / Outlet:</strong> @selectedShift.BranchName → @selectedShift.OutletName</div>
+                                    <div><strong>Branch / Outlet:</strong> @selectedShift.BranchName &rarr; @selectedShift.OutletName</div>
                                     <div><strong>Terminal:</strong> @selectedShift.TerminalName (@selectedShift.TerminalCode)</div>
                                     <div><strong>Cashier:</strong> @selectedShift.CashierId</div>
                                 </div>
                                 <div class="col-md-6">
-                                    <div><strong>Shift Opened:</strong> @POS.Shared.Services.BusinessDayClock.FormatManila(selectedShift.OpenedAt, "yyyy-MM-dd hh:mm:ss tt")</div>
-                                    <div><strong>Shift Closed:</strong> @POS.Shared.Services.BusinessDayClock.FormatManila(selectedShift.ClosedAt, "yyyy-MM-dd hh:mm:ss tt", "Active")</div>
+                                    <div><strong>Shift Opened:</strong> <span class="agres-mono">@POS.Shared.Services.BusinessDayClock.FormatManila(selectedShift.OpenedAt, "yyyy-MM-dd hh:mm:ss tt")</span></div>
+                                    <div><strong>Shift Closed:</strong> <span class="agres-mono">@POS.Shared.Services.BusinessDayClock.FormatManila(selectedShift.ClosedAt, "yyyy-MM-dd hh:mm:ss tt", "Active")</span></div>
                                     <div><strong>Notes:</strong> @(string.IsNullOrWhiteSpace(selectedShift.Notes) ? "None" : selectedShift.Notes)</div>
                                 </div>
                             </div>
                         </div>
 
-                        <h6 class="fw-bold mb-2">Declared Physical Cash Denominations (Total Counted Cash: ₱@((selectedShift.ActualCountedBalance ?? 0m).ToString("N2")))</h6>
+                        <h6 class="fw-semibold mb-2">Declared Physical Cash Denominations (Total Counted Cash: <span class="agres-mono">@CurrencyFormat.Peso(selectedShift.ActualCountedBalance ?? 0m)</span>)</h6>
                         @if (!selectedShift.HasRecordedDenominations)
                         {
-                            <div class="alert alert-warning py-2 px-3 small mb-3">
-                                <strong>Denominations: Not Recorded.</strong> This historical/legacy shift recorded Total Counted Cash of ₱@((selectedShift.ActualCountedBalance ?? 0m).ToString("N2")) without denomination-level quantities.
+                            <div class="agres-notice agres-notice-warning mb-3">
+                                <strong>Denominations: Not Recorded.</strong> This historical/legacy shift recorded Total Counted Cash of <span class="agres-mono">@CurrencyFormat.Peso(selectedShift.ActualCountedBalance ?? 0m)</span> without denomination-level quantities.
                             </div>
                         }
                         else
                         {
                             <div class="row g-3 mb-3">
                                 <div class="col-md-6">
-                                    <table class="table table-sm table-bordered small mb-0">
-                                        <thead class="table-light"><tr><th>Coin Denomination</th><th class="text-center">Qty</th><th class="text-end">Subtotal</th></tr></thead>
+                                    <table class="table agres-table table-bordered small mb-0">
+                                        <thead><tr><th>Coin Denomination</th><th class="text-center">Qty</th><th class="text-end">Subtotal</th></tr></thead>
                                         <tbody>
                                             @foreach (var c in selectedShift.Denominations.Where(d => d.Type == "COIN"))
                                             {
-                                                <tr><td>@c.Label</td><td class="text-center">@c.Quantity</td><td class="text-end">₱@c.Subtotal.ToString("N2")</td></tr>
+                                                <tr><td>@c.Label</td><td class="text-center agres-mono">@c.Quantity</td><td class="text-end agres-mono">@CurrencyFormat.Peso(c.Subtotal)</td></tr>
                                             }
                                         </tbody>
                                     </table>
                                 </div>
                                 <div class="col-md-6">
-                                    <table class="table table-sm table-bordered small mb-0">
-                                        <thead class="table-light"><tr><th>Bill Denomination</th><th class="text-center">Qty</th><th class="text-end">Subtotal</th></tr></thead>
+                                    <table class="table agres-table table-bordered small mb-0">
+                                        <thead><tr><th>Bill Denomination</th><th class="text-center">Qty</th><th class="text-end">Subtotal</th></tr></thead>
                                         <tbody>
                                             @foreach (var b in selectedShift.Denominations.Where(d => d.Type == "BILL"))
                                             {
-                                                <tr><td>@b.Label</td><td class="text-center">@b.Quantity</td><td class="text-end">₱@b.Subtotal.ToString("N2")</td></tr>
+                                                <tr><td>@b.Label</td><td class="text-center agres-mono">@b.Quantity</td><td class="text-end agres-mono">@CurrencyFormat.Peso(b.Subtotal)</td></tr>
                                             }
                                         </tbody>
                                     </table>
@@ -876,16 +845,16 @@
                             </div>
                         }
 
-                        <h6 class="fw-bold mb-2">Cashier-Declared Non-Cash Payment Totals (Total: ₱@selectedShift.TotalNonCashDeclared.ToString("N2"))</h6>
-                        <table class="table table-sm table-bordered small mb-0">
-                            <thead class="table-light"><tr><th>Payment Method</th><th>Basis</th><th class="text-end">Cashier-Declared Amount</th></tr></thead>
+                        <h6 class="fw-semibold mb-2">Cashier-Declared Non-Cash Payment Totals (Total: <span class="agres-mono">@CurrencyFormat.Peso(selectedShift.TotalNonCashDeclared)</span>)</h6>
+                        <table class="table agres-table table-bordered small mb-0">
+                            <thead><tr><th>Payment Method</th><th>Basis</th><th class="text-end">Cashier-Declared Amount</th></tr></thead>
                             <tbody>
                                 @foreach (var pd in selectedShift.ConfiguredNonCashMethods)
                                 {
                                     <tr>
                                         <td class="fw-semibold">@pd.PaymentMethodName (@pd.PaymentMethodCode)</td>
-                                        <td><span class="badge bg-warning-subtle text-dark border">Cashier-Declared (Not Provider-Verified)</span></td>
-                                        <td class="text-end fw-bold">₱@pd.DeclaredAmount.ToString("N2")</td>
+                                        <td><span class="agres-status is-warning">Cashier-Declared (Not Provider-Verified)</span></td>
+                                        <td class="text-end fw-semibold agres-mono">@CurrencyFormat.Peso(pd.DeclaredAmount)</td>
                                     </tr>
                                 }
                             </tbody>
@@ -894,39 +863,39 @@
                     else if (shiftDetailMode == "XREADING" && selectedShift.XReading != null)
                     {
                         var xr = selectedShift.XReading;
-                        <div class="alert alert-info py-2 px-3 small mb-3">
-                            <strong>X-Reading Report Scope:</strong> Non-resetting terminal reading covering Business Day window (<strong>@POS.Shared.Services.BusinessDayClock.FormatManila(xr.ReportingPeriodStart, "yyyy-MM-dd hh:mm tt")</strong> to <strong>@POS.Shared.Services.BusinessDayClock.FormatManila(xr.ReportingPeriodEnd, "yyyy-MM-dd hh:mm tt")</strong>) alongside Shift #@xr.ShiftId drawer ledger and per-method reconciliation.
+                        <div class="agres-notice agres-notice-info mb-3">
+                            <strong>X-Reading Report Scope:</strong> Non-resetting terminal reading covering Business Day window (<strong class="agres-mono">@POS.Shared.Services.BusinessDayClock.FormatManila(xr.ReportingPeriodStart, "yyyy-MM-dd hh:mm tt")</strong> to <strong class="agres-mono">@POS.Shared.Services.BusinessDayClock.FormatManila(xr.ReportingPeriodEnd, "yyyy-MM-dd hh:mm tt")</strong>) alongside Shift #@xr.ShiftId drawer ledger and per-method reconciliation.
                         </div>
                         <div class="row g-3 mb-3 small">
                             <div class="col-md-4">
-                                <div class="border rounded-3 p-3 bg-light h-100">
-                                    <div class="fw-bold text-uppercase text-secondary mb-2">Terminal & Invoice Range</div>
+                                <div class="border rounded p-3 bg-light h-100">
+                                    <div class="fw-semibold text-secondary mb-2">Terminal &amp; Invoice Range</div>
                                     <div><strong>Branch:</strong> @xr.BranchName (@xr.BranchCode)</div>
                                     <div><strong>Outlet:</strong> @xr.OutletName</div>
                                     <div><strong>Terminal:</strong> @xr.TerminalName (@xr.TerminalCode)</div>
-                                    <div><strong>PTU / MIN:</strong> @(xr.PTUNumber ?? "N/A") / @(xr.MINNumber ?? "N/A")</div>
-                                    <div><strong>Beginning Invoice:</strong> @(xr.BeginningInvoiceNumber ?? "N/A")</div>
-                                    <div><strong>Ending Invoice:</strong> @(xr.EndingInvoiceNumber ?? "N/A")</div>
+                                    <div><strong>PTU / MIN:</strong> <span class="agres-mono">@(xr.PTUNumber ?? "N/A") / @(xr.MINNumber ?? "N/A")</span></div>
+                                    <div><strong>Beginning Invoice:</strong> <span class="agres-mono">@(xr.BeginningInvoiceNumber ?? "N/A")</span></div>
+                                    <div><strong>Ending Invoice:</strong> <span class="agres-mono">@(xr.EndingInvoiceNumber ?? "N/A")</span></div>
                                 </div>
                             </div>
                             <div class="col-md-4">
-                                <div class="border rounded-3 p-3 bg-light h-100">
-                                    <div class="fw-bold text-uppercase text-secondary mb-2">Business Day Sales (Excl. Float)</div>
-                                    <div class="d-flex justify-content-between"><span>Gross Sales (@xr.CompletedTransactionsCount tx):</span><strong>₱@xr.GrossSales.ToString("N2")</strong></div>
-                                    <div class="d-flex justify-content-between"><span>Discounts:</span><span class="text-danger">₱-@xr.TotalDiscounts.ToString("N2")</span></div>
-                                    <div class="d-flex justify-content-between"><span>Refunds & Voids (@xr.VoidedTransactionsCount void, @xr.ReturnTransactionsCount ret):</span><span class="text-danger">-₱@xr.TotalRefundsAndVoids.ToString("N2")</span></div>
-                                    <div class="d-flex justify-content-between fw-bold text-success border-top pt-1 mt-1"><span>Net Sales:</span><span>₱@xr.NetSales.ToString("N2")</span></div>
-                                    <div class="d-flex justify-content-between mt-1"><span>VATable / Output VAT:</span><span>₱@xr.VatableSales.ToString("N2") / ₱@xr.VatAmount.ToString("N2")</span></div>
+                                <div class="border rounded p-3 bg-light h-100">
+                                    <div class="fw-semibold text-secondary mb-2">Business Day Sales (Excl. Float)</div>
+                                    <div class="d-flex justify-content-between"><span>Gross Sales (@xr.CompletedTransactionsCount tx):</span><strong class="agres-mono">@CurrencyFormat.Peso(xr.GrossSales)</strong></div>
+                                    <div class="d-flex justify-content-between"><span>Discounts:</span><span class="text-danger agres-mono">@CurrencyFormat.DeductionPeso(xr.TotalDiscounts)</span></div>
+                                    <div class="d-flex justify-content-between"><span>Refunds &amp; Voids (@xr.VoidedTransactionsCount void, @xr.ReturnTransactionsCount ret):</span><span class="text-danger agres-mono">@CurrencyFormat.DeductionPeso(xr.TotalRefundsAndVoids)</span></div>
+                                    <div class="d-flex justify-content-between fw-semibold text-success border-top pt-1 mt-1"><span>Net Sales:</span><span class="agres-mono">@CurrencyFormat.Peso(xr.NetSales)</span></div>
+                                    <div class="d-flex justify-content-between mt-1"><span>VATable / Output VAT:</span><span class="agres-mono">@CurrencyFormat.Peso(xr.VatableSales) / @CurrencyFormat.Peso(xr.VatAmount)</span></div>
                                 </div>
                             </div>
                             <div class="col-md-4">
-                                <div class="border rounded-3 p-3 bg-light h-100">
-                                    <div class="fw-bold text-uppercase text-secondary mb-2">Shift #@xr.ShiftId Sales & Drawer</div>
-                                    <div class="d-flex justify-content-between"><span>Shift Net Sales (@xr.ShiftTransactionsCount tx):</span><strong>₱@xr.ShiftNetSales.ToString("N2")</strong></div>
-                                    <div class="d-flex justify-content-between"><span>Opening Float:</span><span>₱@xr.OpeningFloat.ToString("N2")</span></div>
-                                    <div class="d-flex justify-content-between"><span>Expected Drawer Cash:</span><strong>₱@xr.ExpectedCashInDrawer.ToString("N2")</strong></div>
-                                    <div class="d-flex justify-content-between"><span>Counted Drawer Cash:</span><strong>₱@xr.CountedCashInDrawer.ToString("N2")</strong></div>
-                                    <div class="d-flex justify-content-between fw-bold border-top pt-1 mt-1"><span>Overall Status:</span><span class="badge @(xr.IsOverallBalanced ? "bg-success" : "bg-danger")">@xr.OverallStatus</span></div>
+                                <div class="border rounded p-3 bg-light h-100">
+                                    <div class="fw-semibold text-secondary mb-2">Shift #@xr.ShiftId Sales &amp; Drawer</div>
+                                    <div class="d-flex justify-content-between"><span>Shift Net Sales (@xr.ShiftTransactionsCount tx):</span><strong class="agres-mono">@CurrencyFormat.Peso(xr.ShiftNetSales)</strong></div>
+                                    <div class="d-flex justify-content-between"><span>Opening Float:</span><span class="agres-mono">@CurrencyFormat.Peso(xr.OpeningFloat)</span></div>
+                                    <div class="d-flex justify-content-between"><span>Expected Drawer Cash:</span><strong class="agres-mono">@CurrencyFormat.Peso(xr.ExpectedCashInDrawer)</strong></div>
+                                    <div class="d-flex justify-content-between"><span>Counted Drawer Cash:</span><strong class="agres-mono">@CurrencyFormat.Peso(xr.CountedCashInDrawer)</strong></div>
+                                    <div class="d-flex justify-content-between fw-semibold border-top pt-1 mt-1"><span>Overall Status:</span><span class="agres-status @(xr.IsOverallBalanced ? "is-success" : "is-danger")">@xr.OverallStatus</span></div>
                                 </div>
                             </div>
                         </div>
@@ -937,49 +906,49 @@
                         <!-- Shift Closing Reconciliation Content -->
                         <div class="row g-3 mb-4">
                             <div class="col-md-4">
-                                <div class="border rounded-3 p-3 bg-light h-100">
-                                    <h6 class="fw-bold text-uppercase small text-secondary mb-2">Shift Sales Revenue (Excl. Float & Mvmt)</h6>
-                                    <div class="d-flex justify-content-between small mb-1"><span>Cash Sales (Net of Change):</span><span>₱@selectedShift.TotalCashSales.ToString("N2")</span></div>
-                                    <div class="d-flex justify-content-between small mb-1"><span>Cash Refunds:</span><span class="text-danger">-₱@selectedShift.TotalCashRefunds.ToString("N2")</span></div>
-                                    <div class="d-flex justify-content-between small mb-1"><span>Non-Cash Net Sales:</span><span>₱@selectedShift.TotalNonCashExpected.ToString("N2")</span></div>
+                                <div class="border rounded p-3 bg-light h-100">
+                                    <h6 class="fw-semibold small text-secondary mb-2">Shift Sales Revenue (Excl. Float &amp; Mvmt)</h6>
+                                    <div class="d-flex justify-content-between small mb-1"><span>Cash Sales (Net of Change):</span><span class="agres-mono">@CurrencyFormat.Peso(selectedShift.TotalCashSales)</span></div>
+                                    <div class="d-flex justify-content-between small mb-1"><span>Cash Refunds:</span><span class="text-danger agres-mono">@CurrencyFormat.DeductionPeso(selectedShift.TotalCashRefunds)</span></div>
+                                    <div class="d-flex justify-content-between small mb-1"><span>Non-Cash Net Sales:</span><span class="agres-mono">@CurrencyFormat.Peso(selectedShift.TotalNonCashExpected)</span></div>
                                     <hr class="my-2" />
-                                    <div class="d-flex justify-content-between fw-bold text-success"><span>Total Shift Net Sales:</span><span>₱@selectedShift.TotalNetSales.ToString("N2")</span></div>
+                                    <div class="d-flex justify-content-between fw-semibold text-success"><span>Total Shift Net Sales:</span><span class="agres-mono">@CurrencyFormat.Peso(selectedShift.TotalNetSales)</span></div>
                                 </div>
                             </div>
                             <div class="col-md-4">
-                                <div class="border rounded-3 p-3 bg-light h-100">
-                                    <h6 class="fw-bold text-uppercase small text-secondary mb-2">Physical Cash Drawer Ledger</h6>
-                                    <div class="d-flex justify-content-between small mb-1"><span>Opening Float:</span><strong>₱@selectedShift.OpeningFloat.ToString("N2")</strong></div>
-                                    <div class="d-flex justify-content-between small mb-1"><span>Net Cash Sales:</span><span>+₱@((selectedShift.TotalCashSales - selectedShift.TotalCashRefunds).ToString("N2"))</span></div>
-                                    <div class="d-flex justify-content-between small mb-1"><span>Cash Paid-In:</span><span>+₱@selectedShift.TotalCashIn.ToString("N2")</span></div>
-                                    <div class="d-flex justify-content-between small mb-1"><span>Paid-Out (Petty Cash: ₱@selectedShift.TotalPettyCashOut.ToString("N2")):</span><span class="text-danger">-₱@selectedShift.TotalCashOut.ToString("N2")</span></div>
-                                    <div class="d-flex justify-content-between small mb-1"><span>Cash Drops:</span><span class="text-danger">-₱@selectedShift.TotalCashDrops.ToString("N2")</span></div>
+                                <div class="border rounded p-3 bg-light h-100">
+                                    <h6 class="fw-semibold small text-secondary mb-2">Physical Cash Drawer Ledger</h6>
+                                    <div class="d-flex justify-content-between small mb-1"><span>Opening Float:</span><strong class="agres-mono">@CurrencyFormat.Peso(selectedShift.OpeningFloat)</strong></div>
+                                    <div class="d-flex justify-content-between small mb-1"><span>Net Cash Sales:</span><span class="agres-mono">@CurrencyFormat.SignedPeso(selectedShift.TotalCashSales - selectedShift.TotalCashRefunds)</span></div>
+                                    <div class="d-flex justify-content-between small mb-1"><span>Cash Paid-In:</span><span class="agres-mono">@CurrencyFormat.SignedPeso(selectedShift.TotalCashIn)</span></div>
+                                    <div class="d-flex justify-content-between small mb-1"><span>Paid-Out (Petty Cash: @CurrencyFormat.Peso(selectedShift.TotalPettyCashOut)):</span><span class="text-danger agres-mono">@CurrencyFormat.DeductionPeso(selectedShift.TotalCashOut)</span></div>
+                                    <div class="d-flex justify-content-between small mb-1"><span>Cash Drops:</span><span class="text-danger agres-mono">@CurrencyFormat.DeductionPeso(selectedShift.TotalCashDrops)</span></div>
                                     <hr class="my-2" />
-                                    <div class="d-flex justify-content-between fw-bold"><span>Expected Drawer Cash:</span><span>₱@selectedShift.ExpectedBalance.ToString("N2")</span></div>
+                                    <div class="d-flex justify-content-between fw-semibold"><span>Expected Drawer Cash:</span><span class="agres-mono">@CurrencyFormat.Peso(selectedShift.ExpectedBalance)</span></div>
                                 </div>
                             </div>
                             <div class="col-md-4">
-                                <div class="border rounded-3 p-3 bg-light h-100">
-                                    <h6 class="fw-bold text-uppercase small text-secondary mb-2">Shift Metadata & Notes</h6>
-                                    <div class="small mb-1"><strong>Opened:</strong> @POS.Shared.Services.BusinessDayClock.FormatManila(selectedShift.OpenedAt, "yyyy-MM-dd hh:mm:ss tt")</div>
-                                    <div class="small mb-1"><strong>Closed:</strong> @POS.Shared.Services.BusinessDayClock.FormatManila(selectedShift.ClosedAt, "yyyy-MM-dd hh:mm:ss tt", "Active")</div>
-                                    <div class="small mb-1"><strong>Reconciliation:</strong> <span class="badge @(selectedShift.OverallReconciliationStatus == "BALANCED" ? "bg-success" : selectedShift.OverallReconciliationStatus == "NOT RECONCILED" ? "bg-secondary" : "bg-danger")">@selectedShift.OverallReconciliationStatus</span></div>
+                                <div class="border rounded p-3 bg-light h-100">
+                                    <h6 class="fw-semibold small text-secondary mb-2">Shift Metadata &amp; Notes</h6>
+                                    <div class="small mb-1"><strong>Opened:</strong> <span class="agres-mono">@POS.Shared.Services.BusinessDayClock.FormatManila(selectedShift.OpenedAt, "yyyy-MM-dd hh:mm:ss tt")</span></div>
+                                    <div class="small mb-1"><strong>Closed:</strong> <span class="agres-mono">@POS.Shared.Services.BusinessDayClock.FormatManila(selectedShift.ClosedAt, "yyyy-MM-dd hh:mm:ss tt", "Active")</span></div>
+                                    <div class="small mb-1"><strong>Reconciliation:</strong> <span class="agres-status @(selectedShift.OverallReconciliationStatus == "BALANCED" ? "is-success" : selectedShift.OverallReconciliationStatus == "NOT RECONCILED" ? "is-neutral" : "is-danger")">@selectedShift.OverallReconciliationStatus</span></div>
                                     <div class="small mt-2"><strong>Notes:</strong> @(string.IsNullOrWhiteSpace(selectedShift.Notes) ? "None" : selectedShift.Notes)</div>
                                 </div>
                             </div>
                         </div>
 
-                        <h6 class="fw-bold text-dark mb-2">Per-Payment-Method Reconciliation</h6>
+                        <h6 class="fw-semibold text-dark mb-2">Per-Payment-Method Reconciliation</h6>
                         <div class="table-responsive mb-4">
-                            <table class="table table-sm table-bordered align-middle mb-0 small">
-                                <thead class="table-light text-uppercase">
+                            <table class="table agres-table table-bordered align-middle mb-0 small">
+                                <thead>
                                     <tr>
                                         <th>Payment Method</th>
                                         <th>Declaration Basis</th>
                                         <th class="text-end">Gross</th>
                                         <th class="text-end">Refunds</th>
                                         <th class="text-end">Expected</th>
-                                        <th class="text-end">Counted / Cashier-Declared</th>
+                                        <th class="text-end">Counted / Declared</th>
                                         <th class="text-end">Variance</th>
                                         <th class="text-center">Status</th>
                                     </tr>
@@ -988,21 +957,21 @@
                                     @foreach (var r in selectedShift.PaymentReconciliations)
                                     {
                                         <tr>
-                                            <td class="fw-bold">@r.PaymentMethodName (@r.PaymentMethodCode)</td>
+                                            <td class="fw-semibold">@r.PaymentMethodName (@r.PaymentMethodCode)</td>
                                             <td>
-                                                <span class="badge @(r.IsCash ? "bg-dark-subtle text-dark" : "bg-warning-subtle text-dark border")">
+                                                <span class="agres-status @(r.IsCash ? "is-neutral" : "is-warning")">
                                                     @r.DeclarationSourceLabel
                                                 </span>
                                             </td>
-                                            <td class="text-end">₱@r.GrossSalesAmount.ToString("N2")</td>
-                                            <td class="text-end text-danger">-₱@r.RefundAmount.ToString("N2")</td>
-                                            <td class="text-end fw-semibold">₱@r.ExpectedAmount.ToString("N2")</td>
-                                            <td class="text-end fw-bold">₱@r.DeclaredAmount.ToString("N2")</td>
-                                            <td class="text-end fw-bold @(r.Variance == 0m ? "text-success" : (r.Variance < 0m ? "text-danger" : "text-warning"))">
-                                                @(r.Variance > 0m ? "+" : "")₱@r.Variance.ToString("N2")
+                                            <td class="text-end agres-mono">@CurrencyFormat.Peso(r.GrossSalesAmount)</td>
+                                            <td class="text-end text-danger agres-mono">@CurrencyFormat.DeductionPeso(r.RefundAmount)</td>
+                                            <td class="text-end fw-semibold agres-mono">@CurrencyFormat.Peso(r.ExpectedAmount)</td>
+                                            <td class="text-end fw-semibold agres-mono">@CurrencyFormat.Peso(r.DeclaredAmount)</td>
+                                            <td class="text-end fw-semibold agres-mono @(r.Variance == 0m ? "text-success" : (r.Variance < 0m ? "text-danger" : "text-warning"))">
+                                                @CurrencyFormat.SignedPeso(r.Variance)
                                             </td>
                                             <td class="text-center">
-                                                <span class="badge @(r.Status == "BALANCED" ? "bg-success" : (r.Status == "SHORT" ? "bg-danger" : "bg-warning text-dark"))">@r.Status</span>
+                                                <span class="agres-status @(r.Status == "BALANCED" ? "is-success" : (r.Status == "SHORT" ? "is-danger" : "is-warning"))">@r.Status</span>
                                             </td>
                                         </tr>
                                     }
@@ -1010,35 +979,35 @@
                             </table>
                         </div>
 
-                        <h6 class="fw-bold text-dark mb-2">Denomination Count Breakdown</h6>
+                        <h6 class="fw-semibold text-dark mb-2">Denomination Count Breakdown</h6>
                         @if (!selectedShift.HasRecordedDenominations)
                         {
-                            <div class="alert alert-warning py-2 px-3 small mb-4">
-                                <i class="bi bi-exclamation-triangle-fill me-1"></i>
-                                <strong>Denomination Breakdown: Not Recorded.</strong> This historical or legacy shift closing recorded Total Counted Cash of <strong>₱@((selectedShift.ActualCountedBalance ?? 0m).ToString("N2"))</strong> without denomination-level quantities. Zero denomination quantities are not assumed.
+                            <div class="agres-notice agres-notice-warning mb-4">
+                                <i class="bi bi-exclamation-triangle me-1"></i>
+                                <strong>Denomination Breakdown: Not Recorded.</strong> This historical or legacy shift closing recorded Total Counted Cash of <strong class="agres-mono">@CurrencyFormat.Peso(selectedShift.ActualCountedBalance ?? 0m)</strong> without denomination-level quantities. Zero denomination quantities are not assumed.
                             </div>
                         }
                         else
                         {
                             <div class="row g-3 mb-4">
                                 <div class="col-md-6">
-                                    <table class="table table-sm table-bordered small mb-0">
-                                        <thead class="table-light"><tr><th>Coins</th><th class="text-center">Qty</th><th class="text-end">Subtotal</th></tr></thead>
+                                    <table class="table agres-table table-bordered small mb-0">
+                                        <thead><tr><th>Coins</th><th class="text-center">Qty</th><th class="text-end">Subtotal</th></tr></thead>
                                         <tbody>
                                             @foreach (var c in selectedShift.Denominations.Where(d => d.Type == "COIN"))
                                             {
-                                                <tr><td>@c.Label</td><td class="text-center">@c.Quantity</td><td class="text-end">₱@c.Subtotal.ToString("N2")</td></tr>
+                                                <tr><td>@c.Label</td><td class="text-center agres-mono">@c.Quantity</td><td class="text-end agres-mono">@CurrencyFormat.Peso(c.Subtotal)</td></tr>
                                             }
                                         </tbody>
                                     </table>
                                 </div>
                                 <div class="col-md-6">
-                                    <table class="table table-sm table-bordered small mb-0">
-                                        <thead class="table-light"><tr><th>Bills</th><th class="text-center">Qty</th><th class="text-end">Subtotal</th></tr></thead>
+                                    <table class="table agres-table table-bordered small mb-0">
+                                        <thead><tr><th>Bills</th><th class="text-center">Qty</th><th class="text-end">Subtotal</th></tr></thead>
                                         <tbody>
                                             @foreach (var b in selectedShift.Denominations.Where(d => d.Type == "BILL"))
                                             {
-                                                <tr><td>@b.Label</td><td class="text-center">@b.Quantity</td><td class="text-end">₱@b.Subtotal.ToString("N2")</td></tr>
+                                                <tr><td>@b.Label</td><td class="text-center agres-mono">@b.Quantity</td><td class="text-end agres-mono">@CurrencyFormat.Peso(b.Subtotal)</td></tr>
                                             }
                                         </tbody>
                                     </table>
@@ -1048,21 +1017,21 @@
 
                         @if (selectedShift.OriginalDeclaration != null || selectedShift.RecountHistory.Count > 0)
                         {
-                            <h6 class="fw-bold text-dark mb-2">Original Cashier Blind Declaration & Supervisor Recount Audit Trail</h6>
+                            <h6 class="fw-semibold text-dark mb-2">Original Cashier Blind Declaration &amp; Supervisor Recount Audit Trail</h6>
                             @if (selectedShift.OriginalDeclaration != null)
                             {
-                                <div class="border rounded-3 p-3 bg-light mb-3 small">
-                                    <strong>Original Cashier Blind Declaration (@POS.Shared.Services.BusinessDayClock.FormatManila(selectedShift.OriginalDeclaration.SubmittedAt, "yyyy-MM-dd hh:mm:ss tt")):</strong>
-                                    Counted Cash: <strong>₱@selectedShift.OriginalDeclaration.TotalCountedCash.ToString("N2")</strong> •
-                                    Cashier-Declared Non-Cash Total: <strong>₱@selectedShift.OriginalDeclaration.TotalNonCashDeclared.ToString("N2")</strong> •
+                                <div class="border rounded p-3 bg-light mb-3 small">
+                                    <strong>Original Cashier Blind Declaration (<span class="agres-mono">@POS.Shared.Services.BusinessDayClock.FormatManila(selectedShift.OriginalDeclaration.SubmittedAt, "yyyy-MM-dd hh:mm:ss tt")</span>):</strong>
+                                    Counted Cash: <strong class="agres-mono">@CurrencyFormat.Peso(selectedShift.OriginalDeclaration.TotalCountedCash)</strong> &middot;
+                                    Cashier-Declared Non-Cash Total: <strong class="agres-mono">@CurrencyFormat.Peso(selectedShift.OriginalDeclaration.TotalNonCashDeclared)</strong> &middot;
                                     Denominations: <strong>@(selectedShift.OriginalDeclaration.HasRecordedDenominations ? "Recorded" : "Not Recorded")</strong>
                                 </div>
                             }
                             @if (selectedShift.RecountHistory.Count > 0)
                             {
                                 <div class="table-responsive">
-                                    <table class="table table-sm table-bordered small mb-0">
-                                        <thead class="table-light">
+                                    <table class="table agres-table table-bordered small mb-0">
+                                        <thead>
                                             <tr>
                                                 <th>Recount #</th>
                                                 <th>Supervisor</th>
@@ -1078,15 +1047,15 @@
                                             @foreach (var rc in selectedShift.RecountHistory)
                                             {
                                                 <tr>
-                                                    <td>#@rc.RecountNumber</td>
+                                                    <td class="agres-mono">#@rc.RecountNumber</td>
                                                     <td class="fw-semibold">@rc.CorrectedBy</td>
-                                                    <td>@POS.Shared.Services.BusinessDayClock.FormatManila(rc.CorrectedAt, "yyyy-MM-dd hh:mm tt")</td>
+                                                    <td class="agres-mono">@POS.Shared.Services.BusinessDayClock.FormatManila(rc.CorrectedAt, "yyyy-MM-dd hh:mm tt")</td>
                                                     <td>@rc.Reason</td>
-                                                    <td class="text-end">₱@rc.OriginalCountedCash.ToString("N2")</td>
-                                                    <td class="text-end fw-bold">₱@rc.RevisedCountedCash.ToString("N2")</td>
-                                                    <td class="text-end">₱@rc.OriginalCashVariance.ToString("N2")</td>
-                                                    <td class="text-end fw-bold @(rc.RevisedCashVariance == 0m ? "text-success" : "text-danger")">
-                                                        @(rc.RevisedCashVariance > 0m ? "+" : "")₱@rc.RevisedCashVariance.ToString("N2")
+                                                    <td class="text-end agres-mono">@CurrencyFormat.Peso(rc.OriginalCountedCash)</td>
+                                                    <td class="text-end fw-semibold agres-mono">@CurrencyFormat.Peso(rc.RevisedCountedCash)</td>
+                                                    <td class="text-end agres-mono">@CurrencyFormat.SignedPeso(rc.OriginalCashVariance)</td>
+                                                    <td class="text-end fw-semibold agres-mono @(rc.RevisedCashVariance == 0m ? "text-success" : "text-danger")">
+                                                        @CurrencyFormat.SignedPeso(rc.RevisedCashVariance)
                                                     </td>
                                                 </tr>
                                             }
@@ -1097,14 +1066,14 @@
                         }
                     }
                 </div>
-                <div class="modal-footer bg-light">
+                <div class="modal-footer">
                     @if (selectedShift.Status == "CLOSED")
                     {
-                        <button class="btn btn-primary rounded-3 fw-semibold" @onclick="() => OpenRecountModal(selectedShift)">
+                        <button type="button" class="btn btn-primary" @onclick="() => OpenRecountModal(selectedShift)">
                             <i class="bi bi-pencil-square me-1"></i> Supervisor Recount / Correction
                         </button>
                     }
-                    <button class="btn btn-secondary rounded-3" @onclick="() => selectedShift = null">Close</button>
+                    <button type="button" class="btn btn-outline-secondary" @onclick="() => selectedShift = null">Close</button>
                 </div>
             </div>
         </div>
@@ -1114,20 +1083,20 @@
 <!-- Supervisor Recount / Correction Modal -->
 @if (recountShift != null)
 {
-    <div class="modal fade show d-block" tabindex="-1" style="background: rgba(15,23,42,0.55);">
+    <div class="modal fade show d-block" tabindex="-1" style="background: rgba(15,23,42,0.45);">
         <div class="modal-dialog modal-lg modal-dialog-scrollable">
-            <div class="modal-content rounded-4 border-0 shadow-lg">
-                <div class="modal-header bg-primary text-white py-3 px-4">
+            <div class="modal-content">
+                <div class="modal-header">
                     <div>
-                        <h5 class="modal-title fw-bold mb-0">Supervisor Recount & Correction — Shift #@recountShift.ShiftId</h5>
-                        <small class="text-white-50">Original cashier declaration is preserved immutably in audit history.</small>
+                        <h5 class="modal-title mb-0">Supervisor Recount &amp; Correction — Shift #@recountShift.ShiftId</h5>
+                        <div class="text-secondary small">Original cashier declaration is preserved immutably in audit history.</div>
                     </div>
-                    <button type="button" class="btn-close btn-close-white" @onclick="() => recountShift = null"></button>
+                    <button type="button" class="btn-close" @onclick="() => recountShift = null"></button>
                 </div>
-                <div class="modal-body p-4 small">
+                <div class="modal-body small">
                     <div class="row g-3 mb-3">
                         <div class="col-md-6">
-                            <h6 class="fw-bold">Coins</h6>
+                            <h6 class="fw-semibold">Coins</h6>
                             @foreach (var line in recountDenominations.Where(d => d.Type == "COIN"))
                             {
                                 <div class="d-flex align-items-center justify-content-between mb-1">
@@ -1135,12 +1104,12 @@
                                     <input type="number" min="0" class="form-control form-control-sm text-center" style="width: 95px;"
                                            value="@line.Quantity"
                                            @onchange="e => UpdateRecountDenom(line, e.Value?.ToString())" />
-                                    <span class="text-end font-monospace" style="width: 100px;">₱@line.Subtotal.ToString("N2")</span>
+                                    <span class="text-end agres-mono" style="width: 100px;">@CurrencyFormat.Peso(line.Subtotal)</span>
                                 </div>
                             }
                         </div>
                         <div class="col-md-6">
-                            <h6 class="fw-bold">Bills</h6>
+                            <h6 class="fw-semibold">Bills</h6>
                             @foreach (var line in recountDenominations.Where(d => d.Type == "BILL"))
                             {
                                 <div class="d-flex align-items-center justify-content-between mb-1">
@@ -1148,19 +1117,19 @@
                                     <input type="number" min="0" class="form-control form-control-sm text-center" style="width: 95px;"
                                            value="@line.Quantity"
                                            @onchange="e => UpdateRecountDenom(line, e.Value?.ToString())" />
-                                    <span class="text-end font-monospace" style="width: 100px;">₱@line.Subtotal.ToString("N2")</span>
+                                    <span class="text-end agres-mono" style="width: 100px;">@CurrencyFormat.Peso(line.Subtotal)</span>
                                 </div>
                             }
                         </div>
                     </div>
-                    <div class="alert alert-light border d-flex justify-content-between align-items-center py-2 px-3 mb-3">
-                        <span class="fw-bold">Revised Total Counted Cash:</span>
-                        <span class="fs-6 fw-bolder text-primary">₱@recountDenominations.Sum(d => d.Subtotal).ToString("N2")</span>
+                    <div class="border rounded bg-light d-flex justify-content-between align-items-center py-2 px-3 mb-3">
+                        <span class="fw-semibold">Revised Total Counted Cash:</span>
+                        <span class="fs-6 fw-semibold text-primary agres-mono">@CurrencyFormat.Peso(recountDenominations.Sum(d => d.Subtotal))</span>
                     </div>
 
                     @if (recountPayments.Any())
                     {
-                        <h6 class="fw-bold mb-2">Revised Non-Cash Payment Declarations</h6>
+                        <h6 class="fw-semibold mb-2">Revised Non-Cash Payment Declarations</h6>
                         <div class="row g-2 mb-3">
                             @foreach (var p in recountPayments)
                             {
@@ -1173,7 +1142,7 @@
                     }
 
                     <div class="mb-3">
-                        <label class="form-label fw-semibold">Mandatory Recount / Correction Reason *</label>
+                        <label class="form-label fw-semibold">Mandatory Recount / Correction Reason <span class="text-danger">*</span></label>
                         <textarea class="form-control form-control-sm" rows="2" @bind="recountReason" placeholder="Explain why the recount or payment declaration adjustment was performed..."></textarea>
                     </div>
                     <div class="mb-2">
@@ -1181,9 +1150,9 @@
                         <input type="password" class="form-control form-control-sm" @bind="recountPin" placeholder="Supervisor PIN" />
                     </div>
                 </div>
-                <div class="modal-footer bg-light">
-                    <button class="btn btn-light" @onclick="() => recountShift = null">Cancel</button>
-                    <button class="btn btn-primary fw-bold" @onclick="SubmitRecountAsync" disabled="@isSubmitting">Save Recount & Audit Record</button>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" @onclick="() => recountShift = null">Cancel</button>
+                    <button type="button" class="btn btn-primary" @onclick="SubmitRecountAsync" disabled="@isSubmitting">Save Recount &amp; Audit Record</button>
                 </div>
             </div>
         </div>
@@ -1193,43 +1162,43 @@
 <!-- Category Create / Edit Modal -->
 @if (showCategoryModal)
 {
-    <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0,0,0,0.5);">
+    <div class="modal fade show d-block" tabindex="-1" style="background: rgba(15,23,42,0.45);">
         <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content rounded-4 border-0 shadow">
-                <div class="modal-header border-0 pb-0">
-                    <h5 class="modal-title fw-bold">@(editingCategoryId.HasValue ? "Edit Movement Category" : "New Movement Category")</h5>
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">@(editingCategoryId.HasValue ? "Edit Movement Category" : "New Movement Category")</h5>
                     <button type="button" class="btn-close" @onclick="() => showCategoryModal = false"></button>
                 </div>
                 <div class="modal-body">
                     <div class="mb-3">
-                        <label class="form-label fw-semibold">Category Name</label>
+                        <label class="form-label fw-semibold small">Category Name</label>
                         <input type="text" class="form-control" @bind="categoryForm.Name" placeholder="e.g., Ice & Emergency Supplies" />
                     </div>
                     <div class="mb-3">
-                        <label class="form-label fw-semibold">Movement Type</label>
+                        <label class="form-label fw-semibold small">Movement Type</label>
                         <select class="form-select" @bind="categoryForm.MovementType">
-                            <option value="PETTY_CASH">PETTY_CASH (Petty Cash Expense)</option>
-                            <option value="CASH_OUT">CASH_OUT (Cash Paid-Out)</option>
-                            <option value="CASH_IN">CASH_IN (Cash Paid-In / Additional Float)</option>
-                            <option value="CASH_DROP">CASH_DROP (Safe Drop / Skim)</option>
+                            <option value="PETTY_CASH">Petty Cash Expense</option>
+                            <option value="CASH_OUT">Cash Paid-Out</option>
+                            <option value="CASH_IN">Cash Paid-In / Additional Float</option>
+                            <option value="CASH_DROP">Safe Drop / Skim</option>
                         </select>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label fw-semibold">Description</label>
+                        <label class="form-label fw-semibold small">Description</label>
                         <textarea class="form-control" rows="2" @bind="categoryForm.Description"></textarea>
                     </div>
                     <div class="form-check form-switch mb-2">
                         <input class="form-check-input" type="checkbox" id="reqApprCheck" @bind="categoryForm.RequiresApproval" />
-                        <label class="form-check-label fw-semibold" for="reqApprCheck">Require Supervisor / Manager Approval</label>
+                        <label class="form-check-label fw-semibold small" for="reqApprCheck">Require Supervisor / Manager Approval</label>
                     </div>
                     <div class="form-check form-switch">
                         <input class="form-check-input" type="checkbox" id="isActiveCheck" @bind="categoryForm.IsActive" />
-                        <label class="form-check-label fw-semibold" for="isActiveCheck">Category Active</label>
+                        <label class="form-check-label fw-semibold small" for="isActiveCheck">Category Active</label>
                     </div>
                 </div>
-                <div class="modal-footer border-0 pt-0">
-                    <button class="btn btn-light" @onclick="() => showCategoryModal = false">Cancel</button>
-                    <button class="btn btn-primary fw-bold" @onclick="SaveCategoryAsync" disabled="@isSubmitting">Save Category</button>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" @onclick="() => showCategoryModal = false">Cancel</button>
+                    <button type="button" class="btn btn-primary" @onclick="SaveCategoryAsync" disabled="@isSubmitting">Save Category</button>
                 </div>
             </div>
         </div>
@@ -1239,21 +1208,21 @@
 <!-- Approve / Reject / Reverse Action Modal -->
 @if (actionMovement != null)
 {
-    <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0,0,0,0.5);">
+    <div class="modal fade show d-block" tabindex="-1" style="background: rgba(15,23,42,0.45);">
         <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content rounded-4 border-0 shadow">
-                <div class="modal-header border-0 pb-0">
-                    <h5 class="modal-title fw-bold">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">
                         @(actionMode == "APPROVE" ? "Approve Cash Movement" : actionMode == "REJECT" ? "Reject Cash Movement" : "Reverse Posted Cash Movement")
                     </h5>
                     <button type="button" class="btn-close" @onclick="() => actionMovement = null"></button>
                 </div>
                 <div class="modal-body">
-                    <div class="p-3 rounded-3 bg-light mb-3 small">
-                        <div><strong>Voucher Ref:</strong> @actionMovement.ReferenceNumber</div>
-                        <div><strong>Branch → Outlet → Terminal:</strong> @actionMovement.BranchName → @actionMovement.OutletName → @actionMovement.TerminalName (@actionMovement.TerminalCode)</div>
+                    <div class="p-3 rounded border bg-light mb-3 small">
+                        <div><strong>Voucher Ref:</strong> <span class="agres-mono">@actionMovement.ReferenceNumber</span></div>
+                        <div><strong>Branch &rarr; Outlet &rarr; Terminal:</strong> @actionMovement.BranchName &rarr; @actionMovement.OutletName &rarr; @actionMovement.TerminalName (@actionMovement.TerminalCode)</div>
                         <div><strong>Type / Category:</strong> @actionMovement.MovementType — @actionMovement.CategoryName</div>
-                        <div><strong>Amount:</strong> ₱@actionMovement.Amount.ToString("N2")</div>
+                        <div><strong>Amount:</strong> <span class="agres-mono fw-semibold">@CurrencyFormat.Peso(actionMovement.Amount)</span></div>
                         <div><strong>Reason:</strong> @actionMovement.Reason</div>
                         <div><strong>Created By:</strong> @actionMovement.CreatedBy</div>
                     </div>
@@ -1261,21 +1230,21 @@
                     @if (actionMode != "APPROVE")
                     {
                         <div class="mb-3">
-                            <label class="form-label fw-semibold">@(actionMode == "REJECT" ? "Rejection Reason" : "Reversal Reason") *</label>
+                            <label class="form-label fw-semibold small">@(actionMode == "REJECT" ? "Rejection Reason" : "Reversal Reason") <span class="text-danger">*</span></label>
                             <textarea class="form-control" rows="2" @bind="actionReason" placeholder="Enter mandatory audit reason..."></textarea>
                         </div>
                     }
 
                     <div class="mb-2">
-                        <label class="form-label fw-semibold">Supervisor PIN *</label>
+                        <label class="form-label fw-semibold small">Supervisor PIN <span class="text-danger">*</span></label>
                         <input type="password" class="form-control" @bind="actionPin" placeholder="Enter Supervisor / Manager PIN" />
                     </div>
                 </div>
-                <div class="modal-footer border-0 pt-0">
-                    <button class="btn btn-light" @onclick="() => actionMovement = null">Cancel</button>
-                    <button class="btn @(actionMode == "APPROVE" ? "btn-success" : "btn-danger") fw-bold"
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" @onclick="() => actionMovement = null">Cancel</button>
+                    <button type="button" class="btn @(actionMode == "APPROVE" ? "btn-primary" : "btn-danger")"
                             @onclick="SubmitActionAsync" disabled="@isSubmitting">
-                        Confirm @actionMode
+                        Confirm @(actionMode == "APPROVE" ? "Approval" : actionMode == "REJECT" ? "Rejection" : "Reversal")
                     </button>
                 </div>
             </div>
@@ -1286,27 +1255,27 @@
 <!-- Movement Details & Printable Voucher Modal -->
 @if (selectedMovement != null)
 {
-    <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0,0,0,0.5);">
+    <div class="modal fade show d-block" tabindex="-1" style="background: rgba(15,23,42,0.45);">
         <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content rounded-4 border-0 shadow">
-                <div class="modal-header border-0 pb-0">
-                    <h5 class="modal-title fw-bold">Cash Movement Voucher</h5>
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Cash Movement Voucher</h5>
                     <button type="button" class="btn-close" @onclick="() => selectedMovement = null"></button>
                 </div>
                 <div class="modal-body">
-                    <div class="border rounded-3 p-3 font-monospace small bg-light">
-                        <div class="text-center fw-bold fs-6 mb-2">CASH MOVEMENT VOUCHER</div>
+                    <div class="border rounded p-3 agres-mono small bg-light">
+                        <div class="text-center fw-semibold fs-6 mb-1">CASH MOVEMENT VOUCHER</div>
                         <div class="text-center text-secondary mb-2">(NON-FISCAL INTERNAL VOUCHER - NOT A BIR INVOICE)</div>
                         <hr class="my-2" />
                         <div><strong>Voucher Ref:</strong> @selectedMovement.ReferenceNumber</div>
                         <div><strong>Movement ID:</strong> #@selectedMovement.MovementId</div>
-                        <div><strong>Branch / Outlet:</strong> @selectedMovement.BranchName → @selectedMovement.OutletName</div>
+                        <div><strong>Branch / Outlet:</strong> @selectedMovement.BranchName &rarr; @selectedMovement.OutletName</div>
                         <div><strong>Terminal:</strong> @selectedMovement.TerminalName (@selectedMovement.TerminalCode)</div>
                         <div><strong>Shift ID:</strong> #@selectedMovement.ShiftId</div>
                         <div><strong>Type:</strong> @selectedMovement.MovementType</div>
                         <div><strong>Category:</strong> @(selectedMovement.CategoryName ?? "Uncategorized")</div>
                         <div><strong>Status:</strong> @selectedMovement.Status</div>
-                        <div><strong>Amount:</strong> PHP @selectedMovement.Amount.ToString("N2")</div>
+                        <div><strong>Amount:</strong> @CurrencyFormat.Peso(selectedMovement.Amount)</div>
                         <div><strong>Reason:</strong> @selectedMovement.Reason</div>
                         <hr class="my-2" />
                         <div><strong>Created By:</strong> @selectedMovement.CreatedBy (@POS.Shared.Services.BusinessDayClock.FormatManila(selectedMovement.CreatedAt, "yyyy-MM-dd HH:mm:ss"))</div>
@@ -1321,9 +1290,9 @@
                         }
                     </div>
                 </div>
-                <div class="modal-footer border-0 pt-0">
-                    <button class="btn btn-outline-dark" @onclick="PrintReportAsync"><i class="bi bi-printer me-1"></i> Print</button>
-                    <button class="btn btn-secondary" @onclick="() => selectedMovement = null">Close</button>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" @onclick="PrintReportAsync"><i class="bi bi-printer me-1"></i> Print</button>
+                    <button type="button" class="btn btn-primary" @onclick="() => selectedMovement = null">Close</button>
                 </div>
             </div>
         </div>

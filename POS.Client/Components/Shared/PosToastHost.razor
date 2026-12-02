@@ -1,0 +1,68 @@
+@inject IToastService ToastService
+@implements IDisposable
+
+@if (ToastService.Toasts.Count > 0)
+{
+    <div class="pos-toast-host" aria-label="Notifications">
+        @foreach (var item in ToastService.Toasts)
+        {
+            bool isUrgent = item.Type is ToastType.Error or ToastType.Warning;
+            <div @key="item.Id"
+                 class="pos-toast pos-toast-@GetVariantClass(item.Type)"
+                 role="@(isUrgent ? "alert" : "status")"
+                 aria-live="@(isUrgent ? "assertive" : "polite")"
+                 aria-atomic="true">
+                <div class="pos-toast-icon" aria-hidden="true">
+                    <i class="bi @GetIconClass(item.Type)"></i>
+                </div>
+                <div class="pos-toast-body">
+                    @if (!string.IsNullOrWhiteSpace(item.Title))
+                    {
+                        <div class="pos-toast-title">@item.Title</div>
+                    }
+                    <div class="pos-toast-message">@item.Message</div>
+                </div>
+                <button type="button"
+                        class="pos-toast-close"
+                        @onclick="() => ToastService.Dismiss(item.Id)"
+                        aria-label="Dismiss notification"
+                        title="Dismiss">
+                    <i class="bi bi-x-lg"></i>
+                </button>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    protected override void OnInitialized()
+    {
+        ToastService.OnChange += HandleToastChange;
+    }
+
+    private void HandleToastChange()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        ToastService.OnChange -= HandleToastChange;
+    }
+
+    private static string GetVariantClass(ToastType type) => type switch
+    {
+        ToastType.Success => "success",
+        ToastType.Error => "error",
+        ToastType.Warning => "warning",
+        _ => "info"
+    };
+
+    private static string GetIconClass(ToastType type) => type switch
+    {
+        ToastType.Success => "bi-check-circle-fill",
+        ToastType.Error => "bi-x-octagon-fill",
+        ToastType.Warning => "bi-exclamation-triangle-fill",
+        _ => "bi-info-circle-fill"
+    };
+}

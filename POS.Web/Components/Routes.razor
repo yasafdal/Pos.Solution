@@ -11,16 +11,29 @@
                     }
                     else
                     {
-                        <p class="p-4 text-danger">You do not have the required role to view this page.</p>
+                        <div class="agres-page py-5">
+                            <div class="agres-empty-state mx-auto" style="max-width: 480px;">
+                                <i class="bi bi-shield-lock"></i>
+                                <h5>Access restricted</h5>
+                                <p>Your account does not have permission to view this page.</p>
+                            </div>
+                        </div>
                     }
                 </NotAuthorized>
             </AuthorizeRouteView>
             <FocusOnNavigate RouteData="routeData" Selector="h1" />
         </Found>
         <NotFound>
-            <PageTitle>Not found</PageTitle>
+            <PageTitle>Not Found — AGRES</PageTitle>
             <LayoutView Layout="typeof(Layout.MainLayout)">
-                <p role="alert" class="p-4">Sorry, there's nothing at this address.</p>
+                <div class="agres-page py-5">
+                    <div class="agres-empty-state mx-auto" style="max-width: 480px;">
+                        <i class="bi bi-signpost-split"></i>
+                        <h5>Page not found</h5>
+                        <p class="mb-3">The address you requested does not match an active page.</p>
+                        <a href="" class="btn btn-primary btn-sm">Return to Dashboard</a>
+                    </div>
+                </div>
             </LayoutView>
         </NotFound>
     </Router>

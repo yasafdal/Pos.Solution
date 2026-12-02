@@ -11,29 +11,25 @@
 @inject NavigationManager Navigation
 @inject HttpClient Http
 
-<PageTitle>Terminal Management - POS</PageTitle>
+<PageTitle>Terminals — AGRES</PageTitle>
 
-<div class="w-100 py-2">
-    <!-- Header Toolbar -->
-    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-3 mb-3">
+<div>
+    <div class="agres-page-header">
         <div>
-            <h2 class="fw-bolder mb-1 text-dark" style="letter-spacing: -0.5px;">Terminals</h2>
-            <span class="text-secondary" style="font-size: 0.95rem;">Configure POS cashier registers, device identifiers, hardware serials, and invoice series</span>
+            <h1 class="agres-page-title">Terminals</h1>
+            <p class="agres-page-subtitle">Configure POS registers, device pairing, hardware serials, and BIR invoice series</p>
         </div>
-        
-        <div>
-            <button class="btn btn-primary rounded px-4 py-2 fw-bold shadow-sm text-nowrap" @onclick="OpenNewTerminalModal">
-                Add New Terminal
+        <div class="agres-page-actions">
+            <button type="button" class="btn btn-primary text-nowrap" @onclick="OpenNewTerminalModal">
+                <i class="bi bi-plus-lg me-1"></i>Add Terminal
             </button>
         </div>
     </div>
 
-    <!-- Filter and Search Row -->
-    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3 mb-3">
-        <!-- Branch & Outlet Filter -->
+    <div class="agres-toolbar">
         <div class="d-flex flex-wrap align-items-center gap-2">
-            <label class="form-label mb-0 text-secondary small fw-semibold text-nowrap">Filter:</label>
-            <select class="form-select form-select-sm rounded bg-white shadow-none border" style="min-width: 180px;" value="@selectedBranchFilter" @onchange="OnBranchFilterChanged">
+            <label for="terminals-branch-filter" class="small mb-0" style="color: var(--agres-text-secondary);">Filter</label>
+            <select id="terminals-branch-filter" class="form-select form-select-sm" style="width: auto; min-width: 176px;" value="@selectedBranchFilter" @onchange="OnBranchFilterChanged">
                 <option value="0">All Branches</option>
                 @if (branches != null)
                 {
@@ -44,7 +40,7 @@
                 }
             </select>
 
-            <select class="form-select form-select-sm rounded bg-white shadow-none border" style="min-width: 180px;" value="@selectedOutletFilter" @onchange="OnOutletFilterChanged">
+            <select class="form-select form-select-sm" style="width: auto; min-width: 176px;" value="@selectedOutletFilter" @onchange="OnOutletFilterChanged" aria-label="Filter by outlet">
                 <option value="0">All Outlets</option>
                 @if (filterOutlets != null)
                 {
@@ -56,233 +52,177 @@
             </select>
         </div>
 
-        <!-- Search Box -->
-        <div class="position-relative" style="width: 280px;">
-            <i class="bi bi-search position-absolute text-muted" style="left: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; font-size: 0.85rem;"></i>
-            <input type="search" class="form-control form-control-sm rounded ps-4 bg-white shadow-none border"
-                   placeholder="Search code, name, IP..."
+        <div class="agres-search-box">
+            <i class="bi bi-search agres-search-icon"></i>
+            <input type="search" class="form-control form-control-sm"
+                   placeholder="Search code, name, or IP"
                    @bind="searchTerm"
                    @bind:event="oninput" />
         </div>
     </div>
 
-    <!-- Main Grid -->
     <div class="w-100">
         @if (isLoading)
         {
-            <div class="text-center py-5 text-muted">
+            <div class="agres-loading-state">
                 <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
                 Loading terminals...
             </div>
         }
-        else if (terminals == null || !terminals.Any())
+        else if (terminals == null || FilteredTerminals == null || !FilteredTerminals.Any())
         {
-            <div class="text-center py-5 border rounded bg-white">
-                <i class="bi bi-display text-muted display-4 mb-2 d-block"></i>
-                <h5 class="fw-bold text-dark">No Terminals Found</h5>
-                <p class="text-secondary small mb-3">Add a POS machine register assigned to an outlet location.</p>
-                <button class="btn btn-sm btn-primary rounded px-3" @onclick="OpenNewTerminalModal">
-                    Add New Terminal
-                </button>
+            <div class="agres-empty-state">
+                <i class="bi bi-display"></i>
+                <h5>No terminals found</h5>
+                <p class="mb-3">@(string.IsNullOrWhiteSpace(searchTerm) ? "Register a POS terminal assigned to an outlet." : $"No terminals match \"{searchTerm}\".")</p>
+                <button type="button" class="btn btn-primary btn-sm" @onclick="OpenNewTerminalModal">Add Terminal</button>
             </div>
         }
         else
         {
-            <div class="commercial-grid table-responsive w-100">
-                <QuickGrid Items="@FilteredTerminals" Pagination="@pagination" Theme="commercial">
-                    <PropertyColumn Property="@(t => t.TerminalCode)" Title="Code" Sortable="true" Align="Align.Left" />
-                    <PropertyColumn Property="@(t => t.Name)" Title="Terminal Name" Sortable="true" Align="Align.Left" />
-                    <PropertyColumn Property="@(t => t.BranchName)" Title="Branch" Sortable="true" Align="Align.Left" />
-                    <PropertyColumn Property="@(t => t.OutletName)" Title="Outlet" Sortable="true" Align="Align.Left" />
-                    <TemplateColumn Title="Initial Cash Fund" Context="t" Align="Align.Right">
-                        @if (t.EffectiveOpeningFund.HasValue)
-                        {
-                            <div class="d-flex flex-column align-items-end lh-sm">
-                                <span class="fw-bold text-dark">₱@t.EffectiveOpeningFund.Value.ToString("N2")</span>
-                                @if (t.OpeningFundSource == "TERMINAL_OVERRIDE")
-                                {
-                                    <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle mt-1" style="font-size: 0.68rem;" title="@(string.IsNullOrEmpty(t.CashFundUpdatedBy) ? "Terminal Override" : $"Updated by {t.CashFundUpdatedBy}")">
-                                        Terminal Override
-                                    </span>
-                                }
-                                else
-                                {
-                                    <span class="badge bg-light text-secondary border mt-1" style="font-size: 0.68rem;">
-                                        Outlet Default
-                                    </span>
-                                }
-                            </div>
-                        }
-                        else
-                        {
-                            <span class="badge bg-warning-subtle text-dark border border-warning-subtle" style="font-size: 0.72rem;">Not Configured</span>
-                        }
-                    </TemplateColumn>
-                    <TemplateColumn Title="IP / Device" Context="t" Align="Align.Left">
-                        @if (!string.IsNullOrEmpty(t.IpAddress))
-                        {
-                            <span class="font-monospace text-dark">@t.IpAddress</span>
-                        }
-                        else if (!string.IsNullOrEmpty(t.DeviceIdentifier))
-                        {
-                            <span class="font-monospace text-muted small">@t.DeviceIdentifier</span>
-                        }
-                        else
-                        {
-                            <span class="text-muted">—</span>
-                        }
-                    </TemplateColumn>
-                    <TemplateColumn Title="BIR Series" Context="t" Align="Align.Left">
-                        @if (!string.IsNullOrEmpty(t.PTUNumber) || !string.IsNullOrEmpty(t.MINNumber))
-                        {
-                            <div class="small lh-sm">
-                                @if (!string.IsNullOrEmpty(t.PTUNumber))
-                                {
-                                    <div><span class="text-muted">PTU:</span> @t.PTUNumber</div>
-                                }
-                                @if (!string.IsNullOrEmpty(t.MINNumber))
-                                {
-                                    <div><span class="text-muted">MIN:</span> @t.MINNumber</div>
-                                }
-                            </div>
-                        }
-                        else
-                        {
-                            <span class="text-muted">—</span>
-                        }
-                    </TemplateColumn>
-                    <TemplateColumn Title="Sync & Pairing" Context="t" Align="Align.Center">
-                        <div class="d-flex flex-column gap-1 align-items-center">
-                            @if (t.AllowSync)
+            <div class="agres-table-card">
+                <div class="commercial-grid table-responsive w-100">
+                    <QuickGrid Items="@FilteredTerminals" Pagination="@pagination" Theme="commercial">
+                        <TemplateColumn Title="Code" Context="t" SortBy="@(GridSort<TerminalDto>.ByAscending(x => x.TerminalCode))" Sortable="true" Align="Align.Left">
+                            <span class="agres-mono fw-medium">@t.TerminalCode</span>
+                        </TemplateColumn>
+                        <TemplateColumn Title="Terminal" Context="t" SortBy="@(GridSort<TerminalDto>.ByAscending(x => x.Name))" Sortable="true" Align="Align.Left">
+                            <span class="fw-medium">@t.Name</span>
+                        </TemplateColumn>
+                        <PropertyColumn Property="@(t => t.BranchName)" Title="Branch" Sortable="true" Align="Align.Left" />
+                        <PropertyColumn Property="@(t => t.OutletName)" Title="Outlet" Sortable="true" Align="Align.Left" />
+                        <TemplateColumn Title="Initial Cash Fund" Context="t" Align="Align.Right">
+                            @if (t.EffectiveOpeningFund.HasValue)
                             {
-                                <span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size: 0.75rem;">Sync On</span>
+                                <div class="d-flex flex-column align-items-end lh-sm">
+                                    <span class="agres-mono fw-medium">@CurrencyFormat.Peso(t.EffectiveOpeningFund.Value)</span>
+                                    <span class="small" style="color: var(--agres-text-muted); font-size: 0.72rem;" title="@(string.IsNullOrEmpty(t.CashFundUpdatedBy) ? "" : $"Updated by {t.CashFundUpdatedBy}")">
+                                        @(t.OpeningFundSource == "TERMINAL_OVERRIDE" ? "Terminal override" : "Outlet default")
+                                    </span>
+                                </div>
                             }
                             else
                             {
-                                <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle" style="font-size: 0.75rem;">Sync Off</span>
+                                <span class="agres-status is-warning">Not configured</span>
                             }
-                            @if (t.IsActivationCodeUsed)
+                        </TemplateColumn>
+                        <TemplateColumn Title="IP / Device" Context="t" Align="Align.Left">
+                            @if (!string.IsNullOrEmpty(t.IpAddress))
                             {
-                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size: 0.72rem;" title="Paired to Device">
-                                    <i class="bi bi-phone me-1"></i>Paired
-                                </span>
+                                <span class="agres-mono small">@t.IpAddress</span>
                             }
-                            else if (!string.IsNullOrEmpty(t.ActivationCode))
+                            else if (!string.IsNullOrEmpty(t.DeviceIdentifier))
                             {
-                                <span class="badge bg-warning-subtle text-dark border border-warning-subtle font-monospace" style="font-size: 0.72rem;" title="One-time Activation Code">
-                                    <i class="bi bi-key me-1"></i>@t.ActivationCode
-                                </span>
+                                <span class="agres-mono small" style="color: var(--agres-text-muted);">@t.DeviceIdentifier</span>
                             }
-                        </div>
-                    </TemplateColumn>
-                    <TemplateColumn Title="Status" Context="t" Align="Align.Center">
-                        @if (t.IsActive)
-                        {
-                            <span class="status-badge active">Active</span>
-                        }
-                        else
-                        {
-                            <span class="status-badge inactive">Inactive</span>
-                        }
-                    </TemplateColumn>
-                    <TemplateColumn Title="Actions" Context="t" Align="Align.Right">
-                        <HeaderTemplate>
-                            <div class="actions-header-wrap">
-                                <span class="actions-header-text">Actions</span>
+                            else
+                            {
+                                <span style="color: var(--agres-text-muted);">—</span>
+                            }
+                        </TemplateColumn>
+                        <TemplateColumn Title="BIR Series" Context="t" Align="Align.Left">
+                            @if (!string.IsNullOrEmpty(t.PTUNumber) || !string.IsNullOrEmpty(t.MINNumber))
+                            {
+                                <div class="small lh-sm agres-mono">
+                                    @if (!string.IsNullOrEmpty(t.PTUNumber))
+                                    {
+                                        <div><span style="color: var(--agres-text-muted);">PTU</span> @t.PTUNumber</div>
+                                    }
+                                    @if (!string.IsNullOrEmpty(t.MINNumber))
+                                    {
+                                        <div><span style="color: var(--agres-text-muted);">MIN</span> @t.MINNumber</div>
+                                    }
+                                </div>
+                            }
+                            else
+                            {
+                                <span style="color: var(--agres-text-muted);">—</span>
+                            }
+                        </TemplateColumn>
+                        <TemplateColumn Title="Sync &amp; Pairing" Context="t" Align="Align.Center">
+                            <div class="d-flex flex-column gap-1 align-items-center">
+                                <span class="agres-status @(t.AllowSync ? "is-success" : "is-neutral")">@(t.AllowSync ? "Sync on" : "Sync off")</span>
+                                @if (t.IsActivationCodeUsed)
+                                {
+                                    <span class="agres-status is-accent" title="Paired to device">Paired</span>
+                                }
+                                else if (!string.IsNullOrEmpty(t.ActivationCode))
+                                {
+                                    <span class="agres-status is-warning agres-mono" title="One-time activation code">@t.ActivationCode</span>
+                                }
                             </div>
-                        </HeaderTemplate>
-                        <ChildContent>
-                            <div class="actions-cell-wrap d-flex justify-content-end gap-2">
-                                <Microsoft.AspNetCore.Components.Authorization.AuthorizeView Policy="@POS.Shared.Constants.PosPermissions.AgresSystemAdminPolicy" Context="agresCtx">
-                                    <Authorized>
-                                        <button type="button" class="btn btn-sm btn-outline-info text-dark" @onclick="() => ShowActivationCodeModal(t)" title="Device Pairing & Activation Code" aria-label="Activation Code">
-                                            <i class="bi bi-key-fill"></i>
-                                        </button>
-                                    </Authorized>
-                                </Microsoft.AspNetCore.Components.Authorization.AuthorizeView>
-                                <button type="button" class="btn btn-sm btn-primary text-white" @onclick="() => OpenInvoiceSequencesModal(t)" title="Invoice Sequences" aria-label="Invoice Sequences">
-                                    <i class="bi bi-receipt"></i>
-                                </button>
-                                <button type="button" class="btn btn-sm btn-warning text-dark" @onclick="() => OpenEditTerminalModal(t)" title="Edit Terminal" aria-label="Edit Terminal">
-                                    <i class="bi bi-pencil"></i>
-                                </button>
-                                <button type="button" class="btn btn-sm @(t.IsActive ? "btn-secondary text-white" : "btn-success text-white")" @onclick="() => ToggleTerminalActive(t)" title="@(t.IsActive ? "Deactivate Terminal" : "Activate Terminal")" aria-label="Toggle Status">
-                                    <i class="bi @(t.IsActive ? "bi-pause" : "bi-play")"></i>
-                                </button>
-                                <button type="button" class="btn btn-sm btn-danger text-white" @onclick="() => DeleteTerminal(t)" title="Delete Terminal" aria-label="Delete Terminal">
-                                    <i class="bi bi-trash"></i>
-                                </button>
-                            </div>
-                        </ChildContent>
-                    </TemplateColumn>
-                </QuickGrid>
-            </div>
-
-            <!-- Pagination Bar -->
-            <div class="d-flex flex-column flex-sm-row justify-content-between align-items-center pt-3 mt-1 border-top gap-3">
-                <div class="text-secondary small fw-medium">
-                    @GetShowingRangeText()
+                        </TemplateColumn>
+                        <TemplateColumn Title="Status" Context="t" Align="Align.Center">
+                            <span class="status-badge @(t.IsActive ? "active" : "inactive")">@(t.IsActive ? "Active" : "Inactive")</span>
+                        </TemplateColumn>
+                        <TemplateColumn Title="Actions" Context="t" Align="Align.Right">
+                            <HeaderTemplate>
+                                <div class="actions-header-wrap"><span class="actions-header-text">Actions</span></div>
+                            </HeaderTemplate>
+                            <ChildContent>
+                                <div class="actions-cell-wrap">
+                                    <Microsoft.AspNetCore.Components.Authorization.AuthorizeView Policy="@POS.Shared.Constants.PosPermissions.AgresSystemAdminPolicy" Context="agresCtx">
+                                        <Authorized>
+                                            <button type="button" class="btn btn-sm btn-outline-primary" @onclick="() => ShowActivationCodeModal(t)" title="Device Pairing & Activation Code" aria-label="Activation Code">
+                                                <i class="bi bi-key"></i>
+                                            </button>
+                                        </Authorized>
+                                    </Microsoft.AspNetCore.Components.Authorization.AuthorizeView>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => OpenInvoiceSequencesModal(t)" title="Invoice Sequences" aria-label="Invoice Sequences">
+                                        <i class="bi bi-receipt"></i>
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => OpenEditTerminalModal(t)" title="Edit Terminal" aria-label="Edit Terminal">
+                                        <i class="bi bi-pencil"></i>
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => ToggleTerminalActive(t)" title="@(t.IsActive ? "Deactivate Terminal" : "Activate Terminal")" aria-label="Toggle Status">
+                                        <i class="bi @(t.IsActive ? "bi-pause" : "bi-play")"></i>
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-danger" @onclick="() => DeleteTerminal(t)" title="Delete Terminal" aria-label="Delete Terminal">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </div>
+                            </ChildContent>
+                        </TemplateColumn>
+                    </QuickGrid>
                 </div>
 
-                <nav aria-label="Terminals table pagination">
-                    <ul class="pagination mb-0">
-                        <li class="page-item @(pagination.CurrentPageIndex == 0 ? "disabled" : "")">
-                            <button type="button" class="page-link" @onclick="() => GoToPage(pagination.CurrentPageIndex - 1)" disabled="@(pagination.CurrentPageIndex == 0)" aria-label="Previous">
-                                Previous
-                            </button>
-                        </li>
-                        @for (int i = 0; i < TotalPages; i++)
-                        {
-                            var pageIndex = i;
-                            <li class="page-item @(pagination.CurrentPageIndex == pageIndex ? "active" : "")">
-                                <button type="button" class="page-link" @onclick="() => GoToPage(pageIndex)">
-                                    @(pageIndex + 1)
-                                </button>
-                            </li>
-                        }
-                        <li class="page-item @(pagination.CurrentPageIndex >= TotalPages - 1 ? "disabled" : "")">
-                            <button type="button" class="page-link" @onclick="() => GoToPage(pagination.CurrentPageIndex + 1)" disabled="@(pagination.CurrentPageIndex >= TotalPages - 1)" aria-label="Next">
-                                Next
-                            </button>
-                        </li>
-                    </ul>
-                </nav>
+                <GridPagination CurrentPageIndex="@pagination.CurrentPageIndex"
+                                TotalItems="@(FilteredTerminals?.Count() ?? 0)"
+                                ItemsPerPage="@pagination.ItemsPerPage"
+                                ItemLabel="terminals"
+                                AriaLabel="Terminals table pagination"
+                                OnPageChanged="GoToPage" />
             </div>
         }
     </div>
 </div>
 
-<!-- Create / Edit Terminal Modal -->
 @if (isTerminalModalOpen)
 {
-    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(15, 23, 42, 0.5); backdrop-filter: blur(3px);" role="dialog" aria-modal="true">
+    <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true">
         <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-            <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
-                <div class="modal-header border-bottom px-4 py-3 d-flex justify-content-between align-items-center">
+            <div class="modal-content">
+                <div class="modal-header">
                     <div>
-                        <h5 class="fw-bold text-dark mb-0 d-flex align-items-center gap-2">
-                            <i class="bi @(isEditingTerminal ? "bi-pencil-square text-warning" : "bi-plus-circle-fill text-primary")"></i>
-                            @(isEditingTerminal ? "Edit Terminal" : "Register New Terminal")
-                        </h5>
-                        <small class="text-secondary" style="font-size: 0.85rem;">Configure POS register details and device identification</small>
+                        <h5 class="modal-title mb-0">@(isEditingTerminal ? "Edit Terminal" : "Register Terminal")</h5>
+                        <div class="small" style="color: var(--agres-text-muted);">Configure POS register details and device identification</div>
                     </div>
                     <button type="button" class="btn-close shadow-none" @onclick="CloseTerminalModal" aria-label="Close"></button>
                 </div>
 
                 <EditForm Model="@currentTerminal" OnValidSubmit="SaveTerminal">
                     <DataAnnotationsValidator />
-                    <div class="modal-body px-4 py-3">
+                    <div class="modal-body">
                         @if (!string.IsNullOrEmpty(modalError))
                         {
-                            <div class="alert alert-danger py-2 small rounded-3" role="alert">@modalError</div>
+                            <div class="alert alert-danger py-2 small" role="alert">@modalError</div>
                         }
 
                         <div class="row g-3">
-                            <!-- Step 1: Branch Selection -->
                             <div class="col-12 col-md-6">
-                                <label class="form-label text-dark fw-semibold small mb-1">1. Select Branch *</label>
-                                <select class="form-select rounded-3" value="@modalSelectedBranchId" @onchange="OnModalBranchChanged" disabled="@isEditingTerminal">
-                                    <option value="0">-- Select Branch --</option>
+                                <label class="form-label">Branch <span class="text-danger">*</span></label>
+                                <select class="form-select" value="@modalSelectedBranchId" @onchange="OnModalBranchChanged" disabled="@isEditingTerminal">
+                                    <option value="0">Select branch</option>
                                     @if (branches != null)
                                     {
                                         @foreach (var b in branches)
@@ -293,11 +233,10 @@
                                 </select>
                             </div>
 
-                            <!-- Step 2 & 3: Outlet Selection -->
                             <div class="col-12 col-md-6">
-                                <label class="form-label text-dark fw-semibold small mb-1">2. Select Outlet *</label>
-                                <InputSelect @bind-Value="currentTerminal.OutletId" class="form-select rounded-3" disabled="@(modalOutlets == null || !modalOutlets.Any() || isEditingTerminal)">
-                                    <option value="0">-- Select Outlet --</option>
+                                <label class="form-label">Outlet <span class="text-danger">*</span></label>
+                                <InputSelect @bind-Value="currentTerminal.OutletId" class="form-select" disabled="@(modalOutlets == null || !modalOutlets.Any() || isEditingTerminal)">
+                                    <option value="0">Select outlet</option>
                                     @if (modalOutlets != null)
                                     {
                                         @foreach (var o in modalOutlets)
@@ -310,34 +249,32 @@
                             </div>
 
                             <div class="col-12 col-md-6">
-                                <label class="form-label text-dark fw-semibold small mb-1">Terminal Code *</label>
-                                <InputText @bind-Value="currentTerminal.TerminalCode" class="form-control rounded-3 text-uppercase" placeholder="e.g. POS-01" />
+                                <label class="form-label">Terminal Code <span class="text-danger">*</span></label>
+                                <InputText @bind-Value="currentTerminal.TerminalCode" class="form-control text-uppercase agres-mono" placeholder="POS-01" />
                                 <ValidationMessage For="@(() => currentTerminal.TerminalCode)" class="text-danger small" />
                             </div>
 
                             <div class="col-12 col-md-6">
-                                <label class="form-label text-dark fw-semibold small mb-1">Terminal Name *</label>
-                                <InputText @bind-Value="currentTerminal.Name" class="form-control rounded-3" placeholder="e.g. Cashier Station 1" />
+                                <label class="form-label">Terminal Name <span class="text-danger">*</span></label>
+                                <InputText @bind-Value="currentTerminal.Name" class="form-control" placeholder="Cashier Station 1" />
                                 <ValidationMessage For="@(() => currentTerminal.Name)" class="text-danger small" />
                             </div>
 
                             @if (isEditingTerminal)
                             {
                                 <div class="col-12">
-                                    <div class="p-3 bg-light rounded-3 border">
-                                        <span class="fw-bold text-dark small d-flex align-items-center gap-1.5 mb-2">
-                                            <i class="bi bi-cpu text-primary"></i> Local-First Device Pairing Info
-                                        </span>
+                                    <div class="p-3 bg-light rounded border">
+                                        <div class="fw-medium small mb-2">Device Pairing</div>
                                         <div class="row g-2">
                                             <div class="col-12 col-md-6">
-                                                <label class="form-label text-muted small mb-1">Client Device UUID</label>
-                                                <input type="text" class="form-control form-control-sm font-monospace bg-white" readonly value="@(string.IsNullOrEmpty(currentTerminal.Uuid) ? "(Bound upon client activation)" : currentTerminal.Uuid)" />
+                                                <label class="form-label small">Client Device UUID</label>
+                                                <input type="text" class="form-control form-control-sm agres-mono bg-white" readonly value="@(string.IsNullOrEmpty(currentTerminal.Uuid) ? "(Bound upon client activation)" : currentTerminal.Uuid)" />
                                             </div>
                                             <div class="col-12 col-md-6">
-                                                <label class="form-label text-muted small mb-1">Activation Code</label>
-                                                <div class="d-flex gap-2">
-                                                    <input type="text" class="form-control form-control-sm font-monospace fw-bold bg-white" readonly value="@currentTerminal.ActivationCode" />
-                                                    <span class="badge @(currentTerminal.IsActivationCodeUsed ? "bg-success" : "bg-warning text-dark") align-self-center px-2 py-2">
+                                                <label class="form-label small">Activation Code</label>
+                                                <div class="d-flex gap-2 align-items-center">
+                                                    <input type="text" class="form-control form-control-sm agres-mono fw-medium bg-white" readonly value="@currentTerminal.ActivationCode" />
+                                                    <span class="agres-status @(currentTerminal.IsActivationCodeUsed ? "is-success" : "is-warning")">
                                                         @(currentTerminal.IsActivationCodeUsed ? "Paired" : "Pending")
                                                     </span>
                                                 </div>
@@ -348,68 +285,63 @@
                             }
 
                             <div class="col-12 col-md-6">
-                                <label class="form-label text-dark fw-semibold small mb-1">Device Identifier <span class="text-muted fw-normal">(Optional)</span></label>
-                                <InputText @bind-Value="currentTerminal.DeviceIdentifier" class="form-control rounded-3 font-monospace" placeholder="Unique machine ID or MAC" />
+                                <label class="form-label">Device Identifier <span style="color: var(--agres-text-muted);">(Optional)</span></label>
+                                <InputText @bind-Value="currentTerminal.DeviceIdentifier" class="form-control agres-mono" placeholder="Machine ID or MAC" />
                             </div>
 
                             <div class="col-12 col-md-6">
-                                <label class="form-label text-dark fw-semibold small mb-1">IP Address <span class="text-muted fw-normal">(Optional)</span></label>
-                                <InputText @bind-Value="currentTerminal.IpAddress" class="form-control rounded-3 font-monospace" placeholder="e.g. 192.168.1.100" />
+                                <label class="form-label">IP Address <span style="color: var(--agres-text-muted);">(Optional)</span></label>
+                                <InputText @bind-Value="currentTerminal.IpAddress" class="form-control agres-mono" placeholder="192.168.1.100" />
                             </div>
 
                             <div class="col-12">
-                                <div class="p-3 bg-light rounded-3 border">
-                                    <h6 class="fw-bold text-dark small mb-2">POS Display Settings</h6>
-                                    <label for="menuDisplayMode" class="form-label text-dark fw-semibold small">Product Menu Display Mode</label>
-                                    <InputSelect id="menuDisplayMode" @bind-Value="currentTerminal.MenuDisplayMode" class="form-select rounded-3" aria-describedby="menuDisplayModeHelp">
-                                        <option value="@MenuDisplayMode.TextOnly">Text Only — Recommended for cashier terminals.</option>
-                                        <option value="@MenuDisplayMode.ImageAndText">Image &amp; Text — Recommended for visual ordering and self-service terminals.</option>
+                                <div class="p-3 bg-light rounded border">
+                                    <div class="fw-medium small mb-2">POS Display Settings</div>
+                                    <label for="menuDisplayMode" class="form-label">Product Menu Display Mode</label>
+                                    <InputSelect id="menuDisplayMode" @bind-Value="currentTerminal.MenuDisplayMode" class="form-select" aria-describedby="menuDisplayModeHelp">
+                                        <option value="@MenuDisplayMode.TextOnly">Text Only — Recommended for cashier terminals</option>
+                                        <option value="@MenuDisplayMode.ImageAndText">Image &amp; Text — Recommended for visual ordering terminals</option>
                                     </InputSelect>
                                     <ValidationMessage For="@(() => currentTerminal.MenuDisplayMode)" class="text-danger small" />
-                                    <div id="menuDisplayModeHelp" class="form-text">Applies to this terminal after its next online sign-in and reference-data refresh. Saved locally for offline use.</div>
+                                    <div id="menuDisplayModeHelp" class="form-text">Applies after next online sign-in and reference-data refresh.</div>
                                 </div>
                             </div>
 
-                            <!-- Initial Cash Fund Configuration -->
                             <div class="col-12">
-                                <div class="p-3 bg-light rounded-3 border">
+                                <div class="p-3 bg-light rounded border">
                                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-                                        <span class="fw-bold text-dark small d-flex align-items-center gap-1.5">
-                                            <i class="bi bi-cash-coin text-success"></i> Initial Cash Fund Configuration
-                                        </span>
+                                        <span class="fw-medium small">Initial Cash Fund Configuration</span>
                                         @{
                                             var outletDefaultFund = GetSelectedModalOutletDefaultFund();
                                             var effectiveModalFund = useTerminalCashFundOverride ? currentTerminal.OpeningFundOverride : outletDefaultFund;
                                         }
                                         @if (effectiveModalFund.HasValue)
                                         {
-                                            <span class="badge bg-success-subtle text-success border border-success-subtle">
-                                                Effective Fund: ₱@effectiveModalFund.Value.ToString("N2") (@(useTerminalCashFundOverride ? "Terminal Override" : "Inherited from Outlet"))
+                                            <span class="agres-status is-success agres-mono">
+                                                Effective: @CurrencyFormat.Peso(effectiveModalFund.Value) (@(useTerminalCashFundOverride ? "Override" : "Outlet default"))
                                             </span>
                                         }
                                         else
                                         {
-                                            <span class="badge bg-warning-subtle text-dark border border-warning-subtle">
-                                                Effective Fund: Not Configured
-                                            </span>
+                                            <span class="agres-status is-warning">Not configured</span>
                                         }
                                     </div>
 
-                                    <div class="small text-secondary mb-2">
+                                    <div class="small mb-2" style="color: var(--agres-text-secondary);">
                                         Outlet Default Fund:
                                         @if (outletDefaultFund.HasValue)
                                         {
-                                            <strong class="text-dark">₱@outletDefaultFund.Value.ToString("N2")</strong>
+                                            <span class="agres-mono fw-medium" style="color: var(--agres-text-primary);">@CurrencyFormat.Peso(outletDefaultFund.Value)</span>
                                         }
                                         else
                                         {
-                                            <span class="text-warning-emphasis fw-semibold">Not configured on selected outlet</span>
+                                            <span style="color: var(--agres-warning);">Not configured on selected outlet</span>
                                         }
                                     </div>
 
                                     <div class="form-check form-switch mb-2">
                                         <input class="form-check-input" type="checkbox" id="terminalCashFundOverrideSwitch" checked="@useTerminalCashFundOverride" @onchange="OnTerminalOverrideToggled" />
-                                        <label class="form-check-label fw-semibold text-dark small" for="terminalCashFundOverrideSwitch">
+                                        <label class="form-check-label fw-medium small" for="terminalCashFundOverrideSwitch">
                                             Enable Custom Terminal Cash Fund Override
                                         </label>
                                     </div>
@@ -417,10 +349,10 @@
                                     @if (useTerminalCashFundOverride)
                                     {
                                         <div class="mt-2">
-                                            <label class="form-label text-dark fw-semibold small mb-1">Terminal Opening Cash Fund Override (₱) *</label>
+                                            <label class="form-label">Opening Cash Fund Override (₱) <span class="text-danger">*</span></label>
                                             <div class="input-group input-group-sm">
-                                                <span class="input-group-text bg-white fw-bold text-secondary">₱</span>
-                                                <InputNumber @bind-Value="currentTerminal.OpeningFundOverride" class="form-control" step="0.01" min="0" placeholder="e.g. 3000.00" />
+                                                <span class="input-group-text">₱</span>
+                                                <InputNumber @bind-Value="currentTerminal.OpeningFundOverride" class="form-control agres-num" step="0.01" min="0" placeholder="3000.00" />
                                             </div>
                                             <ValidationMessage For="@(() => currentTerminal.OpeningFundOverride)" class="text-danger small" />
                                         </div>
@@ -428,65 +360,60 @@
 
                                     @if (isEditingTerminal && !string.IsNullOrEmpty(currentTerminal.CashFundUpdatedBy))
                                     {
-                                        <div class="small text-muted mt-2" style="font-size: 0.72rem;">
-                                            Last cash fund update by <strong>@currentTerminal.CashFundUpdatedBy</strong>
+                                        <div class="small mt-2" style="color: var(--agres-text-muted);">
+                                            Updated by <strong>@currentTerminal.CashFundUpdatedBy</strong>
                                             @(currentTerminal.CashFundUpdatedAt.HasValue ? $"on {POS.Shared.Services.BusinessDayClock.FormatManila(currentTerminal.CashFundUpdatedAt.Value, "MMM d, yyyy HH:mm")}" : "")
                                         </div>
                                     }
-                                    <div class="form-text" style="font-size: 0.74rem;">
-                                        Changes apply to future cashier sessions only and never modify an already-open cashier shift.
-                                    </div>
+                                    <div class="form-text">Changes apply to future cashier sessions only.</div>
                                 </div>
                             </div>
 
-                            <!-- BIR Fields Section -->
                             <div class="col-12">
-                                <div class="p-3 bg-light rounded-3 border">
-                                    <span class="fw-bold text-dark small d-flex align-items-center gap-1.5 mb-2">
-                                        <i class="bi bi-shield-check text-primary"></i> BIR Machine Registration Details
-                                    </span>
+                                <div class="p-3 bg-light rounded border">
+                                    <div class="fw-medium small mb-2">BIR Machine Registration</div>
                                     <div class="row g-2">
                                         <div class="col-12 col-md-4">
-                                            <label class="form-label text-muted small mb-1">PTU Number</label>
-                                            <InputText @bind-Value="currentTerminal.PTUNumber" class="form-control form-control-sm rounded-3" placeholder="Permit to Use #" />
+                                            <label class="form-label small">PTU Number</label>
+                                            <InputText @bind-Value="currentTerminal.PTUNumber" class="form-control form-control-sm agres-mono" placeholder="Permit to Use #" />
                                         </div>
                                         <div class="col-12 col-md-4">
-                                            <label class="form-label text-muted small mb-1">MIN Number</label>
-                                            <InputText @bind-Value="currentTerminal.MINNumber" class="form-control form-control-sm rounded-3" placeholder="Machine ID #" />
+                                            <label class="form-label small">MIN Number</label>
+                                            <InputText @bind-Value="currentTerminal.MINNumber" class="form-control form-control-sm agres-mono" placeholder="Machine ID #" />
                                         </div>
                                         <div class="col-12 col-md-4">
-                                            <label class="form-label text-muted small mb-1">Serial Number</label>
-                                            <InputText @bind-Value="currentTerminal.SerialNumber" class="form-control form-control-sm rounded-3" placeholder="Hardware Serial #" />
+                                            <label class="form-label small">Serial Number</label>
+                                            <InputText @bind-Value="currentTerminal.SerialNumber" class="form-control form-control-sm agres-mono" placeholder="Hardware Serial #" />
                                         </div>
                                     </div>
                                 </div>
                             </div>
 
                             <div class="col-12 col-md-6">
-                                <div class="form-check form-switch p-3 bg-light rounded-3 border d-flex align-items-center h-100">
-                                    <InputCheckbox class="form-check-input ms-0 me-3" id="terminalAllowSync" @bind-Value="currentTerminal.AllowSync" />
+                                <div class="form-check form-switch p-3 bg-light rounded border d-flex align-items-center justify-content-between h-100">
                                     <div>
-                                        <label class="form-check-label fw-semibold text-dark mb-0 d-block" for="terminalAllowSync">Allow Online Sync</label>
-                                        <small class="text-muted" style="font-size: 0.75rem;">Enable cloud &amp; back-office synchronization</small>
+                                        <label class="form-check-label fw-medium mb-0 d-block" for="terminalAllowSync">Allow Online Sync</label>
+                                        <small style="color: var(--agres-text-muted);">Enable back-office synchronization</small>
                                     </div>
+                                    <InputCheckbox class="form-check-input m-0" id="terminalAllowSync" @bind-Value="currentTerminal.AllowSync" />
                                 </div>
                             </div>
 
                             <div class="col-12 col-md-6">
-                                <div class="form-check form-switch p-3 bg-light rounded-3 border d-flex align-items-center h-100">
-                                    <InputCheckbox class="form-check-input ms-0 me-3" id="terminalActive" @bind-Value="currentTerminal.IsActive" />
+                                <div class="form-check form-switch p-3 bg-light rounded border d-flex align-items-center justify-content-between h-100">
                                     <div>
-                                        <label class="form-check-label fw-semibold text-dark mb-0 d-block" for="terminalActive">Active Terminal</label>
-                                        <small class="text-muted" style="font-size: 0.75rem;">Enable terminal for cashier sessions</small>
+                                        <label class="form-check-label fw-medium mb-0 d-block" for="terminalActive">Active Terminal</label>
+                                        <small style="color: var(--agres-text-muted);">Allow cashier sessions on register</small>
                                     </div>
+                                    <InputCheckbox class="form-check-input m-0" id="terminalActive" @bind-Value="currentTerminal.IsActive" />
                                 </div>
                             </div>
                         </div>
                     </div>
 
-                    <div class="modal-footer border-top bg-light px-4 py-3 d-flex justify-content-end gap-2">
-                        <button type="button" class="btn btn-light border rounded-3 px-4 py-2 fw-semibold text-secondary" @onclick="CloseTerminalModal">Cancel</button>
-                        <button type="submit" class="btn btn-primary rounded-3 px-4 py-2 fw-bold shadow-sm" disabled="@isSaving">
+                    <div class="modal-footer d-flex justify-content-end gap-2">
+                        <button type="button" class="btn btn-outline-secondary" @onclick="CloseTerminalModal">Cancel</button>
+                        <button type="submit" class="btn btn-primary" disabled="@isSaving">
                             @if (isSaving)
                             {
                                 <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
@@ -504,58 +431,51 @@
     </div>
 }
 
-<!-- Invoice Sequences Management Modal -->
 @if (isInvoiceSequencesModalOpen && activeSequenceTerminal != null)
 {
-    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(15, 23, 42, 0.5); backdrop-filter: blur(3px);" role="dialog" aria-modal="true">
+    <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true">
         <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-            <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
-                <div class="modal-header border-bottom px-4 py-3 d-flex justify-content-between align-items-center">
+            <div class="modal-content">
+                <div class="modal-header">
                     <div>
-                        <h5 class="fw-bold text-dark mb-0 d-flex align-items-center gap-2">
-                            <i class="bi bi-receipt text-primary"></i>
-                            Invoice Series: @activeSequenceTerminal.Name (@activeSequenceTerminal.TerminalCode)
-                        </h5>
-                        <small class="text-secondary" style="font-size: 0.85rem;">Manage official invoice numbering sequences for this register</small>
+                        <h5 class="modal-title mb-0">Invoice Series — @activeSequenceTerminal.Name (@activeSequenceTerminal.TerminalCode)</h5>
+                        <div class="small" style="color: var(--agres-text-muted);">Manage official invoice numbering sequences for this terminal</div>
                     </div>
                     <button type="button" class="btn-close shadow-none" @onclick="CloseInvoiceSequencesModal" aria-label="Close"></button>
                 </div>
 
-                <div class="modal-body px-4 py-3">
-                    <!-- New Sequence Form Container -->
-                    <div class="card border rounded-3 mb-4 shadow-none">
-                        <div class="card-header bg-light py-2 px-3 border-bottom">
-                            <span class="fw-bold small text-dark d-flex align-items-center gap-1.5">
-                                <i class="bi bi-plus-circle text-primary"></i> Add New Invoice Series
-                            </span>
+                <div class="modal-body">
+                    <div class="card mb-4">
+                        <div class="card-header py-2 px-3">
+                            <span class="fw-medium small">Add Invoice Series</span>
                         </div>
                         <div class="card-body p-3">
                             <EditForm Model="@newInvoiceSequence" OnValidSubmit="SaveInvoiceSequence">
                                 <DataAnnotationsValidator />
                                 <div class="row g-2">
                                     <div class="col-12 col-md-6">
-                                        <label class="form-label text-dark fw-semibold small mb-1">Series Code *</label>
-                                        <InputText @bind-Value="newInvoiceSequence.SeriesCode" class="form-control rounded-3" placeholder="e.g. 2026-SERIES-A" />
+                                        <label class="form-label">Series Code <span class="text-danger">*</span></label>
+                                        <InputText @bind-Value="newInvoiceSequence.SeriesCode" class="form-control form-control-sm agres-mono" placeholder="2026-SERIES-A" />
                                         <ValidationMessage For="@(() => newInvoiceSequence.SeriesCode)" class="text-danger small" />
                                     </div>
                                     <div class="col-12 col-md-6">
-                                        <label class="form-label text-dark fw-semibold small mb-1">Prefix</label>
-                                        <InputText @bind-Value="newInvoiceSequence.Prefix" class="form-control rounded-3" placeholder="e.g. INV-" />
+                                        <label class="form-label">Prefix</label>
+                                        <InputText @bind-Value="newInvoiceSequence.Prefix" class="form-control form-control-sm agres-mono" placeholder="INV-" />
                                     </div>
                                     <div class="col-12 col-md-4">
-                                        <label class="form-label text-dark fw-semibold small mb-1">Starting Number *</label>
-                                        <InputNumber @bind-Value="newInvoiceSequence.StartingNumber" class="form-control rounded-3" />
+                                        <label class="form-label">Starting Number <span class="text-danger">*</span></label>
+                                        <InputNumber @bind-Value="newInvoiceSequence.StartingNumber" class="form-control form-control-sm agres-num" />
                                     </div>
                                     <div class="col-12 col-md-4">
-                                        <label class="form-label text-dark fw-semibold small mb-1">Ending Number (Optional)</label>
-                                        <InputNumber @bind-Value="newInvoiceSequence.EndingNumber" class="form-control rounded-3" placeholder="e.g. 100000" />
+                                        <label class="form-label">Ending Number (Optional)</label>
+                                        <InputNumber @bind-Value="newInvoiceSequence.EndingNumber" class="form-control form-control-sm agres-num" placeholder="100000" />
                                     </div>
                                     <div class="col-12 col-md-4">
-                                        <label class="form-label text-dark fw-semibold small mb-1">Padding Length</label>
-                                        <InputNumber @bind-Value="newInvoiceSequence.PaddingLength" class="form-control rounded-3" />
+                                        <label class="form-label">Padding Length</label>
+                                        <InputNumber @bind-Value="newInvoiceSequence.PaddingLength" class="form-control form-control-sm agres-num" />
                                     </div>
-                                    <div class="col-12 d-flex justify-content-end mt-3">
-                                        <button type="submit" class="btn btn-primary rounded-3 px-4 py-2 fw-bold shadow-sm" disabled="@isSavingInvoiceSequence">
+                                    <div class="col-12 d-flex justify-content-end mt-2">
+                                        <button type="submit" class="btn btn-primary btn-sm" disabled="@isSavingInvoiceSequence">
                                             @if (isSavingInvoiceSequence)
                                             {
                                                 <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
@@ -563,7 +483,7 @@
                                             }
                                             else
                                             {
-                                                <span>Save & Activate Series</span>
+                                                <span>Save &amp; Activate Series</span>
                                             }
                                         </button>
                                     </div>
@@ -572,70 +492,64 @@
                         </div>
                     </div>
 
-                    <!-- Historical Sequences Table -->
-                    <h6 class="fw-bold text-dark mb-2">Invoice Series History</h6>
-                    <div class="table-responsive border rounded bg-white">
-                        <table class="table table-hover mb-0 align-middle">
-                            <thead class="table-light">
-                                <tr>
-                                    <th>Series Code</th>
-                                    <th>Prefix</th>
-                                    <th>Range</th>
-                                    <th>Last Issued</th>
-                                    <th>Padding</th>
-                                    <th class="text-center">Status</th>
-                                    <th class="text-end">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @if (invoiceSequences.Any())
-                                {
-                                    @foreach (var seq in invoiceSequences)
+                    <h6 class="fw-semibold mb-2">Invoice Series History</h6>
+                    <div class="agres-table-card">
+                        <div class="table-responsive">
+                            <table class="table agres-table mb-0 align-middle">
+                                <thead>
+                                    <tr>
+                                        <th>Series Code</th>
+                                        <th>Prefix</th>
+                                        <th>Range</th>
+                                        <th class="text-end">Last Issued</th>
+                                        <th class="text-end">Padding</th>
+                                        <th class="text-center">Status</th>
+                                        <th class="text-end">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @if (invoiceSequences.Any())
+                                    {
+                                        @foreach (var seq in invoiceSequences)
+                                        {
+                                            <tr>
+                                                <td class="agres-mono fw-medium">@seq.SeriesCode</td>
+                                                <td class="agres-mono small" style="color: var(--agres-text-secondary);">@(string.IsNullOrWhiteSpace(seq.Prefix) ? "—" : seq.Prefix)</td>
+                                                <td class="agres-mono small" style="color: var(--agres-text-secondary);">@seq.StartingNumber – @(seq.EndingNumber.HasValue ? seq.EndingNumber.Value.ToString() : "Unlimited")</td>
+                                                <td class="text-end agres-mono small">@seq.LastIssuedNumber</td>
+                                                <td class="text-end agres-mono small">@seq.PaddingLength</td>
+                                                <td class="text-center">
+                                                    <span class="status-badge @(seq.IsActive ? "active" : "inactive")">@(seq.IsActive ? "Active" : "Inactive")</span>
+                                                </td>
+                                                <td class="text-end">
+                                                    @if (!seq.IsActive)
+                                                    {
+                                                        <button type="button" class="btn btn-sm btn-outline-primary" @onclick="() => ActivateInvoiceSequence(seq.InvoiceSequenceId)">
+                                                            Activate
+                                                        </button>
+                                                    }
+                                                    else
+                                                    {
+                                                        <span class="small fw-medium" style="color: var(--agres-success);">Current</span>
+                                                    }
+                                                </td>
+                                            </tr>
+                                        }
+                                    }
+                                    else
                                     {
                                         <tr>
-                                            <td class="fw-semibold text-dark">@seq.SeriesCode</td>
-                                            <td class="text-secondary small">@(string.IsNullOrWhiteSpace(seq.Prefix) ? "—" : seq.Prefix)</td>
-                                            <td class="text-secondary small">@seq.StartingNumber — @(seq.EndingNumber.HasValue ? seq.EndingNumber.Value.ToString() : "Unlimited")</td>
-                                            <td class="text-secondary small">@seq.LastIssuedNumber</td>
-                                            <td class="text-secondary small">@seq.PaddingLength</td>
-                                            <td class="text-center">
-                                                @if (seq.IsActive)
-                                                {
-                                                    <span class="status-badge active"><i class="bi bi-check-circle-fill"></i> Active</span>
-                                                }
-                                                else
-                                                {
-                                                    <span class="status-badge inactive"><i class="bi bi-pause-circle"></i> Inactive</span>
-                                                }
-                                            </td>
-                                            <td class="text-end">
-                                                @if (!seq.IsActive)
-                                                {
-                                                    <button type="button" class="btn btn-sm btn-primary rounded-3 px-3 py-1 fw-semibold shadow-sm" @onclick="() => ActivateInvoiceSequence(seq.InvoiceSequenceId)">
-                                                        Activate
-                                                    </button>
-                                                }
-                                                else
-                                                {
-                                                    <span class="text-success small fw-semibold"><i class="bi bi-check-circle-fill me-1"></i>Current</span>
-                                                }
-                                            </td>
+                                            <td colspan="7" class="text-center small py-4" style="color: var(--agres-text-muted);">No invoice sequences configured for this terminal.</td>
                                         </tr>
                                     }
-                                }
-                                else
-                                {
-                                    <tr>
-                                        <td colspan="7" class="text-center text-muted py-3">No invoice sequences configured for this terminal.</td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
                 </div>
 
-                <div class="modal-footer border-top bg-light px-4 py-3 d-flex justify-content-end">
-                    <button type="button" class="btn btn-light border rounded-3 px-4 py-2 fw-semibold text-secondary" @onclick="CloseInvoiceSequencesModal">Close</button>
+                <div class="modal-footer d-flex justify-content-end">
+                    <button type="button" class="btn btn-outline-secondary" @onclick="CloseInvoiceSequencesModal">Close</button>
                 </div>
             </div>
         </div>
@@ -973,7 +887,7 @@
                     await LoadData();
                     await Swal.FireAsync(new SweetAlertOptions
                     {
-                        Title = "Terminal Updated!",
+                        Title = "Terminal Updated",
                         Text = "Terminal register updated successfully.",
                         Icon = SweetAlertIcon.Success,
                         ConfirmButtonText = "OK",
@@ -995,7 +909,7 @@
                     var code = created.ActivationCode ?? "(none)";
                     await Swal.FireAsync(new SweetAlertOptions
                     {
-                        Title = "Terminal Registered!",
+                        Title = "Terminal Registered",
                         Html = $@"<div class=""text-start"">
                                     <p class=""text-secondary mb-2"">Terminal registered successfully.</p>
                                     <div class=""p-3 bg-light rounded-3 border text-center my-3"">
@@ -1072,7 +986,7 @@
                 await LoadData();
                 await Swal.FireAsync(new SweetAlertOptions
                 {
-                    Title = "Updated!",
+                    Title = "Updated",
                     Text = $"Terminal {action}d successfully.",
                     Icon = SweetAlertIcon.Success,
                     ConfirmButtonText = "OK",
@@ -1127,7 +1041,7 @@
                 await LoadData();
                 await Swal.FireAsync(new SweetAlertOptions
                 {
-                    Title = "Deleted!",
+                    Title = "Deleted",
                     Text = "Terminal deleted successfully.",
                     Icon = SweetAlertIcon.Success,
                     ConfirmButtonText = "OK",
@@ -1209,7 +1123,7 @@
             {
                 await LoadInvoiceSequences(activeSequenceTerminal.TerminalId);
                 newInvoiceSequence = new InvoiceSequenceDto { TerminalId = activeSequenceTerminal.TerminalId, StartingNumber = 1, PaddingLength = 7 };
-                await Swal.FireAsync(new SweetAlertOptions { Title = "Saved!", Text = "Invoice sequence created.", Icon = SweetAlertIcon.Success });
+                await Swal.FireAsync(new SweetAlertOptions { Title = "Saved", Text = "Invoice sequence created.", Icon = SweetAlertIcon.Success });
             }
             else
             {
@@ -1235,7 +1149,7 @@
             if (success)
             {
                 await LoadInvoiceSequences(activeSequenceTerminal.TerminalId);
-                await Swal.FireAsync(new SweetAlertOptions { Title = "Activated!", Text = "Invoice series activated.", Icon = SweetAlertIcon.Success });
+                await Swal.FireAsync(new SweetAlertOptions { Title = "Activated", Text = "Invoice series activated.", Icon = SweetAlertIcon.Success });
             }
         }
         catch (Exception ex)
@@ -1259,7 +1173,7 @@
                         <div class=""mb-2""><strong>Pairing Status:</strong> {statusBadge}</div>
                         <div class=""p-3 bg-light rounded-3 border text-center my-3"">
                             <span class=""text-secondary small d-block mb-1"">6-Digit Activation Code</span>
-                            <span class=""display-6 fw-bold font-monospace text-primary tracking-widest"">{(terminal.ActivationCode ?? "------")}</span>
+                            <span class=""display-6 fw-semibold font-monospace text-primary"" style=""letter-spacing: 0.14em;"">{(terminal.ActivationCode ?? "------")}</span>
                         </div>
                         <div class=""small text-muted mb-1""><strong>Client Device UUID:</strong> {uuidText}</div>
                         <div class=""small text-muted mb-1""><strong>Bound Device:</strong> {devText}</div>
@@ -1301,10 +1215,10 @@
                 await LoadData();
                 await Swal.FireAsync(new SweetAlertOptions
                 {
-                    Title = "Code Regenerated!",
+                    Title = "Code Regenerated",
                     Html = $@"<div class=""text-center"">
                                 <p class=""text-secondary mb-2"">New 6-Digit One-Time Activation Code:</p>
-                                <div class=""display-6 fw-bold font-monospace text-primary tracking-widest my-2"">{updated.ActivationCode}</div>
+                                <div class=""display-6 fw-semibold font-monospace text-primary my-2"" style=""letter-spacing: 0.14em;"">{updated.ActivationCode}</div>
                                 <small class=""text-muted"">Enter this code on the register to complete device pairing.</small>
                               </div>",
                     Icon = SweetAlertIcon.Success,

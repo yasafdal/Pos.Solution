@@ -207,7 +207,8 @@ public class ReturnsController(PosDbContext context) : ControllerBase
                 {
                     if (mod.ProductId.HasValue && mod.ProductId.Value > 0 && !itemProductIds.Contains(mod.ProductId.Value))
                     {
-                        int modRestoreQty = (int)Math.Max(1, Math.Round(item.Quantity, MidpointRounding.AwayFromZero));
+                        int modQty = mod.Quantity > 0 ? mod.Quantity : 1;
+                        int modRestoreQty = (int)Math.Max(1, Math.Round(item.Quantity, MidpointRounding.AwayFromZero)) * modQty;
                         var modInv = await db.BranchInventories
                             .FirstOrDefaultAsync(bi => bi.BranchId == order.BranchId && bi.ProductId == mod.ProductId.Value, cancellationToken);
                         if (modInv != null)

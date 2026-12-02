@@ -1,0 +1,96 @@
+@namespace POS.Client.Components.Shared
+
+@if (IsOpen)
+{
+    <div class="modal show d-block pos-sale-modal pos-modal-shell @OverlayClass"
+         tabindex="-1"
+         role="dialog"
+         aria-modal="true"
+         aria-labelledby="@TitleId"
+         @onclick="HandleBackdropClick">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable pos-modal-dialog pos-modal-size-@Size"
+             @onclick:stopPropagation="true">
+            <div class="modal-content pos-modal-card">
+                <div class="modal-header pos-modal-header">
+                    <div class="pos-modal-heading">
+                        <div class="pos-modal-title-row">
+                            <h5 id="@TitleId" class="modal-title pos-modal-title">@Title</h5>
+                            @if (TitleBadge != null)
+                            {
+                                @TitleBadge
+                            }
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(Subtitle) || SubtitleContent != null)
+                        {
+                            <div class="pos-modal-subtitle">
+                                @if (SubtitleContent != null)
+                                {
+                                    @SubtitleContent
+                                }
+                                else
+                                {
+                                    @Subtitle
+                                }
+                            </div>
+                        }
+                    </div>
+                    <div class="pos-modal-header-right">
+                        @if (HeaderExtra != null)
+                        {
+                            @HeaderExtra
+                        }
+                        @if (ShowCloseButton && OnClose.HasDelegate)
+                        {
+                            <button type="button"
+                                    class="pos-modal-close"
+                                    @onclick="OnClose"
+                                    disabled="@CloseDisabled"
+                                    aria-label="Close"
+                                    title="Close">
+                                <i class="bi bi-x-lg"></i>
+                            </button>
+                        }
+                    </div>
+                </div>
+
+                <div class="modal-body pos-modal-body @BodyClass">
+                    @ChildContent
+                </div>
+
+                @if (FooterContent != null)
+                {
+                    <div class="modal-footer pos-modal-footer">
+                        @FooterContent
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public string Title { get; set; } = string.Empty;
+    [Parameter] public string? Subtitle { get; set; }
+    [Parameter] public RenderFragment? SubtitleContent { get; set; }
+    [Parameter] public RenderFragment? TitleBadge { get; set; }
+    [Parameter] public RenderFragment? HeaderExtra { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public RenderFragment? FooterContent { get; set; }
+    [Parameter] public string Size { get; set; } = "md"; // sm, md, lg, xl
+    [Parameter] public string TitleId { get; set; } = $"pos-modal-{Guid.NewGuid():N}";
+    [Parameter] public string? OverlayClass { get; set; }
+    [Parameter] public string? BodyClass { get; set; }
+    [Parameter] public bool ShowCloseButton { get; set; } = true;
+    [Parameter] public bool CloseDisabled { get; set; }
+    [Parameter] public bool CloseOnBackdropClick { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private async Task HandleBackdropClick()
+    {
+        if (CloseOnBackdropClick && !CloseDisabled && OnClose.HasDelegate)
+        {
+            await OnClose.InvokeAsync();
+        }
+    }
+}

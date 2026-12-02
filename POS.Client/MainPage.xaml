@@ -3,7 +3,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:local="clr-namespace:POS.Client"
              xmlns:components="clr-namespace:POS.Client.Components"
-             x:Class="POS.Client.MainPage">
+             x:Class="POS.Client.MainPage"
+             BackgroundColor="{AppThemeBinding Light=#F3F5F9, Dark=#0C0E12}">
 
     <BlazorWebView x:Name="blazorWebView" HostPage="wwwroot/index.html">
         <BlazorWebView.RootComponents>

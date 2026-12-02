@@ -76,4 +76,11 @@ public class HeldSaleModifierDto
     public string? ProductName { get; set; }
     public string ModifierName { get; set; } = null!;
     public decimal AdditionalPrice { get; set; }
+    public int Quantity { get; set; } = 1;
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public int EffectiveQuantity => Quantity > 0 ? Quantity : 1;
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public decimal Subtotal => AdditionalPrice * EffectiveQuantity;
 }

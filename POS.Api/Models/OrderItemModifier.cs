@@ -18,6 +18,8 @@ public partial class OrderItemModifier
 
     public decimal AdditionalPrice { get; set; }
 
+    public int Quantity { get; set; } = 1;
+
     public virtual OrderItem OrderItem { get; set; } = null!;
 
     public virtual Product? Product { get; set; }

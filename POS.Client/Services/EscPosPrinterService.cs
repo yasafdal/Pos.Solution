@@ -511,6 +511,26 @@ public sealed class EscPosPrinterService : IPrinterService, ICashDrawerHardwareS
             db.InitializeDatabase();
             using var dbTx = await db.Database.BeginTransactionAsync(cancellationToken);
 
+            var committedOrder = await db.Orders.AsNoTracking()
+                .FirstOrDefaultAsync(o => o.OrderId == txId, cancellationToken);
+            string committedPayStatus = (committedOrder?.PaymentStatus ?? string.Empty).Trim();
+            string committedOrdStatus = (committedOrder?.OrderStatus ?? string.Empty).Trim();
+            if (committedOrder == null ||
+                !string.Equals(committedPayStatus, PaymentStatuses.Paid, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(committedOrdStatus, "CANCELLED", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(committedOrdStatus, "FAILED", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(committedOrdStatus, "VOIDED", StringComparison.OrdinalIgnoreCase))
+            {
+                await dbTx.RollbackAsync(cancellationToken);
+                InFlightOrProcessedClaims.TryRemove(claimKey, out _);
+                return new CashDrawerActionResult
+                {
+                    Success = true,
+                    Skipped = true,
+                    Message = "Cash drawer skipped: transaction is not finalized and paid in local database."
+                };
+            }
+
             bool alreadyClaimed = await db.CashDrawerHardwareEvents
                 .AnyAsync(e => e.TransactionId == txId, cancellationToken);
             if (alreadyClaimed)

@@ -1,0 +1,264 @@
+/* Login.razor.css — Tactile PIN Console */
+.pos-login-card {
+    background-color: var(--pos-bg-card);
+    border: 1px solid var(--pos-border-light);
+    border-radius: var(--pos-radius-xl);
+    padding: 32px 24px 24px;
+    width: 100%;
+    max-width: 400px;
+    box-shadow: var(--pos-shadow-card);
+    color: var(--pos-text-primary);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    user-select: none;
+}
+
+.pos-header {
+    text-align: center;
+    margin-bottom: 20px;
+}
+
+.pos-logo-box {
+    width: 56px;
+    height: 56px;
+    border-radius: var(--pos-radius-lg);
+    background-color: var(--pos-bg-surface);
+    border: 1px solid var(--pos-border-color);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 12px;
+    color: var(--pos-text-primary);
+}
+
+.pos-logo-box.is-locked {
+    background-color: var(--pos-danger-bg);
+    border-color: var(--pos-danger-border);
+    color: var(--pos-danger-text);
+}
+
+.pos-title {
+    font-size: 1.375rem;
+    font-weight: 600;
+    margin: 0;
+    color: var(--pos-text-primary);
+    letter-spacing: -0.02em;
+}
+
+.pos-subtitle {
+    font-size: 0.8125rem;
+    color: var(--pos-text-secondary);
+    margin: 4px 0 0;
+}
+
+.pos-error-badge {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    background-color: var(--pos-danger-bg);
+    border: 1px solid var(--pos-danger-border);
+    color: var(--pos-danger-text);
+    font-size: 0.8125rem;
+    padding: 8px 12px;
+    border-radius: var(--pos-radius-sm);
+    margin-bottom: 16px;
+}
+
+.pos-lock-details {
+    background-color: var(--pos-bg-deep);
+    border: 1px solid var(--pos-danger-border);
+    border-radius: var(--pos-radius-md);
+    padding: 16px;
+    margin-bottom: 16px;
+}
+
+.pos-kv-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 6px 0;
+    border-top: 1px solid var(--pos-border-subtle);
+    font-size: 0.8125rem;
+}
+
+.pos-shift-notice {
+    width: 100%;
+    border-radius: var(--pos-radius-sm);
+    padding: 10px 12px;
+    margin-bottom: 16px;
+    font-size: 0.8125rem;
+    text-align: left;
+}
+
+.pos-shift-notice-warning {
+    background-color: var(--pos-warning-bg);
+    border: 1px solid var(--pos-warning-border);
+    color: var(--pos-text-primary);
+}
+
+.pos-shift-notice-info {
+    background-color: var(--pos-primary-subtle);
+    border: 1px solid var(--pos-primary-border);
+    color: var(--pos-text-primary);
+}
+
+.pin-display {
+    display: flex;
+    justify-content: center;
+    gap: 16px;
+    margin-bottom: 24px;
+    padding: 8px 0;
+}
+
+.pin-dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 1.5px solid var(--pos-border-strong);
+    background-color: transparent;
+    transition: background-color 140ms var(--pos-ease), border-color 140ms var(--pos-ease), transform 140ms var(--pos-ease);
+}
+
+.pin-dot.filled {
+    background-color: var(--pos-primary-light);
+    border-color: var(--pos-primary-light);
+    transform: scale(1.1);
+}
+
+.numpad-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    width: 100%;
+    max-width: 312px;
+}
+
+.numpad-btn {
+    height: 64px;
+    border-radius: var(--pos-radius-md);
+    border: 1px solid var(--pos-border-light);
+    background-color: var(--pos-bg-surface);
+    color: var(--pos-text-primary);
+    font-family: var(--pos-font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 1.375rem;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: var(--pos-inset-top);
+    touch-action: manipulation;
+    transition: background-color 120ms var(--pos-ease), border-color 120ms var(--pos-ease), transform 100ms var(--pos-ease);
+}
+
+.numpad-btn:hover:not(:disabled) {
+    background-color: var(--pos-bg-surface-hover);
+    border-color: var(--pos-border-strong);
+}
+
+.numpad-btn:active:not(:disabled) {
+    background-color: var(--pos-bg-surface-active);
+    transform: scale(0.97);
+}
+
+.numpad-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.action-btn {
+    font-family: var(--pos-font-sans);
+    font-size: 1.0625rem;
+}
+
+.clear-btn {
+    color: var(--pos-danger-text);
+    background-color: var(--pos-danger-bg);
+    border-color: var(--pos-danger-border);
+}
+
+.clear-btn:hover:not(:disabled) {
+    background-color: var(--pos-danger-bg-hover);
+    border-color: var(--pos-danger-text);
+}
+
+.backspace-btn {
+    color: var(--pos-text-secondary);
+}
+
+.pos-footer {
+    margin-top: 20px;
+    min-height: 24px;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.helper-text {
+    font-size: 0.75rem;
+    color: var(--pos-text-muted);
+}
+
+.loading-indicator {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--pos-primary-light);
+    font-size: 0.8125rem;
+    font-weight: 500;
+}
+
+.spinner {
+    width: 14px;
+    height: 14px;
+    border: 2px solid var(--pos-primary-border);
+    border-top-color: var(--pos-primary-light);
+    border-radius: 50%;
+    animation: posSpin 0.7s linear infinite;
+}
+
+.pos-dev-server-row {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--pos-border-subtle);
+    width: 100%;
+    text-align: center;
+}
+
+.pos-dev-server-btn {
+    border: none;
+    background: transparent;
+    padding: 4px 8px;
+    font-family: var(--pos-font-mono);
+    font-size: 0.72rem;
+    color: var(--pos-text-muted);
+    cursor: pointer;
+}
+
+.pos-dev-server-btn:hover {
+    color: var(--pos-text-secondary);
+}
+
+@keyframes posSpin {
+    to { transform: rotate(360deg); }
+}
+
+@media (max-height: 620px) {
+    .pos-login-card {
+        padding: 20px 20px 16px;
+    }
+
+    .numpad-btn {
+        height: 52px;
+        font-size: 1.25rem;
+    }
+
+    .pin-display {
+        margin-bottom: 16px;
+    }
+}

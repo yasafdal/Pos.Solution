@@ -1,0 +1,119 @@
+.pos-theme-compact-wrap {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.pos-theme-segmented {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 3px;
+    min-height: 36px;
+    background-color: var(--pos-bg-deep);
+    border: 1px solid var(--pos-border-color);
+    border-radius: var(--pos-radius-sm);
+}
+
+.pos-theme-btn {
+    min-width: 30px;
+    height: 28px;
+    padding: 0 8px;
+    border-radius: var(--pos-radius-xs);
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--pos-text-secondary);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+    transition: background-color 140ms var(--pos-ease), color 140ms var(--pos-ease), border-color 140ms var(--pos-ease);
+}
+
+.pos-theme-btn:hover:not(.active) {
+    color: var(--pos-text-primary);
+    background-color: var(--pos-hover-tint);
+}
+
+.pos-theme-btn.active {
+    background-color: var(--pos-bg-segmented-active, var(--pos-bg-surface));
+    border-color: var(--pos-border-light);
+    color: var(--pos-primary-light);
+    box-shadow: var(--pos-shadow-sm);
+}
+
+.pos-theme-cycle-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: var(--pos-radius-sm);
+    border: 1px solid var(--pos-border-color);
+    background-color: var(--pos-bg-surface);
+    color: var(--pos-text-secondary);
+    font-size: 0.9375rem;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background-color 140ms var(--pos-ease), border-color 140ms var(--pos-ease), color 140ms var(--pos-ease);
+}
+
+.pos-theme-cycle-btn:hover {
+    background-color: var(--pos-bg-surface-hover);
+    border-color: var(--pos-border-light);
+    color: var(--pos-text-primary);
+}
+
+.pos-theme-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.pos-theme-panel .pos-segmented {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    gap: 3px;
+    padding: 3px;
+}
+
+.pos-theme-panel .pos-segmented-btn {
+    width: 100%;
+    min-width: 0;
+    padding: 6px 4px;
+    gap: 4px;
+    font-size: 0.75rem;
+    box-sizing: border-box;
+}
+
+.pos-theme-caption {
+    font-size: 0.75rem;
+    color: var(--pos-text-muted);
+    padding-inline: 2px;
+}
+
+.pos-theme-caption strong {
+    color: var(--pos-text-secondary);
+    font-weight: 500;
+}
+
+@media (max-width: 639.98px) {
+    .pos-theme-desktop {
+        display: none;
+    }
+
+    .pos-theme-mobile {
+        display: inline-flex;
+    }
+}

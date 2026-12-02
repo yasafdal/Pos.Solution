@@ -488,44 +488,46 @@ public static partial class Program
             Assert(htmlImm == htmlSav, "Immediate and DB-loaded HTML receipts must match identically.");
             Assert(esc58Imm == esc58Sav && esc80Imm == esc80Sav, "Immediate and DB-loaded 58mm/80mm ESC/POS receipts must match identically.");
 
-            // HTML checks: (Free) on unlinked weight modifiers & linked regular modifier, [COMPLIMENTARY] on linked items, NO (Free) on "No Onions"
-            Assert(htmlImm.Contains($"<span class=\"mod-name\">+ 2x Sarsa Cup</span><span class=\"mod-price text-muted\">(Free)</span>", StringComparison.Ordinal) &&
-                   htmlImm.Contains($"<span class=\"mod-name\">+ {WebUtility.HtmlEncode(truncatedSideName)}</span><span class=\"mod-price text-muted\">(Free)</span>", StringComparison.Ordinal) &&
-                   htmlImm.Contains("<span class=\"mod-name\">+ Free Extra Atchara</span><span class=\"mod-price text-muted\">(Free)</span>", StringComparison.Ordinal) &&
-                   htmlImm.Contains("<span class=\"mod-name\">+ Extra Cheese</span><span class=\"mod-price\">(PHP 20.00)</span>", StringComparison.Ordinal) &&
-                   htmlImm.Contains("<div class=\"modifier-line\"><span class=\"mod-name\">+ No Onions</span></div>", StringComparison.Ordinal) &&
+            var (_, truncatedCleanSideName) = ReceiptPresentationHelper.ResolveModifierQuantityAndName(truncatedSideName);
+
+            // HTML checks: modifier Qty aligned in col-qty, (Free) on unlinked weight modifiers & linked regular modifier, [COMPLIMENTARY] on linked items, NO (Free) on "No Onions"
+            Assert(htmlImm.Contains("<td class=\"col-item mod-name\">+ Sarsa Cup</td><td class=\"col-qty mod-qty\">2</td><td class=\"col-price mod-unit-price\"></td><td class=\"col-amount mod-price\">(Free)</td>", StringComparison.Ordinal) &&
+                   htmlImm.Contains($"<td class=\"col-item mod-name\">+ {WebUtility.HtmlEncode(truncatedCleanSideName)}</td><td class=\"col-qty mod-qty\">2</td><td class=\"col-price mod-unit-price\"></td><td class=\"col-amount mod-price\">(Free)</td>", StringComparison.Ordinal) &&
+                   htmlImm.Contains("<td class=\"col-item mod-name\">+ Free Extra Atchara</td><td class=\"col-qty mod-qty\">1</td><td class=\"col-price mod-unit-price\"></td><td class=\"col-amount mod-price\">(Free)</td>", StringComparison.Ordinal) &&
+                   htmlImm.Contains("<td class=\"col-item mod-name\">+ Extra Cheese</td><td class=\"col-qty mod-qty\">1</td><td class=\"col-price mod-unit-price\">Php20.00</td><td class=\"col-amount mod-price\">(Php20.00)</td>", StringComparison.Ordinal) &&
+                   htmlImm.Contains("<tr class=\"modifier-row\"><td class=\"col-item mod-name\">+ No Onions</td><td class=\"col-qty mod-qty\">1</td><td class=\"col-price mod-unit-price\"></td><td class=\"col-amount mod-price\"></td></tr>", StringComparison.Ordinal) &&
                    htmlImm.Contains("Coke 330ml [COMPLIMENTARY]", StringComparison.Ordinal) &&
                    htmlImm.Contains("Atchara Cup [COMPLIMENTARY]", StringComparison.Ordinal),
-                "HTML receipt must show (Free) for unlinked weight & linked modifiers, [COMPLIMENTARY] for linked items, and NO (Free) for 'No Onions'.");
+                "HTML receipt must align modifier Qty in col-qty, show (Free) for unlinked weight & linked modifiers, [COMPLIMENTARY] for linked items, and NO (Free) for 'No Onions'.");
 
-            // ESC/POS 58mm (32-col) and 80mm (48-col) checks
-            Assert(lines58Imm.All(l => l.Length <= 32), $"58mm receipt lines must all be <= 32 cols; max={lines58Imm.Max(l => l.Length)}.");
-            Assert(lines80Imm.All(l => l.Length <= 48), $"80mm receipt lines must all be <= 48 cols; max={lines80Imm.Max(l => l.Length)}.");
+            // ESC/POS 58mm Font B (42-col) and 80mm Font B (64-col) checks
+            Assert(lines58Imm.All(l => l.Length <= 42), $"58mm Font B receipt lines must all be <= 42 cols; max={lines58Imm.Max(l => l.Length)}.");
+            Assert(lines80Imm.All(l => l.Length <= 64), $"80mm Font B receipt lines must all be <= 64 cols; max={lines80Imm.Max(l => l.Length)}.");
 
-            AssertRightAlignedPair(lines58Imm, 32, "+ 2x Sarsa Cup", "(Free)");
-            AssertRightAlignedPair(lines80Imm, 48, "+ 2x Sarsa Cup", "(Free)");
-            AssertRightAlignedPair(lines58Imm, 32, "+ Free Extra Atchara", "(Free)");
-            AssertRightAlignedPair(lines80Imm, 48, "+ Free Extra Atchara", "(Free)");
-            AssertRightAlignedPair(lines58Imm, 32, "+ Extra Cheese", "(PHP 20.00)");
-            AssertRightAlignedPair(lines80Imm, 48, "+ Extra Cheese", "(PHP 20.00)");
+            Assert(lines58Imm.Contains("  + Sarsa Cup") &&
+                   lines58Imm.Contains("                 2                  (Free)") &&
+                   lines80Imm.Contains("  + Sarsa Cup                      2                      (Free)") &&
+                   lines80Imm.Contains("  + Free Extra Atchara             1                      (Free)") &&
+                   lines80Imm.Contains("  + Extra Cheese                   1      Php20.00    (Php20.00)"),
+                "58mm and 80mm ESC/POS must align modifier quantities directly in the Qty column.");
 
             string norm58 = string.Join(" ", lines58Imm.Select(l => l.Trim()));
             string norm80 = string.Join(" ", lines80Imm.Select(l => l.Trim()));
-            Assert(norm58.Contains(truncatedSideName, StringComparison.Ordinal) && norm80.Contains(truncatedSideName, StringComparison.Ordinal),
+            Assert(norm58.Contains(truncatedCleanSideName, StringComparison.Ordinal) && norm80.Contains(truncatedCleanSideName, StringComparison.Ordinal),
                 "Both 58mm and 80mm receipts must preserve the 100-char truncated modifier name.");
-            Assert(lines58Imm.Any(l => l == "+ No Onions") && !lines58Imm.Any(l => l.Contains("No Onions", StringComparison.Ordinal) && l.Contains("(Free)", StringComparison.Ordinal)),
+            Assert(lines58Imm.Any(l => l.StartsWith("  + No", StringComparison.Ordinal)) && !lines58Imm.Any(l => l.Contains("No Onions", StringComparison.Ordinal) && l.Contains("(Free)", StringComparison.Ordinal)),
                 "58mm ESC/POS must render '+ No Onions' WITHOUT '(Free)'.");
-            Assert(lines80Imm.Any(l => l == "+ No Onions") && !lines80Imm.Any(l => l.Contains("No Onions", StringComparison.Ordinal) && l.Contains("(Free)", StringComparison.Ordinal)),
-                "80mm ESC/POS must render '+ No Onions' WITHOUT '(Free)'.");
+            Assert(lines80Imm.Contains("  + No Onions                      1") && !lines80Imm.Any(l => l.Contains("No Onions", StringComparison.Ordinal) && l.Contains("(Free)", StringComparison.Ordinal)),
+                "80mm ESC/POS must render '+ No Onions' with Qty 1 and WITHOUT '(Free)'.");
             Assert(norm58.Contains("Coke 330ml [COMPLIMENTARY]", StringComparison.Ordinal) &&
                    norm58.Contains("Atchara Cup [COMPLIMENTARY]", StringComparison.Ordinal),
                 "58mm ESC/POS must preserve both linked [COMPLIMENTARY] items.");
             Assert(esc80Imm.Contains("Coke 330ml [COMPLIMENTARY]", StringComparison.Ordinal) &&
                    esc80Imm.Contains("Atchara Cup [COMPLIMENTARY]", StringComparison.Ordinal),
                 "80mm ESC/POS must preserve both linked [COMPLIMENTARY] items.");
-            Assert(lines58Imm.Count(l => l.Length == 32 && l.EndsWith("(Free)", StringComparison.Ordinal)) == 3 &&
-                   lines80Imm.Count(l => l.Length == 48 && l.EndsWith("(Free)", StringComparison.Ordinal)) == 3,
-                "58mm and 80mm ESC/POS receipts must each right-align exactly 3 (Free) labels.");
+            Assert(lines58Imm.Count(l => l.Length == 42 && l.EndsWith("(Free)", StringComparison.Ordinal)) == 3 &&
+                   lines80Imm.Count(l => l.Length == 64 && l.EndsWith("(Free)", StringComparison.Ordinal)) == 3,
+                "58mm and 80mm Font B ESC/POS receipts must each right-align exactly 3 (Free) labels.");
 
             // PreparationTicketRouter + BuildPreparationTicket + PreparationTicketHtmlFormatter
             var tickets = PreparationTicketRouter.GenerateTickets(immediate, "Kitchen-1", "Bar-1");
@@ -548,12 +550,12 @@ public static partial class Program
             var barEsc80 = string.Join("\n", DecodeEscPosLines(EscPosReceiptBuilder.BuildPreparationTicket(barTicket, CreateReceiptTestPrinterConfig(80))));
             var kitchenHtml = PreparationTicketHtmlFormatter.Format(kitchenTicket);
 
-            Assert(kitchenEsc58.Contains("  + 2x Sarsa Cup", StringComparison.Ordinal) &&
-                   kitchenEsc80.Contains("  + 2x Sarsa Cup", StringComparison.Ordinal) &&
-                   kitchenEsc80.Contains("2x Atchara Cup", StringComparison.Ordinal) &&
-                   kitchenHtml.Contains("+ 2x Sarsa Cup", StringComparison.Ordinal) &&
-                   barEsc80.Contains("2x Coke 330ml", StringComparison.Ordinal),
-                "Kitchen and Bar ESC/POS & HTML prep tickets must render unlinked weight modifiers and linked complimentary routing.");
+            Assert(kitchenEsc58.Contains("2   + Sarsa Cup", StringComparison.Ordinal) &&
+                   kitchenEsc80.Contains("2     + Sarsa Cup", StringComparison.Ordinal) &&
+                   kitchenEsc80.Contains("2     Atchara Cup", StringComparison.Ordinal) &&
+                   kitchenHtml.Contains("<td class=\"col-qty mod-qty\">2</td><td class=\"col-item modifier-line\">+ Sarsa Cup</td>", StringComparison.Ordinal) &&
+                   barEsc80.Contains("2x    Coke 330ml", StringComparison.Ordinal),
+                "Kitchen and Bar ESC/POS & HTML prep tickets must align modifier Qty with Qty column and route complimentary items.");
 
             // Offline -> Online sync parity via OfflineSyncController + ReceiptService
             var syncCtrl = CreateTerminalSyncController(serverDb);
@@ -596,9 +598,353 @@ public static partial class Program
                 "Server ReceiptDto must preserve unlinked weight modifiers (ProductId==null, 100-char name) and linked modifier ProductId.");
 
             string onlineHtml = ReceiptHtmlFormatter.Format(onlineReceipt);
-            Assert(onlineHtml.Contains("+ 2x Sarsa Cup</span><span class=\"mod-price text-muted\">(Free)</span>", StringComparison.Ordinal) &&
-                   onlineHtml.Contains("<div class=\"modifier-line\"><span class=\"mod-name\">+ No Onions</span></div>", StringComparison.Ordinal),
-                "Server-reprinted HTML receipt must match offline (Free) formatting rules.");
+            Assert(onlineHtml.Contains("<td class=\"col-item mod-name\">+ Sarsa Cup</td><td class=\"col-qty mod-qty\">2</td><td class=\"col-price mod-unit-price\"></td><td class=\"col-amount mod-price\">(Free)</td>", StringComparison.Ordinal) &&
+                   onlineHtml.Contains("<tr class=\"modifier-row\"><td class=\"col-item mod-name\">+ No Onions</td><td class=\"col-qty mod-qty\">1</td><td class=\"col-price mod-unit-price\"></td><td class=\"col-amount mod-price\"></td></tr>", StringComparison.Ordinal),
+                "Server-reprinted HTML receipt must match offline Qty-aligned (Free) formatting rules.");
+        }
+        finally
+        {
+            BusinessDayClock.ResetProviders();
+        }
+    }
+
+    // WM-COMP-04: Manual Weight Complimentary Inclusions — zero auto-selection, Php950 thresholds, increase/decrease auto-trim, paid add-on separation, cart/inventory/Kitchen Receipt & offline sync
+    private static async Task TestWeightComplimentary04_ManualSelectionThresholdsTrimmingCartInventoryKitchenAndSync()
+    {
+        var lechonProduct = new ProductDto
+        {
+            ProductId = 20,
+            CategoryId = 1,
+            CategoryName = "Main",
+            Name = "Lechon",
+            Price = 950m,
+            PricingMethod = PricingMethods.WeightBased,
+            UnitOfMeasure = "kg",
+            TaxName = "VATable",
+            IsKitchenItem = true,
+            IsActive = true
+        };
+
+        var catalogProducts = new List<ProductDto>
+        {
+            lechonProduct,
+            new() { ProductId = 22, CategoryId = 1, Name = "Coke", Price = 50m, PricingMethod = PricingMethods.Fixed, UnitOfMeasure = "pc", IsBarItem = true, IsActive = true },
+            new() { ProductId = 25, CategoryId = 1, Name = "Atchara", Price = 30m, PricingMethod = PricingMethods.Fixed, UnitOfMeasure = "pc", IsKitchenItem = true, IsActive = true },
+            new() { ProductId = 26, CategoryId = 1, Name = "Extra Atchara Paid", Price = 30m, PricingMethod = PricingMethods.Fixed, UnitOfMeasure = "pc", IsKitchenItem = true, IsActive = true }
+        };
+
+        // Group 10: Complimentary Inclusions (MaxSelections = 1 -> 1 per set: Coke [linked], Atchara [linked], Sarsa [unlinked])
+        // Group 20: Paid Add-ons (MaxSelections = 2 -> Extra Atchara Paid +₱30 [linked], Extra Chili +₱25 [unlinked])
+        var groups = new List<ProductModifierGroupDto>
+        {
+            new()
+            {
+                ProductModifierGroupId = 1,
+                ProductId = 20,
+                ModifierGroupId = 10,
+                ModifierGroupName = "Complimentary Inclusions",
+                IsRequired = true, // Even if DB says IsRequired, weight modal MUST NOT auto-select or force inclusion!
+                MinSelections = 1,
+                MaxSelections = 1,
+                DisplayOrder = 1,
+                Options = new List<ModifierOptionDto>
+                {
+                    new() { ModifierOptionId = 101, ModifierGroupId = 10, ProductId = 22, ProductName = "Coke", Name = "Coke", Price = 0m, DisplayOrder = 1, IsActive = true },
+                    new() { ModifierOptionId = 102, ModifierGroupId = 10, ProductId = 25, ProductName = "Atchara", Name = "Atchara", Price = 0m, DisplayOrder = 2, IsActive = true },
+                    new() { ModifierOptionId = 103, ModifierGroupId = 10, ProductId = null, Name = "Sarsa", Price = 0m, DisplayOrder = 3, IsActive = true }
+                }
+            },
+            new()
+            {
+                ProductModifierGroupId = 2,
+                ProductId = 20,
+                ModifierGroupId = 20,
+                ModifierGroupName = "Paid Add-ons",
+                IsRequired = false,
+                MinSelections = 0,
+                MaxSelections = 2,
+                DisplayOrder = 2,
+                Options = new List<ModifierOptionDto>
+                {
+                    new() { ModifierOptionId = 201, ModifierGroupId = 20, ProductId = 26, ProductName = "Extra Atchara Paid", Name = "Extra Atchara Paid", Price = 30m, DisplayOrder = 1, IsActive = true }
+                }
+            }
+        };
+
+        var state = new WeightModalSelectionState();
+        state.Reset(lechonProduct, groups, initialPurchaseAmount: 0m);
+
+        // 1. Verify exact threshold table (300->0, 500->0, 949->0, 950->1, 1500->1, 1900->2, 2850->3) & zero auto-selection!
+        var thresholdExpected = new (decimal Amount, int ExpectedSets)[]
+        {
+            (300m, 0),
+            (500m, 0),
+            (949m, 0),
+            (950m, 1),
+            (1500m, 1),
+            (1900m, 2),
+            (2850m, 3)
+        };
+
+        foreach (var (amt, expectedSets) in thresholdExpected)
+        {
+            state.UpdatePurchaseAmount(amt);
+            Assert(state.AvailableSets == expectedSets,
+                $"Purchase Php{amt:N2} at Php950/kg must yield {expectedSets} complimentary set(s); got {state.AvailableSets}.");
+            Assert(state.TotalComplimentarySelected == 0,
+                $"Reaching Php{amt:N2} must NEVER auto-select any complimentary product (got {state.TotalComplimentarySelected}).");
+        }
+
+        // 2. Below threshold (Php300 & Php949): complimentary modifiers disabled
+        foreach (var subThreshold in new[] { 300m, 949m })
+        {
+            state.UpdatePurchaseAmount(subThreshold);
+            Assert(!state.CanIncrementComplimentaryOption(10, 101) &&
+                   !state.ToggleComplimentaryOption(10, 101) &&
+                   !state.AdjustComplimentaryOption(10, 102, 1) &&
+                   state.TotalComplimentarySelected == 0,
+                $"At Php{subThreshold:N2}, complimentary modifiers must remain disabled and reject selection.");
+        }
+
+        // 3. At Php950 (1 set): manual selection works, cap prevents >1, toggle/remove works, and Add to Cart with NO selection adds only Lechon!
+        state.UpdatePurchaseAmount(950m);
+        Assert(state.AvailableSets == 1 && state.GetComplimentaryGroupMaxAllowed(10) == 1, "Php950 must unlock 1 set.");
+
+        var emptyConfirm = state.BuildCartSelections(catalogProducts);
+        Assert(emptyConfirm.ComplimentaryItems.Count == 0 && emptyConfirm.UnlinkedComplimentaryModifiers.Count == 0,
+            "Confirming Php950 with no manual selection must produce ZERO complimentary items/modifiers.");
+
+        Assert(state.ToggleComplimentaryOption(10, 101) && state.GetComplimentaryOptionQuantity(10, 101) == 1,
+            "Cashier must manually select Coke (1/1).");
+        Assert(!state.CanIncrementComplimentaryOption(10, 102) && !state.ToggleComplimentaryOption(10, 102),
+            "At 1/1 Set, selecting a 2nd complimentary product must be blocked.");
+        Assert(state.ToggleComplimentaryOption(10, 101) && state.TotalComplimentarySelected == 0,
+            "Tapping selected Coke at 1-set max must unselect it cleanly back to 0/1.");
+
+        // 4. Increase to Php2,850 (3 sets) -> select Coke + Atchara + Sarsa -> decrease to Php1,900 (2 sets) -> decrease to Php950 (1 set) -> decrease to Php500 (0 sets)
+        state.UpdatePurchaseAmount(2850m);
+        Assert(state.AvailableSets == 3 && state.GetComplimentaryGroupMaxAllowed(10) == 3 && state.TotalComplimentarySelected == 0,
+            "Php2,850 must unlock 3 sets with 0 auto-selected.");
+
+        Assert(state.AdjustComplimentaryOption(10, 101, 1) && // Coke (1)
+               state.AdjustComplimentaryOption(10, 102, 1) && // Atchara (2)
+               state.AdjustComplimentaryOption(10, 103, 1) && // Sarsa (3)
+               !state.AdjustComplimentaryOption(10, 101, 1),  // 4th blocked!
+            "At Php2,850 (3 sets), cashier can manually pick 3 items and 4th is blocked.");
+
+        // Lower to Php1,900 (2 sets) -> immediately trims most-recent selection (Sarsa) down to 2!
+        state.UpdatePurchaseAmount(1900m);
+        Assert(state.AvailableSets == 2 && state.TotalComplimentarySelected == 2 &&
+               state.GetComplimentaryOptionQuantity(10, 101) == 1 &&
+               state.GetComplimentaryOptionQuantity(10, 102) == 1 &&
+               state.GetComplimentaryOptionQuantity(10, 103) == 0,
+            "Lowering from Php2,850 to Php1,900 must immediately recalculate 2 sets and trim excess selection.");
+
+        // Lower to Php949 (0 sets) -> clears all complimentary selections to 0 and disables!
+        state.UpdatePurchaseAmount(949m);
+        Assert(state.AvailableSets == 0 && state.TotalComplimentarySelected == 0 &&
+               !state.CanIncrementComplimentaryOption(10, 101),
+            "Lowering below Php950 (to Php949) must clear complimentary selections and disable options.");
+
+        // 5. End-to-End Cart -> Offline SQLite -> Kitchen/Bar Receipts -> Offline Sync -> Server Inventory Deduction:
+        //    Order A: Php950 Lechon with NO complimentary selection (must NOT deduct Coke/Atchara!)
+        //    Order B: Php1,900 Lechon (2 sets) with manually selected 1x Atchara + 1x Sarsa (Coke NOT selected -> Coke stock untouched!) + 1x Paid Extra Atchara (+₱30)
+        using var scope = new TempLocalDbScope("wm_comp04_e2e");
+        var dayUtc = new DateTime(2026, 11, 14, 8, 0, 0, DateTimeKind.Utc);
+        SetDeterministicManilaClock(dayUtc);
+
+        try
+        {
+            var (conn, serverDb, priorShift) = await CreateTestEnvAsync();
+            await using var cleanup = conn;
+
+            priorShift.Status = "CLOSED";
+            priorShift.OpenedAt = dayUtc.AddDays(-1);
+            priorShift.ClosedAt = dayUtc.AddDays(-1).AddHours(8);
+
+            serverDb.Categories.Add(new Category { CategoryId = 1, Name = "Main", IsActive = true });
+            serverDb.Products.AddRange(
+                new Product { ProductId = 20, CategoryId = 1, Name = "Lechon", ProductType = "Standard", PricingMethod = PricingMethods.WeightBased, UnitOfMeasure = "kg", Price = 950m, IsKitchenItem = true, IsActive = true },
+                new Product { ProductId = 22, CategoryId = 1, Name = "Coke", ProductType = "Standard", PricingMethod = PricingMethods.Fixed, UnitOfMeasure = "pc", Price = 50m, IsBarItem = true, IsActive = true },
+                new Product { ProductId = 25, CategoryId = 1, Name = "Atchara", ProductType = "Standard", PricingMethod = PricingMethods.Fixed, UnitOfMeasure = "pc", Price = 30m, IsKitchenItem = true, IsActive = true },
+                new Product { ProductId = 26, CategoryId = 1, Name = "Extra Atchara Paid", ProductType = "Standard", PricingMethod = PricingMethods.Fixed, UnitOfMeasure = "pc", Price = 30m, IsKitchenItem = true, IsActive = true });
+
+            serverDb.BranchInventories.AddRange(
+                new BranchInventory { BranchId = 1, ProductId = 20, StockQuantity = 20, LastUpdated = dayUtc },
+                new BranchInventory { BranchId = 1, ProductId = 22, StockQuantity = 20, LastUpdated = dayUtc },
+                new BranchInventory { BranchId = 1, ProductId = 25, StockQuantity = 20, LastUpdated = dayUtc },
+                new BranchInventory { BranchId = 1, ProductId = 26, StockQuantity = 20, LastUpdated = dayUtc });
+
+            serverDb.InvoiceSequences.Add(new InvoiceSequence
+            {
+                TerminalId = 1,
+                SeriesCode = "TXN1",
+                Prefix = "TXN1-",
+                StartingNumber = 1,
+                EndingNumber = 10000,
+                LastIssuedNumber = 0,
+                PaddingLength = 7,
+                IsActive = true
+            });
+            await serverDb.SaveChangesAsync();
+
+            await SeedOfflineBaselineAsync(configureOpeningFund: true, openingFund: 1000m, lastInvoiceNumber: 0);
+            using (var seedLocal = new LocalPosDbContext())
+            {
+                seedLocal.Products.AddRange(
+                    new LocalProduct { ProductId = 20, CategoryId = 1, CategoryName = "Main", Name = "Lechon", Price = 950m, PricingMethod = PricingMethods.WeightBased, UnitOfMeasure = "kg", TaxName = "VATable", IsKitchenItem = true, IsActive = true },
+                    new LocalProduct { ProductId = 22, CategoryId = 1, CategoryName = "Main", Name = "Coke", Price = 50m, PricingMethod = PricingMethods.Fixed, UnitOfMeasure = "pc", TaxName = "VATable", IsBarItem = true, IsActive = true },
+                    new LocalProduct { ProductId = 25, CategoryId = 1, CategoryName = "Main", Name = "Atchara", Price = 30m, PricingMethod = PricingMethods.Fixed, UnitOfMeasure = "pc", TaxName = "VATable", IsKitchenItem = true, IsActive = true },
+                    new LocalProduct { ProductId = 26, CategoryId = 1, CategoryName = "Main", Name = "Extra Atchara Paid", Price = 30m, PricingMethod = PricingMethods.Fixed, UnitOfMeasure = "pc", TaxName = "VATable", IsKitchenItem = true, IsActive = true });
+                await seedLocal.SaveChangesAsync();
+            }
+
+            using var offlineHttp = new HttpClient(new InProcSyncHandler(_ => throw new HttpRequestException("Offline"))) { BaseAddress = new Uri("http://localhost/") };
+            var session = CreateOfflineTestSession(CreateSyntheticJwt("cashier1", "Cashier"), "cashier1", "Cashier");
+
+            var shift = await ShiftSession.OpenAsync(offlineHttp, new OpenShiftDto
+            {
+                BranchId = 1,
+                TerminalId = 1,
+                OpeningFloat = 1000m,
+                ClientShiftId = "shift-wm-comp04"
+            }, "cashier1", offline: true);
+
+            using var cart = new CartService(session);
+
+            // Line A: Php950 Lechon (1 set available) added with ZERO complimentary selections
+            state.Reset(lechonProduct, groups, 950m);
+            var selNone = state.BuildCartSelections(catalogProducts);
+            cart.AddWeightBasedItem(
+                lechonProduct,
+                weight: 1.0m,
+                targetAmount: 950m,
+                selectedModifiers: selNone.UnlinkedComplimentaryModifiers.Count > 0 ? selNone.UnlinkedComplimentaryModifiers.ToList() : null,
+                complimentaryItems: selNone.ComplimentaryItems.Count > 0 ? selNone.ComplimentaryItems.ToList() : null);
+
+            Assert(cart.Items.Count == 1 && !cart.Items.Any(i => i.IsComplimentary),
+                "Adding Php950 Lechon with 0 selected inclusions must add ONLY Lechon to cart.");
+
+            // Line B: Php1,900 Lechon (2 sets available) where cashier manually selects 1x Atchara + 1x Sarsa (leaves Coke unselected!) + 1x Paid Extra Atchara (+₱30)
+            state.Reset(lechonProduct, groups, 1900m);
+            Assert(state.AdjustComplimentaryOption(10, 102, 1) && state.AdjustComplimentaryOption(10, 103, 1),
+                "Cashier must manually select 1x Atchara and 1x Sarsa for 2 sets.");
+            Assert(state.AdjustPaidOption(20, 201, 1) && state.PaidAddonsTotal == 30m,
+                "Cashier must select 1x Paid Extra Atchara (+₱30) independently of complimentary sets.");
+
+            var selManual = state.BuildCartSelections(catalogProducts);
+            cart.AddWeightBasedItem(
+                lechonProduct,
+                weight: 2.0m,
+                targetAmount: 1900m,
+                selectedModifiers: selManual.UnlinkedComplimentaryModifiers.ToList(),
+                complimentaryItems: selManual.ComplimentaryItems.ToList());
+            foreach (var (paidProd, paidQty) in selManual.LinkedPaidAddonItems)
+                cart.AddItem(paidProd, paidQty);
+
+            // Cart total = 950 + 1900 + 0 (Atchara comp) + 30 (Paid Extra Atchara) = 2880.00; Coke absent!
+            Assert(cart.Subtotal == 2880.00m &&
+                   !cart.Items.Any(i => i.ProductId == 22) &&
+                   cart.Items.Single(i => i.ProductId == 25).IsComplimentary &&
+                   !cart.Items.Single(i => i.ProductId == 26).IsComplimentary,
+                $"Cart must charge ₱2,880.00, omit unselected Coke, mark Atchara complimentary (₱0), and charge Paid Extra Atchara (₱30); got Subtotal={cart.Subtotal}.");
+
+            var orderDto = new OrderCreateDto
+            {
+                ShiftId = shift.ShiftId,
+                ClientShiftId = shift.ClientShiftId,
+                BranchId = 1,
+                OutletId = 1,
+                TerminalId = 1,
+                CashierId = "cashier1",
+                OrderType = "DINING",
+                Items = cart.Items.Select(ci => new OrderItemCreateDto
+                {
+                    ProductId = ci.ProductId,
+                    ProductName = ci.ProductName,
+                    Quantity = ci.Quantity,
+                    BasePrice = ci.BasePrice,
+                    PricingMethod = ci.PricingMethod,
+                    UnitOfMeasure = ci.UnitOfMeasure,
+                    TargetAmount = ci.TargetAmount,
+                    IsComplimentary = ci.IsComplimentary,
+                    ParentProductId = ci.ParentProductId,
+                    IsKitchenItem = ci.IsKitchenItem,
+                    IsBarItem = ci.IsBarItem,
+                    TaxName = ci.TaxName ?? "VATable",
+                    Modifiers = ci.SelectedModifiers.Select(m => new OrderItemModifierCreateDto
+                    {
+                        ModifierOptionId = m.ModifierOptionId,
+                        ProductId = m.ProductId,
+                        ModifierName = m.Name,
+                        AdditionalPrice = m.Price,
+                        Quantity = m.EffectiveQuantity
+                    }).ToList()
+                }).ToList()
+            };
+
+            OfflineCheckoutResultDto saleRes;
+            using (var coDb = new LocalPosDbContext())
+            {
+                saleRes = await new OfflineCheckoutService(coDb, session).ProcessSaleAsync(orderDto, 3000m, "CASH", null, "cashier1");
+            }
+            Assert(saleRes.Success && saleRes.Receipt != null && saleRes.Receipt.TotalAmount == 2880.00m,
+                $"Offline sale must succeed with TotalAmount=2880.00: {saleRes.ErrorMessage}");
+
+            // Verify Kitchen Receipt & absence of Bar Receipt (since Coke was NOT selected!)
+            var prepTickets = PreparationTicketRouter.GenerateTickets(saleRes.Receipt!);
+            Assert(prepTickets.Count == 1 && prepTickets[0].Station == "KITCHEN",
+                "Unselected Coke must NOT generate a BAR preparation ticket.");
+            string kEsc80 = string.Join("\n", DecodeEscPosLines(EscPosReceiptBuilder.BuildPreparationTicket(prepTickets[0], CreateReceiptTestPrinterConfig(80))));
+            Assert(kEsc80.Contains("1     Lechon                           Php950.00", StringComparison.Ordinal) &&
+                   kEsc80.Contains("1     Lechon                         Php1,900.00", StringComparison.Ordinal) &&
+                   kEsc80.Contains("1     + Sarsa", StringComparison.Ordinal) &&
+                   kEsc80.Contains("1     Atchara", StringComparison.Ordinal) &&
+                   kEsc80.Contains("1     Extra Atchara Paid                Php30.00", StringComparison.Ordinal) &&
+                   !kEsc80.Contains("Coke", StringComparison.OrdinalIgnoreCase),
+                $"Kitchen Receipt must show Lechon rows, Qty-aligned '1     + Sarsa' & free Atchara (no price), paid Extra Atchara (Php30.00), and omit unselected Coke:\n{kEsc80}");
+
+            // Sync offline outbox to server and verify exact inventory deductions (Lechon -3, Coke 0!, Atchara -1, Paid Extra Atchara -1)
+            var syncCtrl = CreateTerminalSyncController(serverDb);
+            var cashCtrl = CreateController(serverDb, "POS-1", "Terminal");
+            using var inProcHttp = new HttpClient(new InProcSyncHandler(async req =>
+            {
+                string path = req.RequestUri!.AbsolutePath;
+                var jsonOpts = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+                if (path.EndsWith("api/cash-drawer/open-shift", StringComparison.OrdinalIgnoreCase))
+                {
+                    var dto = JsonSerializer.Deserialize<OpenShiftDto>(await req.Content!.ReadAsStringAsync(), jsonOpts)!;
+                    return ObjectResultToHttpResponse(await cashCtrl.OpenShift(dto));
+                }
+                if (path.EndsWith("api/offline-sync/transactions", StringComparison.OrdinalIgnoreCase))
+                {
+                    var dto = JsonSerializer.Deserialize<OfflineTransactionSyncRequest>(await req.Content!.ReadAsStringAsync(), jsonOpts)!;
+                    return ActionResultToHttpResponse(await syncCtrl.SyncTransaction(dto));
+                }
+                return new HttpResponseMessage(HttpStatusCode.NotFound);
+            }))
+            {
+                BaseAddress = new Uri("http://localhost/")
+            };
+            inProcHttp.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.Token);
+
+            using (var syncDb = new LocalPosDbContext())
+            {
+                var syncSvc = new OfflineTransactionSyncService(syncDb);
+                var queue = await syncSvc.GetPendingOutboxItemsAsync();
+                Assert(queue.Count == 2, $"Expected 2 outbox items, got {queue.Count}.");
+                Assert(await syncSvc.UploadTransactionAsync(queue[0], inProcHttp), "SHIFT_OPEN sync failed.");
+                Assert(await syncSvc.UploadTransactionAsync(queue[1], inProcHttp), "Order sync failed.");
+            }
+
+            Assert((await serverDb.BranchInventories.AsNoTracking().SingleAsync(bi => bi.ProductId == 20)).StockQuantity == 17,
+                "Lechon stock must deduct 3 kg (1 + 2): 20 -> 17.");
+            Assert((await serverDb.BranchInventories.AsNoTracking().SingleAsync(bi => bi.ProductId == 22)).StockQuantity == 20,
+                "Unselected Coke stock must remain untouched at 20!");
+            Assert((await serverDb.BranchInventories.AsNoTracking().SingleAsync(bi => bi.ProductId == 25)).StockQuantity == 19,
+                "Manually selected complimentary Atchara stock must deduct 1: 20 -> 19.");
+            Assert((await serverDb.BranchInventories.AsNoTracking().SingleAsync(bi => bi.ProductId == 26)).StockQuantity == 19,
+                "Paid Extra Atchara stock must deduct 1: 20 -> 19.");
         }
         finally
         {

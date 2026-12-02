@@ -1,0 +1,57 @@
+@namespace POS.Client.Components.Shared
+
+<div class="pos-sync-group d-inline-flex align-items-center gap-2">
+    @if (ConnectivityState == TerminalConnectivityState.OnlineAndHealthy)
+    {
+        <span class="pos-status-pill is-online" title="Central API reachable">
+            <span class="pos-status-dot"></span>
+            <span class="@(Compact ? "d-none d-md-inline" : "d-none d-sm-inline")">Online</span>
+        </span>
+    }
+    else
+    {
+        <span class="pos-status-pill is-offline" title="Offline mode active">
+            <span class="pos-status-dot"></span>
+            <span class="@(Compact ? "d-none d-md-inline" : "d-none d-sm-inline")">Offline</span>
+        </span>
+    }
+
+    @if (PendingCount > 0 || UploadingCount > 0)
+    {
+        <span class="pos-status-pill is-pending" title="@(PendingCount + UploadingCount) transaction(s) pending sync">
+            @if (UploadingCount > 0)
+            {
+                <span class="spinner-border spinner-border-sm" style="width: 11px; height: 11px; border-width: 1.5px;" role="status"></span>
+            }
+            else
+            {
+                <i class="bi bi-arrow-repeat"></i>
+            }
+            <span>@(PendingCount + UploadingCount) pending</span>
+        </span>
+    }
+    else if (FailedCount > 0)
+    {
+        <span class="pos-status-pill is-failed" title="@(LastFailedError ?? $"{FailedCount} sync failure(s)")">
+            <i class="bi bi-exclamation-circle"></i>
+            <span>@FailedCount failed</span>
+        </span>
+    }
+    else if (!Compact)
+    {
+        <span class="pos-status-pill" title="@(LastSyncTime.HasValue ? $"Synchronized • Last sync {POS.Shared.Services.BusinessDayClock.FormatManila(LastSyncTime.Value, "hh:mm tt")}" : "Synchronized")">
+            <i class="bi bi-check2 text-success"></i>
+            <span class="d-none d-sm-inline">Synced</span>
+        </span>
+    }
+</div>
+
+@code {
+    [Parameter] public TerminalConnectivityState ConnectivityState { get; set; } = TerminalConnectivityState.OnlineAndHealthy;
+    [Parameter] public int PendingCount { get; set; }
+    [Parameter] public int UploadingCount { get; set; }
+    [Parameter] public int FailedCount { get; set; }
+    [Parameter] public string? LastFailedError { get; set; }
+    [Parameter] public DateTime? LastSyncTime { get; set; }
+    [Parameter] public bool Compact { get; set; }
+}

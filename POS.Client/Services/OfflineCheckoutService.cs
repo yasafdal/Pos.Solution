@@ -237,7 +237,7 @@ public class OfflineCheckoutService : IOfflineCheckoutService
                         Quantity = i.Quantity,
                         UnitPrice = i.IsComplimentary ? 0m : i.BasePrice,
                         TargetAmount = i.IsComplimentary ? 0m : i.TargetAmount,
-                        ModifierTotal = i.IsComplimentary ? 0m : (i.Modifiers?.Sum(m => m.AdditionalPrice) ?? 0m),
+                        ModifierTotal = i.IsComplimentary ? 0m : (i.Modifiers?.Sum(m => m.Subtotal) ?? 0m),
                         IsComplimentary = i.IsComplimentary,
                         TaxName = i.TaxName ?? "VATable",
                         IsEligibleForStatutoryDiscount = true
@@ -386,7 +386,9 @@ public class OfflineCheckoutService : IOfflineCheckoutService
                 for (int idx = 0; idx < createDto.Items.Count; idx++)
                 {
                     var itemDto = createDto.Items[idx];
-                    decimal modifierTotal = itemDto.IsComplimentary ? 0m : (itemDto.Modifiers?.Sum(m => m.AdditionalPrice) ?? 0m);
+                    var consolidatedMods = ConsolidateCreateModifiers(itemDto.Modifiers);
+                    itemDto.Modifiers = consolidatedMods;
+                    decimal modifierTotal = itemDto.IsComplimentary ? 0m : consolidatedMods.Sum(m => m.Subtotal);
                     decimal itemEffPrice = itemDto.IsComplimentary ? 0m : (itemDto.BasePrice + modifierTotal);
                     var calcItem = idx < calcRes.CalculatedItems.Count
                         ? calcRes.CalculatedItems[idx]
@@ -420,8 +422,8 @@ public class OfflineCheckoutService : IOfflineCheckoutService
                         IsKitchenItem = isKitchen,
                         IsBarItem = isBar,
                         SpecialInstructions = normalizedInstructions,
-                        ModifiersJson = itemDto.Modifiers != null && itemDto.Modifiers.Count > 0
-                            ? System.Text.Json.JsonSerializer.Serialize(itemDto.Modifiers)
+                        ModifiersJson = consolidatedMods.Count > 0
+                            ? System.Text.Json.JsonSerializer.Serialize(consolidatedMods)
                             : null
                     });
 
@@ -446,7 +448,7 @@ public class OfflineCheckoutService : IOfflineCheckoutService
                         IsKitchenItem = isKitchen,
                         IsBarItem = isBar,
                         SpecialInstructions = normalizedInstructions,
-                        Modifiers = MapModifierResponseDtos(itemDto.Modifiers)
+                        Modifiers = MapModifierResponseDtos(consolidatedMods)
                     });
                 }
 
@@ -916,18 +918,58 @@ public class OfflineCheckoutService : IOfflineCheckoutService
         }
     }
 
+    public static List<OrderItemModifierCreateDto> ConsolidateCreateModifiers(IEnumerable<OrderItemModifierCreateDto>? modifiers)
+    {
+        if (modifiers is null) return new();
+
+        var result = new List<OrderItemModifierCreateDto>();
+        var byOptionId = new Dictionary<int, OrderItemModifierCreateDto>();
+
+        foreach (var m in modifiers)
+        {
+            if (m is null) continue;
+            int qty = m.EffectiveQuantity;
+
+            if (m.ModifierOptionId > 0 && byOptionId.TryGetValue(m.ModifierOptionId, out var existing))
+            {
+                existing.Quantity += qty;
+                existing.ProductId ??= m.ProductId;
+            }
+            else
+            {
+                var copy = new OrderItemModifierCreateDto
+                {
+                    ModifierOptionId = m.ModifierOptionId,
+                    ProductId = m.ProductId,
+                    ModifierName = m.ModifierName ?? "Modifier",
+                    AdditionalPrice = m.AdditionalPrice,
+                    Quantity = qty
+                };
+                result.Add(copy);
+                if (copy.ModifierOptionId > 0)
+                {
+                    byOptionId[copy.ModifierOptionId] = copy;
+                }
+            }
+        }
+
+        return result;
+    }
+
     private static List<OrderItemModifierResponseDto> MapModifierResponseDtos(IReadOnlyCollection<OrderItemModifierCreateDto>? modifiers)
     {
-        if (modifiers is null || modifiers.Count == 0)
+        var consolidated = ConsolidateCreateModifiers(modifiers);
+        if (consolidated.Count == 0)
             return new();
 
-        return modifiers.Select((m, idx) => new OrderItemModifierResponseDto
+        return consolidated.Select((m, idx) => new OrderItemModifierResponseDto
         {
             OrderItemModifierId = idx + 1,
             ModifierOptionId = m.ModifierOptionId,
             ProductId = m.ProductId,
             ModifierName = m.ModifierName,
-            AdditionalPrice = m.AdditionalPrice
+            AdditionalPrice = m.AdditionalPrice,
+            Quantity = m.EffectiveQuantity
         }).ToList();
     }
 

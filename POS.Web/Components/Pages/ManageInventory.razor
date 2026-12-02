@@ -10,20 +10,17 @@
 @inject POS.Web.Services.ProductImageUrlResolver ImageUrls
 @inject SweetAlertService Swal
 
-<PageTitle>Inventory - POS</PageTitle>
+<PageTitle>Inventory &amp; Stock — AGRES</PageTitle>
 
-<div class="w-100 py-2">
-    <!-- Header Toolbar -->
-    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-3 mb-3">
+<div>
+    <div class="agres-page-header">
         <div>
-            <h2 class="fw-bolder mb-1 text-dark" style="letter-spacing: -0.5px;">Stock Adjustment Form</h2>
-            <span class="text-secondary" style="font-size: 0.95rem;">Monitor branch-specific stock levels, restock items, and configure reorder thresholds</span>
+            <h1 class="agres-page-title">Inventory &amp; Stock</h1>
+            <p class="agres-page-subtitle">Monitor branch stock levels, restock items, and configure reorder thresholds</p>
         </div>
-        
-        <!-- Branch Selector Dropdown -->
-        <div class="d-flex align-items-center gap-2">
-            <span class="fw-bold text-dark small text-nowrap">Branch:</span>
-            <select class="form-select form-select-sm rounded fw-semibold bg-white border shadow-none" style="min-width: 220px; height: 38px;" value="@selectedBranchId" @onchange="OnBranchChanged">
+        <div class="agres-page-actions">
+            <label for="inventory-branch-select" class="small mb-0" style="color: var(--agres-text-secondary);">Branch</label>
+            <select id="inventory-branch-select" class="form-select form-select-sm" style="width: auto; min-width: 200px;" value="@selectedBranchId" @onchange="OnBranchChanged">
                 @foreach (var branch in branches)
                 {
                     <option value="@branch.BranchId">@branch.Name (@(branch.Code ?? "No Code"))</option>
@@ -32,219 +29,171 @@
         </div>
     </div>
 
-    <!-- Summary Statistics Cards -->
-    <div class="row g-3 mb-3">
+    <div class="row g-3 mb-4">
         <div class="col-12 col-md-4">
-            <div class="card border rounded-3 p-3 bg-white shadow-sm h-100">
-                <div class="d-flex align-items-center justify-content-between">
-                    <div>
-                        <span class="text-secondary small fw-semibold d-block mb-1">Total Catalog Items</span>
-                        <h4 class="fw-bold text-dark mb-0">@inventoryList.Count</h4>
-                    </div>
-                    <div class="d-flex align-items-center justify-content-center bg-primary bg-opacity-10 text-primary rounded-3" style="width: 44px; height: 44px;">
-                        <i class="bi bi-boxes fs-4"></i>
-                    </div>
-                </div>
+            <div class="agres-kpi-card">
+                <span class="agres-kpi-label">Catalog items</span>
+                <div class="agres-kpi-value">@inventoryList.Count.ToString("N0")</div>
             </div>
         </div>
         <div class="col-12 col-md-4">
-            <div class="card border rounded-3 p-3 bg-white shadow-sm h-100">
-                <div class="d-flex align-items-center justify-content-between">
-                    <div>
-                        <span class="text-secondary small fw-semibold d-block mb-1">Low Stock Alerts</span>
-                        <h4 class="fw-bold text-warning mb-0">@inventoryList.Count(i => i.IsLowStock && i.StockQuantity > 0)</h4>
-                    </div>
-                    <div class="d-flex align-items-center justify-content-center bg-warning bg-opacity-10 text-warning rounded-3" style="width: 44px; height: 44px;">
-                        <i class="bi bi-exclamation-triangle-fill fs-4"></i>
-                    </div>
-                </div>
+            <div class="agres-kpi-card">
+                <span class="agres-kpi-label">Low stock</span>
+                <div class="agres-kpi-value is-warning">@inventoryList.Count(i => i.IsLowStock && i.StockQuantity > 0).ToString("N0")</div>
             </div>
         </div>
         <div class="col-12 col-md-4">
-            <div class="card border rounded-3 p-3 bg-white shadow-sm h-100">
-                <div class="d-flex align-items-center justify-content-between">
-                    <div>
-                        <span class="text-secondary small fw-semibold d-block mb-1">Out of Stock Items</span>
-                        <h4 class="fw-bold text-danger mb-0">@inventoryList.Count(i => i.StockQuantity == 0)</h4>
-                    </div>
-                    <div class="d-flex align-items-center justify-content-center bg-danger bg-opacity-10 text-danger rounded-3" style="width: 44px; height: 44px;">
-                        <i class="bi bi-x-circle-fill fs-4"></i>
-                    </div>
-                </div>
+            <div class="agres-kpi-card">
+                <span class="agres-kpi-label">Out of stock</span>
+                <div class="agres-kpi-value is-negative">@inventoryList.Count(i => i.StockQuantity == 0).ToString("N0")</div>
             </div>
         </div>
     </div>
 
-    <!-- Search Row (Right Aligned) -->
-    <div class="d-flex justify-content-end mb-3">
-        <div class="position-relative" style="width: 280px;">
-            <i class="bi bi-search position-absolute text-muted" style="left: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; font-size: 0.85rem;"></i>
-            <input type="search" class="form-control form-control-sm rounded ps-4 bg-white shadow-none border"
-                   placeholder="Search product or category..."
+    <div class="agres-toolbar justify-content-end">
+        <div class="agres-search-box">
+            <i class="bi bi-search agres-search-icon"></i>
+            <input type="search" class="form-control form-control-sm"
+                   placeholder="Search product or category"
                    @bind="searchTerm"
                    @bind:event="oninput" />
         </div>
     </div>
 
-    <!-- Main Grid -->
     <div class="w-100">
         @if (isLoading)
         {
-            <div class="text-center py-5 text-muted">
+            <div class="agres-loading-state">
                 <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
                 Loading inventory...
             </div>
         }
+        else if (!FilteredInventory.Any())
+        {
+            <div class="agres-empty-state">
+                <i class="bi bi-clipboard-data"></i>
+                <h5>No inventory items found</h5>
+                <p>@(string.IsNullOrWhiteSpace(searchTerm) ? "No catalog items are tracked for this branch yet." : $"No items match \"{searchTerm}\".")</p>
+            </div>
+        }
         else
         {
-            <div class="commercial-grid table-responsive w-100">
-                <QuickGrid Items="@FilteredInventory" Pagination="@pagination" Theme="commercial">
-                    <!-- Col 1: Thumbnail -->
-                    <TemplateColumn Context="item" Title="Image" Align="Align.Center">
-                        <div class="d-flex align-items-center justify-content-center py-1">
-                            @if (!string.IsNullOrWhiteSpace(item.ImageUrl))
+            <div class="agres-table-card">
+                <div class="commercial-grid table-responsive w-100">
+                    <QuickGrid Items="@FilteredInventory" Pagination="@pagination" Theme="commercial">
+                        <TemplateColumn Context="item" Title="Image" Align="Align.Center">
+                            <div class="d-flex align-items-center justify-content-center">
+                                @if (!string.IsNullOrWhiteSpace(item.ImageUrl))
+                                {
+                                    <img src="@ImageUrls.Resolve(item.ImageUrl)" onerror="@ImageUrls.OnError" alt="@item.ProductName" class="rounded border object-fit-cover" style="width: 44px; height: 44px;" />
+                                }
+                                else
+                                {
+                                    <div class="bg-light border rounded d-flex align-items-center justify-content-center" style="width: 44px; height: 44px; color: var(--agres-text-muted);">
+                                        <i class="bi bi-image"></i>
+                                    </div>
+                                }
+                            </div>
+                        </TemplateColumn>
+
+                        <TemplateColumn Context="item" Title="Product" SortBy="@(GridSort<BranchInventoryDto>.ByAscending(i => i.ProductName))" Sortable="true" Align="Align.Left">
+                            <span class="fw-medium">@(string.IsNullOrWhiteSpace(item.ProductName) ? "—" : item.ProductName)</span>
+                        </TemplateColumn>
+
+                        <PropertyColumn Property="@(i => i.CategoryName)" Title="Category" Sortable="true" Align="Align.Left" />
+
+                        <TemplateColumn Context="item" Title="Price" SortBy="@(GridSort<BranchInventoryDto>.ByAscending(i => i.Price))" Sortable="true" Align="Align.Right">
+                            <span class="agres-mono">@CurrencyFormat.Peso(item.Price)</span>
+                        </TemplateColumn>
+
+                        <TemplateColumn Context="item" Title="Available Stock" SortBy="@(GridSort<BranchInventoryDto>.ByAscending(i => i.StockQuantity))" Sortable="true" Align="Align.Center">
+                            <span class="quantity-badge @(item.StockQuantity == 0 ? "out-of-stock" : item.IsLowStock ? "low-stock" : "")">
+                                @item.StockQuantity
+                            </span>
+                        </TemplateColumn>
+
+                        <TemplateColumn Context="item" Title="Reorder Level" SortBy="@(GridSort<BranchInventoryDto>.ByAscending(i => i.ReorderLevel))" Sortable="true" Align="Align.Center">
+                            <span class="agres-mono" style="color: var(--agres-text-secondary);">@item.ReorderLevel</span>
+                        </TemplateColumn>
+
+                        <TemplateColumn Context="item" Title="Status" Align="Align.Center">
+                            @if (item.StockQuantity == 0)
                             {
-                                <img src="@ImageUrls.Resolve(item.ImageUrl)" onerror="@ImageUrls.OnError" alt="@item.ProductName" class="rounded-3 border object-fit-cover shadow-sm" style="width: 60px; height: 60px;" />
+                                <span class="status-badge out-of-stock">Out of Stock</span>
+                            }
+                            else if (item.IsLowStock)
+                            {
+                                <span class="status-badge low">Low Stock</span>
                             }
                             else
                             {
-                                <div class="bg-light border rounded-3 d-flex align-items-center justify-content-center text-secondary" style="width: 60px; height: 60px; background-color: #f8f9fa;">
-                                    <i class="bi bi-image text-muted fs-4"></i>
-                                </div>
+                                <span class="status-badge active">In Stock</span>
                             }
-                        </div>
-                    </TemplateColumn>
+                        </TemplateColumn>
 
-                    <!-- Col 2: Product Name -->
-                    <TemplateColumn Context="item" Title="Product Name" SortBy="@(GridSort<BranchInventoryDto>.ByAscending(i => i.ProductName))" Sortable="true" Align="Align.Left">
-                        <div>
-                            <span class="d-block fw-semibold text-dark text-truncate" title="@item.ProductName">@(string.IsNullOrWhiteSpace(item.ProductName) ? "—" : item.ProductName)</span>
-                        </div>
-                    </TemplateColumn>
-
-                    <!-- Col 3: Category -->
-                    <PropertyColumn Property="@(i => i.CategoryName)" Title="Category" Sortable="true" Align="Align.Left" />
-
-                    <!-- Col 4: Price -->
-                    <PropertyColumn Property="@(i => i.Price)" Title="Price" Format="C2" Sortable="true" Align="Align.Left" />
-
-                    <!-- Col 5: Available Stock -->
-                    <TemplateColumn Context="item" Title="Available Stock" SortBy="@(GridSort<BranchInventoryDto>.ByAscending(i => i.StockQuantity))" Sortable="true" Align="Align.Center">
-                        <span class="quantity-badge @(item.StockQuantity == 0 ? "out-of-stock" : item.IsLowStock ? "low-stock" : "")">
-                            @item.StockQuantity
-                        </span>
-                    </TemplateColumn>
-
-                    <!-- Col 6: Reorder Level -->
-                    <TemplateColumn Context="item" Title="Reorder Level" SortBy="@(GridSort<BranchInventoryDto>.ByAscending(i => i.ReorderLevel))" Sortable="true" Align="Align.Center">
-                        <span class="text-secondary fw-medium">
-                            @item.ReorderLevel
-                        </span>
-                    </TemplateColumn>
-
-                    <!-- Col 7: Stock Status -->
-                    <TemplateColumn Context="item" Title="Status" Align="Align.Center">
-                        @if (item.StockQuantity == 0)
-                        {
-                            <span class="status-badge inactive">Out of Stock</span>
-                        }
-                        else if (item.IsLowStock)
-                        {
-                            <span class="status-badge low">Low Stock</span>
-                        }
-                        else
-                        {
-                            <span class="status-badge active">In Stock</span>
-                        }
-                    </TemplateColumn>
-
-                    <!-- Col 8: Actions -->
-                    <TemplateColumn Context="item" Title="Actions" Align="Align.Right">
-                        <HeaderTemplate>
-                            <div class="actions-header-wrap">
-                                <span class="actions-header-text">Actions</span>
-                            </div>
-                        </HeaderTemplate>
-                        <ChildContent>
-                            <div class="actions-cell-wrap d-flex justify-content-end gap-2">
-                                <button type="button" class="btn btn-sm btn-primary text-white" @onclick="() => OpenAdjustModal(item)" title="Adjust Stock / Restock" aria-label="Adjust Stock / Restock">
-                                    <i class="bi bi-sliders"></i>
-                                </button>
-                            </div>
-                        </ChildContent>
-                    </TemplateColumn>
-                </QuickGrid>
-            </div>
-
-            <!-- Bootstrap Pagination Bar -->
-            <div class="d-flex flex-column flex-sm-row justify-content-between align-items-center pt-3 mt-1 border-top gap-3">
-                <div class="text-secondary small fw-medium">
-                    @GetShowingRangeText()
+                        <TemplateColumn Context="item" Title="Actions" Align="Align.Right">
+                            <HeaderTemplate>
+                                <div class="actions-header-wrap">
+                                    <span class="actions-header-text">Actions</span>
+                                </div>
+                            </HeaderTemplate>
+                            <ChildContent>
+                                <div class="actions-cell-wrap">
+                                    <button type="button" class="btn btn-sm btn-outline-primary" @onclick="() => OpenAdjustModal(item)" title="Adjust Stock" aria-label="Adjust Stock">
+                                        <i class="bi bi-sliders"></i>
+                                    </button>
+                                </div>
+                            </ChildContent>
+                        </TemplateColumn>
+                    </QuickGrid>
                 </div>
 
-                <nav aria-label="Inventory table pagination">
-                    <ul class="pagination mb-0">
-                        <li class="page-item @(pagination.CurrentPageIndex == 0 ? "disabled" : "")">
-                            <button type="button" class="page-link" @onclick="() => GoToPage(pagination.CurrentPageIndex - 1)" disabled="@(pagination.CurrentPageIndex == 0)" aria-label="Previous">
-                                Previous
-                            </button>
-                        </li>
-
-                        @for (int i = 0; i < TotalPages; i++)
-                        {
-                            var pageIndex = i;
-                            var isActive = pagination.CurrentPageIndex == pageIndex;
-                            <li class="page-item @(isActive ? "active" : "")" aria-current="@(isActive ? "page" : null)">
-                                <button type="button" class="page-link" @onclick="() => GoToPage(pageIndex)">
-                                    @(pageIndex + 1)
-                                </button>
-                            </li>
-                        }
-
-                        <li class="page-item @(pagination.CurrentPageIndex >= TotalPages - 1 ? "disabled" : "")">
-                            <button type="button" class="page-link" @onclick="() => GoToPage(pagination.CurrentPageIndex + 1)" disabled="@(pagination.CurrentPageIndex >= TotalPages - 1)" aria-label="Next">
-                                Next
-                            </button>
-                        </li>
-                    </ul>
-                </nav>
+                <GridPagination CurrentPageIndex="@pagination.CurrentPageIndex"
+                                TotalItems="@(FilteredInventory?.Count() ?? 0)"
+                                ItemsPerPage="@pagination.ItemsPerPage"
+                                ItemLabel="items"
+                                AriaLabel="Inventory table pagination"
+                                OnPageChanged="GoToPage" />
             </div>
         }
     </div>
 </div>
 
-<!-- Restock / Adjust Stock Modal -->
 @if (isAdjustModalOpen && activeItem != null)
 {
-    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(15, 23, 42, 0.5); backdrop-filter: blur(3px);" role="dialog" aria-modal="true">
+    <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true">
         <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-            <EditForm Model="@adjustmentModel" OnValidSubmit="SaveStockAdjustment" class="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
-                <div class="modal-header border-bottom px-4 py-3 d-flex justify-content-between align-items-center">
+            <EditForm Model="@adjustmentModel" OnValidSubmit="SaveStockAdjustment" class="modal-content">
+                <DataAnnotationsValidator />
+
+                <div class="modal-header">
                     <div>
-                        <h5 class="fw-bold text-dark mb-0">Adjust Stock — @activeItem.ProductName</h5>
-                        <small class="text-secondary" style="font-size: 0.85rem;">Modify available stock count and reorder alert threshold</small>
+                        <h5 class="modal-title mb-0">Adjust Stock — @activeItem.ProductName</h5>
+                        <div class="small" style="color: var(--agres-text-muted);">Update available stock count and reorder threshold</div>
                     </div>
                     <button type="button" class="btn-close shadow-none" @onclick="CloseAdjustModal" aria-label="Close"></button>
                 </div>
-                
-                <div class="modal-body px-4 py-3">
+
+                <div class="modal-body">
+                    <ValidationSummary class="text-danger small mb-3" />
+
                     <div class="mb-3 p-3 bg-light rounded border">
                         <div class="row g-2">
                             <div class="col-6">
-                                <small class="text-secondary d-block fw-semibold" style="font-size: 0.75rem;">Current Available Stock</small>
-                                <span class="fw-bold fs-5 text-dark">@activeItem.StockQuantity</span>
+                                <div class="small" style="color: var(--agres-text-muted);">Current stock</div>
+                                <div class="agres-mono fw-semibold fs-5">@activeItem.StockQuantity</div>
                             </div>
                             <div class="col-6">
-                                <small class="text-secondary d-block fw-semibold" style="font-size: 0.75rem;">Category</small>
-                                <span class="fw-semibold text-dark">@(string.IsNullOrWhiteSpace(activeItem.CategoryName) ? "—" : activeItem.CategoryName)</span>
+                                <div class="small" style="color: var(--agres-text-muted);">Category</div>
+                                <div class="fw-medium">@(string.IsNullOrWhiteSpace(activeItem.CategoryName) ? "—" : activeItem.CategoryName)</div>
                             </div>
                         </div>
                     </div>
 
                     <div class="row g-3">
                         <div class="col-12">
-                            <label class="form-label text-dark fw-semibold small mb-1">Adjustment Action <span class="text-danger">*</span></label>
-                            <InputSelect @bind-Value="adjustmentModel.AdjustmentType" class="form-select rounded">
+                            <label class="form-label">Adjustment Action <span class="text-danger">*</span></label>
+                            <InputSelect @bind-Value="adjustmentModel.AdjustmentType" class="form-select">
                                 <option value="Add">Add Stock / Restock (+)</option>
                                 <option value="Deduct">Deduct / Wastage (-)</option>
                                 <option value="Set">Set Exact Quantity (=)</option>
@@ -252,25 +201,25 @@
                         </div>
 
                         <div class="col-12 col-md-6">
-                            <label class="form-label text-dark fw-semibold small mb-1">Quantity <span class="text-danger">*</span></label>
-                            <InputNumber @bind-Value="adjustmentModel.Quantity" class="form-control rounded" min="1" />
+                            <label class="form-label">Quantity <span class="text-danger">*</span></label>
+                            <InputNumber @bind-Value="adjustmentModel.Quantity" class="form-control agres-num" min="1" />
                         </div>
 
                         <div class="col-12 col-md-6">
-                            <label class="form-label text-dark fw-semibold small mb-1">Reorder Threshold Level</label>
-                            <InputNumber @bind-Value="adjustmentModel.ReorderLevel" class="form-control rounded" min="0" />
+                            <label class="form-label">Reorder Threshold</label>
+                            <InputNumber @bind-Value="adjustmentModel.ReorderLevel" class="form-control agres-num" min="0" />
                         </div>
 
                         <div class="col-12">
-                            <label class="form-label text-dark fw-semibold small mb-1">Notes / Reason</label>
-                            <InputText @bind-Value="adjustmentModel.Reason" class="form-control rounded" placeholder="e.g. Supplier Restock, Audit, Damaged Goods" />
+                            <label class="form-label">Reason / Notes</label>
+                            <InputText @bind-Value="adjustmentModel.Reason" class="form-control" placeholder="Supplier restock, audit, or spoilage" />
                         </div>
                     </div>
                 </div>
 
-                <div class="modal-footer border-top bg-light px-4 py-3 d-flex justify-content-end gap-2">
-                    <button type="button" class="btn btn-light border px-4 py-2 fw-semibold text-secondary" @onclick="CloseAdjustModal">Cancel</button>
-                    <button type="submit" class="btn btn-primary px-4 py-2 fw-bold shadow-sm" disabled="@isSaving">
+                <div class="modal-footer d-flex justify-content-end gap-2">
+                    <button type="button" class="btn btn-outline-secondary" @onclick="CloseAdjustModal">Cancel</button>
+                    <button type="submit" class="btn btn-primary" disabled="@isSaving">
                         @if (isSaving)
                         {
                             <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
@@ -432,7 +381,7 @@
                 await LoadInventory();
                 await Swal.FireAsync(new SweetAlertOptions
                 {
-                    Title = "Stock Adjusted!",
+                    Title = "Stock Adjusted",
                     Text = "Inventory level has been updated successfully.",
                     Icon = SweetAlertIcon.Success,
                     ConfirmButtonText = "OK",

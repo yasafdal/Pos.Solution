@@ -92,6 +92,7 @@ public class ReceiptService(PosDbContext context) : IReceiptService
                         ? i.PricingMethod
                         : (!i.IsComplimentary ? prod?.PricingMethod : null),
                     UnitOfMeasure = prod?.UnitOfMeasure,
+                    TargetAmount = i.TargetAmount,
                     IsComplimentary = i.IsComplimentary,
                     ParentProductId = i.ParentProductId,
                     IsKitchenItem = prod != null && prod.IsKitchenItem,
@@ -104,7 +105,8 @@ public class ReceiptService(PosDbContext context) : IReceiptService
                         ProductId = m.ProductId,
                         ProductName = m.Product != null ? m.Product.Name : null,
                         ModifierName = m.ModifierName,
-                        AdditionalPrice = m.AdditionalPrice
+                        AdditionalPrice = m.AdditionalPrice,
+                        Quantity = m.Quantity > 0 ? m.Quantity : 1
                     }).ToList()
                 };
             }).ToList(),

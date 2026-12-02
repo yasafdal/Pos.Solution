@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using POS.Shared.Models;
+using POS.Shared.Services;
 
 namespace POS.Client.Services;
 
@@ -77,8 +78,16 @@ public static class PreparationTicketRouter
             ProductName = item.ProductName,
             ProductShortCode = item.ProductShortCode,
             Quantity = item.Quantity,
+            LineTotal = item.LineTotal,
+            PricingMethod = item.PricingMethod,
+            UnitOfMeasure = ReceiptPresentationHelper.ResolveDisplayUnit(item),
+            TargetAmount = item.IsComplimentary ? null : (item.TargetAmount is > 0m ? item.TargetAmount : null),
+            IsComplimentary = item.IsComplimentary,
             SpecialInstructions = CartItem.NormalizeSpecialInstructions(item.SpecialInstructions),
-            Modifiers = item.Modifiers?.Select(m => m.ModifierName).ToList() ?? new()
+            Modifiers = item.Modifiers?
+                .Select(ReceiptPresentationHelper.FormatModifierPrepTicketLine)
+                .Where(s => !string.IsNullOrWhiteSpace(s))
+                .ToList() ?? new()
         };
     }
 }

@@ -1,30 +1,20 @@
-/* ==========================================================================
-   Discount Modal - 5-Column Gridbox Layout (Dark Theme)
-   ========================================================================== */
-
-.discount-modal-dialog {
-    max-width: 960px;
-    width: 95%;
-    margin: 1.5rem auto;
-}
-
-/* 5-Column Grid of Discount Tiles */
+/* DiscountModal.razor.css — Ink-Graphite Grid Tiles & Single Accent */
 .discount-grid {
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: 0.75rem;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 10px;
     width: 100%;
 }
 
 @media (max-width: 991px) {
     .discount-grid {
-        grid-template-columns: repeat(3, 1fr);
+        grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 }
 
 @media (max-width: 576px) {
     .discount-grid {
-        grid-template-columns: repeat(2, 1fr);
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 
@@ -34,159 +24,102 @@
     align-items: center;
     justify-content: space-between;
     width: 100%;
-    min-height: 120px;
-    padding: 0.9rem 0.6rem 0.75rem;
-    border: 1.5px solid var(--pos-border-color, #334155);
-    border-radius: var(--pos-radius-md, 14px);
-    background-color: var(--pos-bg-surface, #0f172a);
+    min-height: 116px;
+    padding: 14px 10px 12px;
+    border: 1px solid var(--pos-border-light);
+    border-radius: var(--pos-radius-md);
+    background-color: var(--pos-bg-surface);
     text-align: center;
     cursor: pointer;
-    transition: all 0.15s ease-in-out;
     user-select: none;
     position: relative;
-    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2);
+    transition: background-color 140ms var(--pos-ease), border-color 140ms var(--pos-ease), transform 100ms var(--pos-ease);
 }
 
 .discount-item-btn:hover:not(.selected) {
-    background-color: var(--pos-bg-surface-hover, #334155);
-    border-color: var(--pos-border-light, #475569);
-    transform: translateY(-2px);
-    box-shadow: 0 8px 12px -2px rgba(0, 0, 0, 0.3);
+    background-color: var(--pos-bg-surface-hover);
+    border-color: var(--pos-border-strong);
+}
+
+.discount-item-btn:active {
+    transform: scale(0.98);
 }
 
 .discount-item-btn.selected {
-    background-color: rgba(59, 130, 246, 0.15);
-    border-color: var(--pos-primary, #3b82f6);
-    box-shadow: 0 0 0 1.5px var(--pos-primary, #3b82f6), 0 4px 12px rgba(59, 130, 246, 0.25);
+    background-color: var(--pos-primary-subtle);
+    border-color: var(--pos-primary);
+    box-shadow: 0 0 0 1px var(--pos-primary);
 }
 
 .discount-check-icon {
     position: absolute;
-    top: 7px;
-    right: 7px;
-    font-size: 1.05rem;
-    color: var(--pos-primary-light, #60a5fa);
+    top: 8px;
+    right: 8px;
+    font-size: 0.95rem;
+    color: var(--pos-primary-light);
 }
 
 .discount-icon-wrap {
-    width: 44px;
-    height: 44px;
-    border-radius: 10px;
-    background: var(--pos-bg-card, #1e293b);
+    width: 40px;
+    height: 40px;
+    border-radius: var(--pos-radius-sm);
+    background-color: var(--pos-bg-deep);
+    border: 1px solid var(--pos-border-color);
     display: flex;
     align-items: center;
     justify-content: center;
-    margin-bottom: 0.4rem;
-    transition: all 0.15s ease;
+    margin-bottom: 8px;
 }
 
 .discount-item-btn.selected .discount-icon-wrap {
-    background: rgba(59, 130, 246, 0.25);
+    background-color: rgba(59, 130, 246, 0.2);
+    border-color: var(--pos-primary-border);
 }
 
 .discount-icon {
-    font-size: 1.45rem;
-    color: var(--pos-text-secondary, #94a3b8);
+    font-size: 1.25rem;
+    color: var(--pos-text-secondary);
 }
 
 .discount-item-btn.selected .discount-icon {
-    color: var(--pos-primary-light, #60a5fa);
+    color: var(--pos-primary-light);
 }
 
 .discount-item-name {
-    font-size: 0.8rem;
-    font-weight: 600;
-    color: var(--pos-text-primary, #f8fafc);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--pos-text-primary);
     line-height: 1.25;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
-    height: 2.5em;
-    margin-bottom: 0.35rem;
-    text-align: center;
-}
-
-.discount-item-btn.selected .discount-item-name {
-    color: var(--pos-primary-light, #60a5fa);
+    min-height: 2.5em;
+    margin-bottom: 6px;
 }
 
 .discount-item-badge {
+    font-family: var(--pos-font-mono);
+    font-variant-numeric: tabular-nums;
     font-size: 0.75rem;
-    font-weight: 800;
-    padding: 0.22rem 0.65rem;
-    border-radius: 6px;
-    letter-spacing: 0.02em;
-    transition: all 0.15s ease-in-out;
-    display: inline-block;
+    font-weight: 500;
+    padding: 3px 8px;
+    border-radius: var(--pos-radius-xs);
+    background-color: var(--pos-bg-deep);
+    border: 1px solid var(--pos-border-color);
+    color: var(--pos-text-secondary);
 }
 
-/* Color themes for badges */
-.discount-item-badge.badge-green {
-    background-color: var(--pos-success-bg, rgba(16, 185, 129, 0.15));
-    color: var(--pos-success-text, #6ee7b7);
-    border: 1px solid var(--pos-success-border, rgba(16, 185, 129, 0.4));
-}
-
-.discount-item-badge.badge-blue {
-    background-color: rgba(59, 130, 246, 0.15);
-    color: #93c5fd;
-    border: 1px solid rgba(59, 130, 246, 0.4);
-}
-
-.discount-item-badge.badge-amber {
-    background-color: var(--pos-warning-bg, rgba(245, 158, 11, 0.15));
-    color: var(--pos-warning-text, #fcd34d);
-    border: 1px solid var(--pos-warning-border, rgba(245, 158, 11, 0.4));
-}
-
-.discount-item-badge.badge-purple {
-    background-color: rgba(168, 85, 247, 0.15);
-    color: #d8b4fe;
-    border: 1px solid rgba(168, 85, 247, 0.4);
-}
-
-.discount-item-badge.badge-slate {
-    background-color: var(--pos-bg-card, #1e293b);
-    color: var(--pos-text-secondary, #94a3b8);
-    border: 1px solid var(--pos-border-color, #334155);
-}
-
-/* Selected states for badges */
-.discount-item-btn.selected .discount-item-badge.badge-green {
-    background-color: #10b981;
+.discount-item-btn.selected .discount-item-badge {
+    background-color: var(--pos-primary);
+    border-color: var(--pos-primary);
     color: #ffffff;
-    border-color: #10b981;
-}
-
-.discount-item-btn.selected .discount-item-badge.badge-blue {
-    background-color: #3b82f6;
-    color: #ffffff;
-    border-color: #3b82f6;
-}
-
-.discount-item-btn.selected .discount-item-badge.badge-amber {
-    background-color: #f59e0b;
-    color: #ffffff;
-    border-color: #f59e0b;
-}
-
-.discount-item-btn.selected .discount-item-badge.badge-purple {
-    background-color: #a855f7;
-    color: #ffffff;
-    border-color: #a855f7;
-}
-
-.discount-item-btn.selected .discount-item-badge.badge-slate {
-    background-color: #475569;
-    color: #ffffff;
-    border-color: #475569;
 }
 
 .discount-input-box {
-    background-color: var(--pos-bg-surface, #0f172a);
-    border: 1px solid var(--pos-border-color, #334155);
-    border-radius: 12px;
-    padding: 0.85rem 1rem;
+    background-color: var(--pos-bg-deep);
+    border: 1px solid var(--pos-border-color);
+    border-radius: var(--pos-radius-md);
+    padding: 14px 16px;
 }

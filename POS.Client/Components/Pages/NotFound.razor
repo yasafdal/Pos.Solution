@@ -2,8 +2,15 @@
 @layout MainLayout
 @inject IJSRuntime Js
 
-<h3>Not Found</h3>
-<p>Sorry, the content you are looking for does not exist.</p>
+<div class="pos-panel-card p-4 mx-auto text-center" style="max-width: 460px; margin-top: 40px;">
+    <i class="bi bi-compass fs-2 text-muted d-block mb-2"></i>
+    <h5 class="mb-1">Page not found</h5>
+    <p class="small text-secondary mb-3">The requested screen does not exist on this register.</p>
+    <a href="/" class="btn btn-primary btn-sm">
+        <i class="bi bi-grid-1x2"></i>
+        <span>Back to dashboard</span>
+    </a>
+</div>
 
 @code {
     protected override async Task OnAfterRenderAsync(bool firstRender)

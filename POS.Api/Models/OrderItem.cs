@@ -34,6 +34,8 @@ public partial class OrderItem
     [MaxLength(20)]
     public string? PricingMethod { get; set; }
 
+    public decimal? TargetAmount { get; set; }
+
     public bool IsComplimentary { get; set; } = false;
 
     public int? ParentProductId { get; set; }

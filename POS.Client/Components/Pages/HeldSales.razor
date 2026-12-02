@@ -16,75 +16,79 @@
 }
 else
 {
-    <div class="held-sales-page p-4">
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <div>
-                <h3 class="fw-bold text-dark mb-1">Held Sales (Suspended Transactions)</h3>
-                <p class="text-secondary small mb-0">
-                    Parked customer tickets for Business Date <strong>@BusinessDayClock.GetCurrentBusinessDate().ToString("MMM dd, yyyy")</strong> • Terminal #@(Session.Terminal?.TerminalId ?? 1)
-                </p>
-            </div>
-            <div>
-                <button class="btn btn-outline-primary btn-sm px-3 fw-medium rounded-3" @onclick="LoadHeldSales">
-                    <i class="bi bi-arrow-repeat me-1"></i> Refresh
+    <div class="held-sales-page">
+        <PosPageHeader Title="Held sales">
+            <SubtitleContent>
+                Parked customer tickets for business date <strong class="text-light font-monospace">@BusinessDayClock.GetCurrentBusinessDate().ToString("MMM dd, yyyy")</strong> • Terminal #@(Session.Terminal?.TerminalId ?? 1)
+            </SubtitleContent>
+            <Actions>
+                <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="LoadHeldSales">
+                    <i class="bi bi-arrow-repeat"></i>
+                    <span>Refresh</span>
                 </button>
-            </div>
-        </div>
+            </Actions>
+        </PosPageHeader>
 
-        <!-- Held Sales Table / Grid -->
         <div class="held-sales-table-card card">
             @if (heldSales == null)
             {
-                <div class="text-center py-5 text-muted">
-                    <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
-                    Loading held sales...
+                <div class="pos-empty-state">
+                    <div class="spinner-border spinner-border-sm text-primary" role="status"></div>
+                    <span>Loading held sales…</span>
                 </div>
             }
             else if (!heldSales.Any())
             {
-                <div class="text-center py-5 text-muted">
-                    <i class="bi bi-pause-circle fs-1 text-secondary mb-2 d-block"></i>
-                    <p class="mb-0 fw-medium">No held sales currently active.</p>
+                <div class="pos-empty-state flex-column">
+                    <i class="bi bi-pause-circle pos-empty-icon"></i>
+                    <span>No held sales active for this business date.</span>
                 </div>
             }
             else
             {
                 <div class="held-sales-table-scroll table-responsive">
                     <table class="held-sales-table table align-middle mb-0">
-                        <thead class="table-light text-uppercase fs-7 text-secondary">
+                        <thead>
                             <tr>
-                                <th class="py-3 px-4">Hold Reference</th>
-                                <th class="py-3">Customer / Notes</th>
-                                <th class="py-3">Cashier</th>
-                                <th class="py-3">Time Held</th>
-                                <th class="py-3 text-center">Items</th>
-                                <th class="py-3 text-end">Total Amount</th>
-                                <th class="py-3 text-end px-4">Actions</th>
+                                <th class="ps-4">Hold reference</th>
+                                <th>Customer / notes</th>
+                                <th>Cashier</th>
+                                <th>Time held</th>
+                                <th class="text-center">Items</th>
+                                <th class="text-end">Total amount</th>
+                                <th class="text-end pe-4">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach (var h in heldSales)
                             {
                                 <tr>
-                                    <td class="held-reference px-4 fw-bold font-monospace">@h.HoldReference</td>
-                                    <td>
-                                        <strong>@(string.IsNullOrWhiteSpace(h.CustomerName) ? "Walk-in Customer" : h.CustomerName)</strong>
+                                    <td class="held-reference ps-4 font-monospace">@h.HoldReference</td>
+                                    <td class="held-customer-cell">
+                                        <div class="held-customer-name">@(string.IsNullOrWhiteSpace(h.CustomerName) ? "Walk-in customer" : h.CustomerName)</div>
                                         @if (!string.IsNullOrWhiteSpace(h.Notes))
                                         {
-                                            <br /><small class="text-secondary">@h.Notes</small>
+                                            <div class="held-customer-notes">@h.Notes</div>
                                         }
                                     </td>
                                     <td>@h.CashierId</td>
-                                    <td class="held-date small">@POS.Shared.Services.BusinessDayClock.FormatManila(h.CreatedAt, "MMM dd, yyyy")<span>@POS.Shared.Services.BusinessDayClock.FormatManila(h.CreatedAt, "HH:mm")</span></td>
-                                    <td class="text-center"><span class="held-items-badge">@CartItem.FormatQuantity(h.Items.Sum(i => i.Quantity))</span></td>
-                                    <td class="held-total text-end fw-bold">₱@h.TotalAmount.ToString("N2")</td>
-                                    <td class="held-actions text-end px-4">
+                                    <td class="held-date">
+                                        @POS.Shared.Services.BusinessDayClock.FormatManila(h.CreatedAt, "MMM dd, yyyy")
+                                        <span>@POS.Shared.Services.BusinessDayClock.FormatManila(h.CreatedAt, "HH:mm")</span>
+                                    </td>
+                                    <td class="text-center">
+                                        <span class="held-items-badge">@CartItem.FormatQuantity(h.Items.Sum(i => i.Quantity))</span>
+                                    </td>
+                                    <td class="held-total text-end font-monospace">₱@h.TotalAmount.ToString("N2")</td>
+                                    <td class="held-actions text-end pe-4">
                                         <div class="d-flex justify-content-end gap-2">
-                                            <button type="button" class="btn btn-sm btn-success text-white rounded-3 px-3 fw-bold" @onclick="() => ResumeSale(h)" title="Resume Sale">
-                                                <i class="bi bi-play-fill me-1"></i> Resume
+                                            <button type="button" class="btn btn-sm btn-primary" @onclick="() => ResumeSale(h)" title="Resume sale">
+                                                <i class="bi bi-play-fill"></i>
+                                                <span>Resume</span>
                                             </button>
-                                            <button type="button" class="btn btn-sm btn-outline-danger rounded-3 px-3" @onclick="() => CancelSale(h.HeldSaleId)" title="Cancel Sale">
-                                                <i class="bi bi-trash"></i> Cancel
+                                            <button type="button" class="btn btn-sm btn-outline-danger" @onclick="() => CancelSale(h.HeldSaleId)" title="Cancel sale">
+                                                <i class="bi bi-trash"></i>
+                                                <span>Cancel</span>
                                             </button>
                                         </div>
                                     </td>
@@ -114,7 +118,7 @@ else
         }
         catch (Exception ex)
         {
-            await Swal.FireAsync("Error", "Failed to load held sales: " + ex.Message, SweetAlertIcon.Error);
+            Toast.ErrorFromException(ex, "Failed to load held sales.", "Load error");
         }
     }
 
@@ -150,23 +154,23 @@ else
 
                 Cart.RestoreHeldSale(resumed, catalogLookup);
 
-                await Swal.FireAsync("Resumed!", $"Held sale {resumed.HoldReference} loaded into active cart.", SweetAlertIcon.Success);
+                Toast.Success($"Held sale {resumed.HoldReference} loaded into active cart.", "Sale resumed");
                 Navigation.NavigateTo("/new-sale");
             }
             else
             {
                 await LoadHeldSales();
-                await Swal.FireAsync("Unavailable", "This held sale is no longer active.", SweetAlertIcon.Warning);
+                Toast.Warning("This held sale is no longer active.", "Unavailable");
             }
         }
         catch (InvalidOperationException ex)
         {
             await LoadHeldSales();
-            await Swal.FireAsync("Held Sale Expired", ex.Message, SweetAlertIcon.Warning);
+            Toast.Warning(ex.Message, "Held sale expired");
         }
         catch (Exception ex)
         {
-            await Swal.FireAsync("Error", "Failed to resume held sale: " + ex.Message, SweetAlertIcon.Error);
+            Toast.ErrorFromException(ex, "Failed to resume held sale.", "Resume failed");
         }
     }
 
@@ -178,7 +182,7 @@ else
             Text = "Are you sure you want to cancel and remove this held transaction?",
             Icon = SweetAlertIcon.Warning,
             ShowCancelButton = true,
-            ConfirmButtonColor = "#d33"
+            ConfirmButtonColor = "#dc2626"
         });
 
         if (confirm.IsConfirmed)
@@ -187,11 +191,11 @@ else
             {
                 await HeldSaleService.CancelHeldSaleAsync(id);
                 await LoadHeldSales();
-                await Swal.FireAsync("Cancelled", "Held sale has been cancelled.", SweetAlertIcon.Success);
+                Toast.Success("Held sale has been cancelled.", "Sale cancelled");
             }
             catch (Exception ex)
             {
-                await Swal.FireAsync("Error", "Failed to cancel held sale: " + ex.Message, SweetAlertIcon.Error);
+                Toast.ErrorFromException(ex, "Failed to cancel held sale.", "Cancel failed");
             }
         }
     }

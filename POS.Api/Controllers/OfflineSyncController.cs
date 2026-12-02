@@ -358,7 +358,8 @@ public class OfflineSyncController(
 
             foreach (var itemDto in request.Items)
             {
-                decimal modTotal = itemDto.IsComplimentary ? 0m : (itemDto.Modifiers?.Sum(m => m.AdditionalPrice) ?? 0m);
+                var consolidatedMods = ConsolidateOfflineModifiers(itemDto.Modifiers);
+                decimal modTotal = itemDto.IsComplimentary ? 0m : consolidatedMods.Sum(m => m.Subtotal);
                 decimal basePrice = itemDto.IsComplimentary ? 0m : Math.Max(0m, itemDto.UnitPrice - modTotal);
                 var orderItem = new OrderItem
                 {
@@ -367,6 +368,7 @@ public class OfflineSyncController(
                     ProductName = itemDto.ProductName,
                     SpecialInstructions = CartItem.NormalizeSpecialInstructions(itemDto.SpecialInstructions),
                     PricingMethod = itemDto.PricingMethod,
+                    TargetAmount = itemDto.IsComplimentary ? null : (itemDto.TargetAmount is > 0m ? itemDto.TargetAmount : null),
                     IsComplimentary = itemDto.IsComplimentary,
                     ParentProductId = itemDto.ParentProductId,
                     Quantity = itemDto.Quantity,
@@ -378,18 +380,16 @@ public class OfflineSyncController(
                     VatAmount = 0m
                 };
 
-                if (itemDto.Modifiers != null)
+                foreach (var modDto in consolidatedMods)
                 {
-                    foreach (var modDto in itemDto.Modifiers)
+                    orderItem.OrderItemModifiers.Add(new OrderItemModifier
                     {
-                        orderItem.OrderItemModifiers.Add(new OrderItemModifier
-                        {
-                            ModifierOptionId = modDto.OptionId,
-                            ProductId = modDto.ProductId,
-                            ModifierName = modDto.Name,
-                            AdditionalPrice = modDto.AdditionalPrice
-                        });
-                    }
+                        ModifierOptionId = modDto.OptionId,
+                        ProductId = modDto.ProductId,
+                        ModifierName = modDto.Name,
+                        AdditionalPrice = modDto.AdditionalPrice,
+                        Quantity = modDto.EffectiveQuantity
+                    });
                 }
 
                 context.OrderItems.Add(orderItem);
@@ -421,9 +421,10 @@ public class OfflineSyncController(
                 }
 
                 // Inventory deduction for linked modifier products (skip if already deducted as a line item)
-                if (itemDto.Modifiers != null)
+                if (consolidatedMods.Count > 0)
                 {
-                    foreach (var modDto in itemDto.Modifiers)
+                    int parentUnits = (int)Math.Max(1, Math.Round(itemDto.Quantity, MidpointRounding.AwayFromZero));
+                    foreach (var modDto in consolidatedMods)
                     {
                         if (modDto.ProductId.HasValue && modDto.ProductId.Value > 0)
                         {
@@ -436,7 +437,7 @@ public class OfflineSyncController(
                             if (modInv != null)
                             {
                                 int prevModQty = modInv.StockQuantity;
-                                int modDeductQty = (int)Math.Max(1, Math.Round(itemDto.Quantity, MidpointRounding.AwayFromZero));
+                                int modDeductQty = parentUnits * modDto.EffectiveQuantity;
                                 int newModQty = Math.Max(0, prevModQty - modDeductQty);
                                 modInv.StockQuantity = newModQty;
                                 modInv.LastUpdated = DateTime.UtcNow;
@@ -449,7 +450,7 @@ public class OfflineSyncController(
                                     Quantity = modDeductQty,
                                     PreviousQuantity = prevModQty,
                                     NewQuantity = newModQty,
-                                    Reason = $"Modifier [{modDto.Name}] on Sale [{request.InvoiceNumber}] by {request.CashierId}",
+                                    Reason = $"Modifier [{modDto.Name} x{modDto.EffectiveQuantity}] on Sale [{request.InvoiceNumber}] by {request.CashierId}",
                                     CreatedAt = request.TransactionDate
                                 };
                                 context.StockAdjustments.Add(modStockLog);
@@ -1220,6 +1221,44 @@ public class OfflineSyncController(
         context.TerminalRecoveryLogs.Add(new TerminalRecoveryLog { TerminalId = terminal.TerminalId, EntityIdentifier = identifier,
             EntityType = kind, RecoveredBy = User.Identity?.Name ?? "unknown", Reason = reason.Trim(), RecoveredAt = DateTime.UtcNow });
         return null;
+    }
+
+    private static List<OfflineModifierDto> ConsolidateOfflineModifiers(IEnumerable<OfflineModifierDto>? modifiers)
+    {
+        if (modifiers is null) return new();
+
+        var result = new List<OfflineModifierDto>();
+        var byOptionId = new Dictionary<int, OfflineModifierDto>();
+
+        foreach (var mod in modifiers)
+        {
+            if (mod is null) continue;
+            int qty = mod.EffectiveQuantity;
+
+            if (mod.OptionId > 0 && byOptionId.TryGetValue(mod.OptionId, out var existing))
+            {
+                existing.Quantity += qty;
+                existing.ProductId ??= mod.ProductId;
+            }
+            else
+            {
+                var copy = new OfflineModifierDto
+                {
+                    OptionId = mod.OptionId,
+                    ProductId = mod.ProductId,
+                    Name = mod.Name ?? string.Empty,
+                    AdditionalPrice = mod.AdditionalPrice,
+                    Quantity = qty
+                };
+                result.Add(copy);
+                if (copy.OptionId > 0)
+                {
+                    byOptionId[copy.OptionId] = copy;
+                }
+            }
+        }
+
+        return result;
     }
 
 }

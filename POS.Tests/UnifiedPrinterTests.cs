@@ -190,9 +190,13 @@ public static partial class Program
         byte[] bytes80 = EscPosReceiptBuilder.BuildReceipt(receipt, cfg80, new BasicEscPosImageRasterizer());
         string ascii80 = Encoding.ASCII.GetString(bytes80);
         Assert(bytes80[0] == 0x1B && bytes80[1] == 0x40, "ESC @ initialization must start 80mm receipt.");
-        Assert(ascii80.Contains("AGRES Business Solution", StringComparison.Ordinal), "Footer company name required.");
+        Assert(ascii80.Contains("ACKNOWLEDGEMENT RECEIPT", StringComparison.Ordinal) &&
+               ascii80.Contains("Thank you for your purchase!", StringComparison.Ordinal) &&
+               !ascii80.Contains("AGRES Business Solution", StringComparison.Ordinal),
+            "80mm receipt must display Acknowledgement Receipt title and minimal footer without company block.");
         Assert(!ascii80.Contains("SHOULD-NOT-APPEAR", StringComparison.Ordinal), "BranchCode must stay omitted on customer receipts.");
-        Assert(ascii80.Contains("------------------------------------------------", StringComparison.Ordinal), "80mm layout must use 48-column divider.");
+        Assert(ascii80.Contains(new string('-', 64), StringComparison.Ordinal), "80mm Font B layout must use 64-column divider.");
+        Assert(bytes80.AsSpan().IndexOf(EscPosCommands.FontB) >= 0, "80mm receipt must select Font B (ESC M 1).");
         Assert(bytes80.AsSpan().IndexOf(new byte[] { 0x1D, 0x28, 0x4B, 0x02, 0x00, 0x31, 0x03 }) >= 0, "Dark density must emit GS ( K.");
         Assert(bytes80.AsSpan().IndexOf(new byte[] { 0x1B, 0x74, 0x02 }) >= 0, "PC850 must emit ESC t 2.");
         Assert(bytes80.AsSpan().EndsWith(new byte[] { 0x1D, 0x56, 0x42, 0x00 }), "AutoCut=true must end with GS V 42 00.");
@@ -209,9 +213,9 @@ public static partial class Program
         };
         byte[] bytes58 = EscPosReceiptBuilder.BuildReceipt(receipt, cfg58);
         string ascii58 = Encoding.ASCII.GetString(bytes58);
-        Assert(ascii58.Contains("--------------------------------", StringComparison.Ordinal) &&
-               !ascii58.Contains("------------------------------------------------", StringComparison.Ordinal),
-            "58mm layout must wrap at 32 columns.");
+        Assert(ascii58.Contains(new string('-', 42), StringComparison.Ordinal) &&
+               !ascii58.Contains(new string('-', 64), StringComparison.Ordinal),
+            "58mm Font B layout must wrap at 42 columns.");
         Assert(!bytes58.AsSpan().EndsWith(new byte[] { 0x1D, 0x56, 0x42, 0x00 }), "AutoCut=false must not send cut command.");
 
         // Verify raw raster bitmap packet GS v 0

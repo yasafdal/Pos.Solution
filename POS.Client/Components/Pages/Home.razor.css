@@ -1,0 +1,211 @@
+.pos-dashboard-container {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.dashboard-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.stat-card {
+    display: flex;
+    flex-direction: column;
+    min-height: 112px;
+    padding: 16px;
+    background-color: var(--pos-bg-card);
+    border: 1px solid var(--pos-border-color);
+    border-radius: var(--pos-radius-lg);
+    color: var(--pos-text-primary);
+}
+
+.stat-card-interactive {
+    cursor: pointer;
+    transition: background-color 140ms var(--pos-ease), border-color 140ms var(--pos-ease);
+}
+
+.stat-card-interactive:hover {
+    background-color: var(--pos-bg-surface);
+    border-color: var(--pos-border-light);
+}
+
+.stat-label {
+    font-size: 0.75rem;
+    font-weight: 400;
+    color: var(--pos-text-secondary);
+    margin-bottom: 8px;
+}
+
+.stat-figure {
+    font-size: 1.5rem;
+    font-weight: 500;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    color: var(--pos-text-primary);
+}
+
+.stat-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 12px;
+    font-size: 0.75rem;
+    color: var(--pos-text-muted);
+}
+
+.stat-action-link {
+    color: var(--pos-primary-light);
+    font-weight: 500;
+}
+
+.dashboard-lower-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+}
+
+.dashboard-panel {
+    background-color: var(--pos-bg-card);
+    border: 1px solid var(--pos-border-color);
+    border-radius: var(--pos-radius-lg);
+    padding: 20px;
+}
+
+.panel-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.panel-title {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 500;
+    color: var(--pos-text-primary);
+}
+
+.panel-caption {
+    font-size: 0.75rem;
+    color: var(--pos-text-muted);
+}
+
+.module-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.module-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 56px;
+    padding: 10px 12px;
+    border-radius: var(--pos-radius-sm);
+    border: 1px solid transparent;
+    background-color: transparent;
+    color: var(--pos-text-primary);
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 140ms var(--pos-ease), border-color 140ms var(--pos-ease);
+}
+
+.module-row:hover {
+    background-color: var(--pos-bg-surface);
+    border-color: var(--pos-border-color);
+}
+
+.module-row:active {
+    transform: scale(0.99);
+}
+
+.module-row-icon {
+    width: 24px;
+    font-size: 1.125rem;
+    color: var(--pos-text-secondary);
+    text-align: center;
+    flex-shrink: 0;
+}
+
+.module-row-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex: 1;
+    min-width: 0;
+}
+
+.module-row-title {
+    font-size: 0.9375rem;
+    font-weight: 500;
+    color: var(--pos-text-primary);
+}
+
+.module-row-desc {
+    font-size: 0.8125rem;
+    color: var(--pos-text-secondary);
+}
+
+.module-row-chevron {
+    color: var(--pos-text-muted);
+    font-size: 0.875rem;
+    flex-shrink: 0;
+}
+
+.terminal-meta-list {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.terminal-meta-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--pos-border-subtle);
+    font-size: 0.8125rem;
+}
+
+.terminal-meta-row:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+}
+
+.terminal-meta-row dt {
+    font-weight: 400;
+    color: var(--pos-text-secondary);
+}
+
+.terminal-meta-row dd {
+    margin: 0;
+    font-weight: 500;
+    color: var(--pos-text-primary);
+    text-align: right;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 1100px) {
+    .dashboard-stats-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .dashboard-lower-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 576px) {
+    .dashboard-stats-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

@@ -106,6 +106,65 @@ public static class ReceiptPresentationHelper
     }
 
     /// <summary>
+    /// Formats a modifier label for thermal/HTML receipts, including quantity and unit price when Quantity &gt; 1.
+    /// </summary>
+    public static string FormatModifierReceiptLabel(
+        OrderItemModifierResponseDto? modifier,
+        string currencyPrefix = "PHP ")
+    {
+        if (modifier is null)
+            return string.Empty;
+
+        int qty = modifier.EffectiveQuantity;
+        if (qty <= 1)
+            return modifier.ModifierName;
+
+        if (modifier.AdditionalPrice != 0m)
+        {
+            var unitText = FormatMoney(Math.Abs(modifier.AdditionalPrice), currencyPrefix);
+            var sign = modifier.AdditionalPrice < 0m ? "-" : string.Empty;
+            return $"{modifier.ModifierName} x{qty} @ {sign}{unitText}";
+        }
+
+        return $"{modifier.ModifierName} x{qty}";
+    }
+
+    /// <summary>
+    /// Extracts a modifier's effective quantity and clean display name, handling legacy "2x Name" prefixes cleanly.
+    /// </summary>
+    public static (int Quantity, string Name) ResolveModifierQuantityAndName(string? rawName, int baseQuantity = 1)
+    {
+        int qty = baseQuantity > 0 ? baseQuantity : 1;
+        string trimmed = rawName?.Trim() ?? string.Empty;
+        if (qty == 1 && trimmed.Length >= 4)
+        {
+            int xIdx = trimmed.IndexOf('x');
+            if (xIdx > 0 && xIdx + 1 < trimmed.Length && trimmed[xIdx + 1] == ' ' &&
+                int.TryParse(trimmed.AsSpan(0, xIdx), NumberStyles.None, CultureInfo.InvariantCulture, out int parsedQty) &&
+                parsedQty > 0)
+            {
+                string rest = trimmed[(xIdx + 2)..].TrimStart();
+                if (rest.Length > 0)
+                    return (parsedQty, rest);
+            }
+        }
+
+        return (qty, trimmed);
+    }
+
+    /// <summary>
+    /// Formats a modifier line for kitchen/bar preparation tickets, prefixing quantity when Quantity &gt; 1.
+    /// </summary>
+    public static string FormatModifierPrepTicketLine(OrderItemModifierResponseDto? modifier)
+    {
+        if (modifier is null || string.IsNullOrWhiteSpace(modifier.ModifierName))
+            return string.Empty;
+
+        int qty = modifier.EffectiveQuantity;
+        return qty > 1 ? $"{qty}x {modifier.ModifierName}" : modifier.ModifierName;
+    }
+
+    /// <summary>
     /// Summarizes total item count and per-unit weight totals for a receipt.
     /// </summary>
     public static ReceiptSummaryInfo Summarize(ReceiptDto? receipt) =>

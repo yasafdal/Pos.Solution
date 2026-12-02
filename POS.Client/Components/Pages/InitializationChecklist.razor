@@ -19,26 +19,24 @@
 <PageTitle>POS Terminal Setup &amp; Initialization</PageTitle>
 
 <div class="init-page-container">
-    <div class="init-card shadow-lg">
-        <!-- Header -->
+    <div class="init-card">
         <header class="init-header">
             <div class="init-icon-badge">
                 <i class="bi bi-shield-check"></i>
             </div>
             <div>
-                <h3 class="init-title">POS Terminal Provisioning</h3>
-                <p class="init-subtitle">Hardware verification, local-first database setup, and master catalog synchronization</p>
+                <h3 class="init-title">Terminal provisioning</h3>
+                <p class="init-subtitle">Hardware verification, local SQLite database setup, and master catalog synchronization</p>
             </div>
         </header>
 
-        <!-- Progress Overview -->
         <div class="init-progress-bar-wrap">
-            <div class="d-flex justify-content-between align-items-center mb-1">
-                <span class="small fw-semibold text-secondary">Initialization Progress</span>
-                <span class="small fw-bold text-primary">@ProgressPercentage%</span>
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="small fw-medium text-secondary">Initialization progress</span>
+                <span class="small fw-semibold text-primary font-monospace">@ProgressPercentage%</span>
             </div>
-            <div class="progress" style="height: 8px;">
-                <div class="progress-bar progress-bar-striped progress-bar-animated bg-primary"
+            <div class="progress init-progress-track">
+                <div class="progress-bar bg-primary @(isInitializing ? "progress-bar-striped progress-bar-animated" : "")"
                      role="progressbar"
                      style="width: @ProgressPercentage%;"
                      aria-valuenow="@ProgressPercentage"
@@ -47,15 +45,6 @@
             </div>
         </div>
 
-        @if (!string.IsNullOrEmpty(overallError))
-        {
-            <div class="alert alert-danger d-flex align-items-center gap-2 small mb-3 py-2 px-3 rounded-3" role="alert">
-                <i class="bi bi-exclamation-triangle-fill fs-5"></i>
-                <div class="flex-grow-1">@overallError</div>
-            </div>
-        }
-
-        <!-- Checklist Steps Table -->
         <div class="checklist-table-wrap">
             <ul class="checklist-items">
                 @foreach (var step in Steps)
@@ -80,7 +69,7 @@
                             }
                         </div>
                         <div class="step-content">
-                            <div class="d-flex justify-content-between align-items-baseline">
+                            <div class="d-flex justify-content-between align-items-baseline gap-2">
                                 <span class="step-title">@step.Title</span>
                                 <span class="step-status-badge @step.Status.ToString().ToLowerInvariant()">@step.StatusText</span>
                             </div>
@@ -97,51 +86,50 @@
             </ul>
         </div>
 
-        <!-- Action Footer -->
-        <footer class="init-footer d-flex justify-content-between align-items-center pt-3 border-top">
+        <footer class="init-footer d-flex flex-wrap justify-content-between align-items-center gap-2 pt-3 border-top" style="border-color: var(--pos-border-color) !important;">
             <div class="text-secondary small">
                 @if (IsAllCompleted)
                 {
-                    <span class="text-success fw-bold"><i class="bi bi-check-all me-1"></i>All provisioning checks passed. POS is ready for operation.</span>
+                    <span class="text-success fw-medium"><i class="bi bi-check-all me-1"></i>All provisioning checks passed. Terminal is ready.</span>
                 }
                 else if (isInitializing)
                 {
-                    <span>Running provisioning step @(currentStepIndex + 1) of @Steps.Count...</span>
+                    <span>Running provisioning step @(currentStepIndex + 1) of @Steps.Count…</span>
                 }
                 else
                 {
-                    <span>Click Start Initialization to begin device provisioning.</span>
+                    <span>Select Start initialization to begin device provisioning.</span>
                 }
             </div>
 
             <div class="d-flex gap-2">
                 @if (!IsAllCompleted)
                 {
-                    <button type="button" class="btn btn-primary px-4 py-2 fw-bold rounded-3 shadow-sm"
+                    <button type="button" class="btn btn-primary"
                             disabled="@isInitializing"
                             @onclick="RunInitializationAsync">
                         @if (isInitializing)
                         {
-                            <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
-                            <span>Initializing...</span>
+                            <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                            <span>Initializing…</span>
                         }
                         else if (hasFailures)
                         {
-                            <i class="bi bi-arrow-clockwise me-1"></i>
-                            <span>Retry Failed Steps</span>
+                            <i class="bi bi-arrow-clockwise"></i>
+                            <span>Retry failed steps</span>
                         }
                         else
                         {
-                            <i class="bi bi-play-circle-fill me-1"></i>
-                            <span>Start Initialization</span>
+                            <i class="bi bi-play-fill"></i>
+                            <span>Start initialization</span>
                         }
                     </button>
                 }
                 else
                 {
-                    <button type="button" class="btn btn-success px-4 py-2 fw-bold rounded-3 shadow-sm"
+                    <button type="button" class="btn btn-success"
                             @onclick="ProceedToPos">
-                        <i class="bi bi-box-arrow-in-right me-1"></i>
+                        <i class="bi bi-box-arrow-in-right"></i>
                         <span>Proceed to POS</span>
                     </button>
                 }
@@ -473,11 +461,13 @@
                 step7.DetailMessage = ex.Message;
                 throw;
             }
+            Toast.Success("Terminal initialization complete. Ready for online and offline sales.", "Provisioning complete");
             StateHasChanged();
         }
         catch (Exception ex)
         {
-            overallError = "Initialization interrupted: " + ex.Message;
+            overallError = ex.Message;
+            Toast.ErrorFromException(ex, "Terminal initialization was interrupted. Review the failed step and retry.", "Initialization failed");
         }
         finally
         {

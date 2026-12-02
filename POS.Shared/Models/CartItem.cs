@@ -11,7 +11,7 @@ namespace POS.Shared.Models
         public string? ProductShortCode { get; set; }
         public decimal BasePrice { get; set; }
         public List<ModifierOptionDto> SelectedModifiers { get; set; } = new();
-        public decimal UnitPrice => IsComplimentary ? 0m : (BasePrice + (SelectedModifiers?.Sum(m => m.Price) ?? 0m));
+        public decimal UnitPrice => IsComplimentary ? 0m : (BasePrice + (SelectedModifiers?.Sum(m => m.Subtotal) ?? 0m));
         public decimal Price 
         { 
             get => UnitPrice; 

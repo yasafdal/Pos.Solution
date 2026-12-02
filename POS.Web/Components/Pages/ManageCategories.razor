@@ -4,204 +4,174 @@
 @using POS.Shared.Interfaces
 @inject ICategoryService CategoryService
 
-<PageTitle>Categories - POS</PageTitle>
+<PageTitle>Categories — AGRES</PageTitle>
 
-
-<div class="w-100 py-2">
-    <!-- Header Toolbar -->
-    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-3 mb-3">
+<div>
+    <div class="agres-page-header">
         <div>
-            <h2 class="fw-bolder mb-1 text-dark" style="letter-spacing: -0.5px;">Categories</h2>
-            <span class="text-secondary" style="font-size: 0.95rem;">Manage your product classifications</span>
+            <h1 class="agres-page-title">Categories</h1>
+            <p class="agres-page-subtitle">Manage product classifications and POS display order</p>
         </div>
-        
-        <div class="d-flex gap-2">
-            <!-- Manage Display Order Button -->
-            <button type="button" class="btn btn-outline-secondary rounded px-3 py-2 fw-semibold shadow-sm text-nowrap" @onclick="OpenReorderModal">
-                <i class="bi bi-arrow-down-up me-1"></i> Manage Display Order
+        <div class="agres-page-actions">
+            <button type="button" class="btn btn-outline-secondary text-nowrap" @onclick="OpenReorderModal">
+                <i class="bi bi-arrow-down-up me-1"></i>Display Order
             </button>
-            <!-- Add Category Button -->
-            <button class="btn btn-primary rounded px-4 py-2 fw-bold shadow-sm text-nowrap" @onclick="OpenAddModal">
-                Add New Category
+            <button type="button" class="btn btn-primary text-nowrap" @onclick="OpenAddModal">
+                <i class="bi bi-plus-lg me-1"></i>Add Category
             </button>
         </div>
     </div>
 
-    <!-- Search Input (Right Aligned) -->
-    <div class="d-flex justify-content-end mb-3">
-        <div class="position-relative" style="width: 260px;">
-            <i class="bi bi-search position-absolute text-muted" style="left: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; font-size: 0.85rem;"></i>
-            <input type="search" class="form-control form-control-sm rounded ps-4 bg-white shadow-none border"
-                   placeholder="Search categories..."
+    <div class="agres-toolbar justify-content-end">
+        <div class="agres-search-box">
+            <i class="bi bi-search agres-search-icon"></i>
+            <input type="search" class="form-control form-control-sm"
+                   placeholder="Search categories"
                    @bind="nameFilter"
                    @bind:event="oninput" />
         </div>
     </div>
 
-    <!-- Main Grid -->
     <div class="w-100">
         @if (categories == null)
         {
-            <div class="text-center py-5 text-muted">
+            <div class="agres-loading-state">
                 <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
                 Loading categories...
             </div>
         }
+        else if (FilteredCategories == null || !FilteredCategories.Any())
+        {
+            <div class="agres-empty-state">
+                <i class="bi bi-tags"></i>
+                <h5>No categories found</h5>
+                <p class="mb-3">@(string.IsNullOrWhiteSpace(nameFilter) ? "Create a category to organize your product catalog." : $"No categories match \"{nameFilter}\".")</p>
+                <button type="button" class="btn btn-primary btn-sm" @onclick="OpenAddModal">Add Category</button>
+            </div>
+        }
         else
         {
-            <div class="commercial-grid table-responsive w-100">
-                <QuickGrid Items="@FilteredCategories" Pagination="@pagination" Theme="commercial">
+            <div class="agres-table-card">
+                <div class="commercial-grid table-responsive w-100">
+                    <QuickGrid Items="@FilteredCategories" Pagination="@pagination" Theme="commercial">
+                        <TemplateColumn Context="category" Title="Color">
+                            <span class="category-color-swatch" style="--category-color: @CategoryColor.Normalize(category.ColorHex)" aria-hidden="true"></span>
+                            <span class="agres-mono small" style="color: var(--agres-text-secondary);">@CategoryColor.Normalize(category.ColorHex)</span>
+                        </TemplateColumn>
 
-                    <TemplateColumn Context="category" Title="Color">
-                        <span class="category-color-swatch" style="--category-color: @CategoryColor.Normalize(category.ColorHex)" aria-hidden="true"></span>
-                        <span>@CategoryColor.Normalize(category.ColorHex)</span>
-                    </TemplateColumn>
+                        <TemplateColumn Context="category" Title="Order" SortBy="@(GridSort<CategoryDto>.ByAscending(c => c.DisplayOrder))" Sortable="true" Align="Align.Center">
+                            <span class="agres-mono" style="color: var(--agres-text-secondary);">@category.DisplayOrder</span>
+                        </TemplateColumn>
 
-                    <!-- Display Order Column -->
-                    <PropertyColumn Property="@(c => c.DisplayOrder)" Title="Order" Sortable="true" Align="Align.Center" />
+                        <TemplateColumn Context="category" Title="Category Name" SortBy="@(GridSort<CategoryDto>.ByAscending(c => c.Name))" Sortable="true">
+                            <span class="fw-medium">@category.Name</span>
+                        </TemplateColumn>
 
-                    <!-- Name Column -->
-                    <PropertyColumn Property="@(c => c.Name)" Title="Category Name" Sortable="true" />
+                        <TemplateColumn Context="category" Title="Description" Sortable="false">
+                            @if (!string.IsNullOrWhiteSpace(category.Description))
+                            {
+                                <span style="color: var(--agres-text-secondary);">@category.Description</span>
+                            }
+                            else
+                            {
+                                <span style="color: var(--agres-text-muted);">—</span>
+                            }
+                        </TemplateColumn>
 
-                    <TemplateColumn Context="category" Title="Description" Sortable="false">
-                        @if (!string.IsNullOrWhiteSpace(category.Description))
-                        {
-                            <span>@category.Description</span>
-                        }
-                        else
-                        {
-                            <span class="text-muted fst-italic" style="font-size: 0.85rem;">None</span>
-                        }
-                    </TemplateColumn>
+                        <TemplateColumn Context="category" Title="Products" SortBy="@(GridSort<CategoryDto>.ByAscending(c => c.ProductCount))" Sortable="true" Align="Align.Center">
+                            <span class="quantity-badge">@category.ProductCount</span>
+                        </TemplateColumn>
 
-                    <TemplateColumn Context="category" Title="Products Quantity" SortBy="@(GridSort<CategoryDto>.ByAscending(c => c.ProductCount))" Sortable="true" Align="Align.Center">
-                        <span class="text-dark fw-medium">
-                            @category.ProductCount
-                        </span>
-                    </TemplateColumn>
+                        <TemplateColumn Context="category" Title="Status" Align="Align.Center">
+                            @if (category.IsActive)
+                            {
+                                <span class="status-badge active">Active</span>
+                            }
+                            else
+                            {
+                                <span class="status-badge inactive">Inactive</span>
+                            }
+                        </TemplateColumn>
 
-                    <TemplateColumn Context="category" Title="Status" Align="Align.Center">
-                        @if (category.IsActive)
-                        {
-                            <span class="status-badge active">
-                                Active
-                            </span>
-                        }
-                        else
-                        {
-                            <span class="status-badge inactive">
-                                Inactive
-                            </span>
-                        }
-                    </TemplateColumn>
-
-                    <TemplateColumn Context="category" Title="Actions" Align="Align.Right">
-                        <HeaderTemplate>
-                            <div class="actions-header-wrap">
-                                <span class="actions-header-text">Actions</span>
-                            </div>
-                        </HeaderTemplate>
-                        <ChildContent>
-                            <div class="actions-cell-wrap d-flex justify-content-end gap-2">
-                                <a class="btn btn-sm btn-primary text-white" href="/manage-products/@category.CategoryId" title="View Products" aria-label="View Products">
-                                    <i class="bi bi-plus-lg"></i>
-                                </a>
-                                <button type="button" class="btn btn-sm btn-warning text-dark" @onclick="() => OpenEditModal(category)" title="Edit Category" aria-label="Edit Category">
-                                    <i class="bi bi-pencil"></i>
-                                </button>
-                                <button type="button" class="btn btn-sm btn-danger text-white" @onclick="() => DeleteCategory(category.CategoryId)" title="Delete Category" aria-label="Delete Category">
-                                    <i class="bi bi-trash"></i>
-                                </button>
-                            </div>
-                        </ChildContent>
-                    </TemplateColumn>
-                </QuickGrid>
-            </div>
-
-            <!-- Bootstrap Pagination Bar -->
-            <div class="d-flex flex-column flex-sm-row justify-content-between align-items-center pt-3 mt-1 border-top gap-3">
-                <div class="text-secondary small fw-medium">
-                    @GetShowingRangeText()
+                        <TemplateColumn Context="category" Title="Actions" Align="Align.Right">
+                            <HeaderTemplate>
+                                <div class="actions-header-wrap">
+                                    <span class="actions-header-text">Actions</span>
+                                </div>
+                            </HeaderTemplate>
+                            <ChildContent>
+                                <div class="actions-cell-wrap">
+                                    <a class="btn btn-sm btn-outline-secondary" href="/manage-products/@category.CategoryId" title="View Products" aria-label="View Products">
+                                        <i class="bi bi-box-seam"></i>
+                                    </a>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => OpenEditModal(category)" title="Edit Category" aria-label="Edit Category">
+                                        <i class="bi bi-pencil"></i>
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-danger" @onclick="() => DeleteCategory(category.CategoryId)" title="Delete Category" aria-label="Delete Category">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </div>
+                            </ChildContent>
+                        </TemplateColumn>
+                    </QuickGrid>
                 </div>
 
-                <nav aria-label="Categories table pagination">
-                    <ul class="pagination mb-0">
-                        <li class="page-item @(pagination.CurrentPageIndex == 0 ? "disabled" : "")">
-                            <button type="button" class="page-link" @onclick="() => GoToPage(pagination.CurrentPageIndex - 1)" disabled="@(pagination.CurrentPageIndex == 0)" aria-label="Previous">
-                                Previous
-                            </button>
-                        </li>
-
-                        @for (int i = 0; i < TotalPages; i++)
-                        {
-                            var pageIndex = i;
-                            var isActive = pagination.CurrentPageIndex == pageIndex;
-                            <li class="page-item @(isActive ? "active" : "")" aria-current="@(isActive ? "page" : null)">
-                                <button type="button" class="page-link" @onclick="() => GoToPage(pageIndex)">
-                                    @(pageIndex + 1)
-                                </button>
-                            </li>
-                        }
-
-                        <li class="page-item @(pagination.CurrentPageIndex >= TotalPages - 1 ? "disabled" : "")">
-                            <button type="button" class="page-link" @onclick="() => GoToPage(pagination.CurrentPageIndex + 1)" disabled="@(pagination.CurrentPageIndex >= TotalPages - 1)" aria-label="Next">
-                                Next
-                            </button>
-                        </li>
-                    </ul>
-                </nav>
+                <GridPagination CurrentPageIndex="@pagination.CurrentPageIndex"
+                                TotalItems="@(FilteredCategories?.Count() ?? 0)"
+                                ItemsPerPage="@pagination.ItemsPerPage"
+                                ItemLabel="categories"
+                                AriaLabel="Categories table pagination"
+                                OnPageChanged="GoToPage" />
             </div>
         }
     </div>
 </div>
 
-<!-- Modal Dialog with Blazor EditForm and Validation -->
 @if (isModalOpen)
 {
-    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(15, 23, 42, 0.5); backdrop-filter: blur(3px);" role="dialog" aria-modal="true">
+    <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true">
         <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-            <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
+            <div class="modal-content">
                 <EditForm Model="@currentCategory" OnValidSubmit="SaveCategory">
                     <DataAnnotationsValidator />
 
-                    <!-- Modal Header -->
-                    <div class="modal-header border-bottom px-4 py-3 d-flex justify-content-between align-items-center">
+                    <div class="modal-header">
                         <div>
-                            <h5 class="fw-bold text-dark mb-0">@(isEditing ? "Edit Category" : "New Category")</h5>
-                            <small class="text-secondary" style="font-size: 0.85rem;">
-                                @(isEditing ? "Update category information" : "Enter the details to add a new category")
-                            </small>
+                            <h5 class="modal-title mb-0">@(isEditing ? "Edit Category" : "New Category")</h5>
+                            <div class="small" style="color: var(--agres-text-muted);">
+                                @(isEditing ? "Update category details" : "Add a product category")
+                            </div>
                         </div>
                         <button type="button" class="btn-close shadow-none" @onclick="CloseModal" aria-label="Close"></button>
                     </div>
 
-                    <!-- Modal Body -->
-                    <div class="modal-body px-4 py-3">
+                    <div class="modal-body">
+                        <ValidationSummary class="text-danger small mb-3" />
                         <div class="row g-3">
                             <div class="col-12">
-                                <label class="form-label text-dark fw-semibold small mb-1">Category Name <span class="text-danger">*</span></label>
-                                <InputText @bind-Value="currentCategory.Name" class="form-control rounded-3" placeholder="e.g. Beverages" />
+                                <label class="form-label">Category Name <span class="text-danger">*</span></label>
+                                <InputText @bind-Value="currentCategory.Name" class="form-control" placeholder="Beverages" />
                             </div>
 
                             <div class="col-12">
-                                <label for="category-color" class="form-label fw-semibold">Category color</label>
+                                <label for="category-color" class="form-label">Category Color</label>
                                 <div class="d-flex align-items-center flex-wrap gap-3">
                                     <input id="category-color" type="color" class="form-control form-control-color category-color-picker" @bind="currentCategory.ColorHex" />
-                                    <span class="category-color-preview" style="--category-color: @CategoryColor.Normalize(currentCategory.ColorHex)">@currentCategory.Name</span>
-                                    <span>@currentCategory.ColorHex</span>
+                                    <span class="category-color-preview" style="--category-color: @CategoryColor.Normalize(currentCategory.ColorHex)">@(string.IsNullOrWhiteSpace(currentCategory.Name) ? "Preview" : currentCategory.Name)</span>
+                                    <span class="agres-mono small" style="color: var(--agres-text-secondary);">@currentCategory.ColorHex</span>
                                 </div>
-                                <div class="form-text">Used on category buttons and product accents in the POS.</div>
+                                <div class="form-text">Used on category buttons and product indicators in POS.Client</div>
                                 <ValidationMessage For="@(() => currentCategory.ColorHex)" />
                             </div>
 
                             <div class="col-12">
-                                <label class="form-label text-dark fw-semibold small mb-1">Description</label>
-                                <InputTextArea @bind-Value="currentCategory.Description" class="form-control rounded-3" rows="3" placeholder="Optional details..." />
+                                <label class="form-label">Description</label>
+                                <InputTextArea @bind-Value="currentCategory.Description" class="form-control" rows="3" placeholder="Optional details" />
                             </div>
 
                             <div class="col-12">
-                                <div class="p-3 bg-light rounded-3 border d-flex align-items-center justify-content-between">
-                                    <label class="form-check-label fw-semibold text-dark mb-0" for="activeSwitch">Active in POS</label>
+                                <div class="p-3 bg-light rounded border d-flex align-items-center justify-content-between">
+                                    <label class="form-check-label fw-medium mb-0" for="activeSwitch">Active in POS</label>
                                     <div class="form-check form-switch mb-0">
                                         <InputCheckbox @bind-Value="currentCategory.IsActive" class="form-check-input" id="activeSwitch" />
                                     </div>
@@ -210,12 +180,9 @@
                         </div>
                     </div>
 
-                    <!-- Modal Footer -->
-                    <div class="modal-footer border-top bg-light px-4 py-3 d-flex justify-content-end align-items-center gap-2">
-                        <button type="button" class="btn btn-outline-secondary rounded px-4 fw-medium" @onclick="CloseModal">
-                            Cancel
-                        </button>
-                        <button type="submit" class="btn @(isEditing ? "btn-warning text-dark" : "btn-primary") rounded px-4 fw-bold shadow-sm" disabled="@isSaving">
+                    <div class="modal-footer d-flex justify-content-end align-items-center gap-2">
+                        <button type="button" class="btn btn-outline-secondary" @onclick="CloseModal">Cancel</button>
+                        <button type="submit" class="btn btn-primary" disabled="@isSaving">
                             @if (isSaving)
                             {
                                 <span class="spinner-border spinner-border-sm me-1" role="status"></span>
@@ -229,65 +196,58 @@
     </div>
 }
 
-<!-- Reorder Categories Modal Dialog -->
 @if (isReorderModalOpen)
 {
-    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(15, 23, 42, 0.5); backdrop-filter: blur(3px);" role="dialog" aria-modal="true">
+    <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true">
         <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
-            <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
-                <div class="modal-header border-bottom px-4 py-3 d-flex justify-content-between align-items-center">
+            <div class="modal-content">
+                <div class="modal-header">
                     <div>
-                        <h5 class="fw-bold text-dark mb-0">Manage Category Display Order</h5>
-                        <small class="text-secondary" style="font-size: 0.85rem;">
-                            Drag items or use the up/down arrows to change the display sequence in the POS.
-                        </small>
+                        <h5 class="modal-title mb-0">Category Display Order</h5>
+                        <div class="small" style="color: var(--agres-text-muted);">Drag rows or use arrows to set the POS category bar sequence</div>
                     </div>
                     <button type="button" class="btn-close shadow-none" @onclick="CloseReorderModal" aria-label="Close"></button>
                 </div>
 
-                <div class="modal-body px-4 py-3">
+                <div class="modal-body">
                     @if (reorderList == null || !reorderList.Any())
                     {
-                        <div class="text-center py-4 text-muted">No categories available to reorder.</div>
+                        <div class="text-center py-4 small" style="color: var(--agres-text-muted);">No categories available to reorder.</div>
                     }
                     else
                     {
-                        <div class="list-group list-group-flush gap-2">
+                        <div class="d-flex flex-column gap-2">
                             @for (int i = 0; i < reorderList.Count; i++)
                             {
                                 var index = i;
                                 var cat = reorderList[index];
-                                <div class="list-group-item d-flex align-items-center justify-content-between p-2 rounded-3 border bg-white @(draggedCategoryIndex == index ? "border-primary opacity-50" : "")"
+                                <div class="d-flex align-items-center justify-content-between p-2 rounded border bg-white @(draggedCategoryIndex == index ? "border-primary opacity-50" : "")"
                                      draggable="true"
                                      @ondragstart="() => OnCategoryDragStart(index)"
                                      @ondragover:preventDefault
                                      @ondrop="() => OnCategoryDrop(index)"
                                      style="cursor: grab;">
-                                    <div class="d-flex align-items-center gap-3">
-                                        <i class="bi bi-grip-vertical text-secondary fs-5" title="Drag to reorder"></i>
-                                        <span class="badge bg-secondary text-white rounded-pill px-2 py-1" style="min-width: 28px;">
-                                            @(index + 1)
-                                        </span>
-                                        <span class="category-color-swatch" style="--category-color: @CategoryColor.Normalize(cat.ColorHex); width: 18px; height: 18px; border-radius: 4px; display: inline-block;" aria-hidden="true"></span>
-                                        <div>
-                                            <span class="fw-semibold text-dark">@cat.Name</span>
-                                            @if (!cat.IsActive)
-                                            {
-                                                <span class="badge bg-secondary-subtle text-secondary border ms-2" style="font-size: 0.72rem;">Inactive</span>
-                                            }
-                                        </div>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <i class="bi bi-grip-vertical" style="color: var(--agres-text-muted);" title="Drag to reorder"></i>
+                                        <span class="quantity-badge">@(index + 1)</span>
+                                        <span class="category-color-swatch m-0" style="--category-color: @CategoryColor.Normalize(cat.ColorHex);" aria-hidden="true"></span>
+                                        <span class="fw-medium">@cat.Name</span>
+                                        @if (!cat.IsActive)
+                                        {
+                                            <span class="status-badge inactive">Inactive</span>
+                                        }
                                     </div>
                                     <div class="d-flex align-items-center gap-1">
-                                        <button type="button" class="btn btn-sm btn-light border px-2 py-1"
+                                        <button type="button" class="btn btn-sm btn-outline-secondary"
                                                 disabled="@(index == 0)"
                                                 @onclick="() => MoveCategoryUp(index)"
-                                                title="Move Up">
+                                                title="Move Up" aria-label="Move Up">
                                             <i class="bi bi-chevron-up"></i>
                                         </button>
-                                        <button type="button" class="btn btn-sm btn-light border px-2 py-1"
+                                        <button type="button" class="btn btn-sm btn-outline-secondary"
                                                 disabled="@(index == reorderList.Count - 1)"
                                                 @onclick="() => MoveCategoryDown(index)"
-                                                title="Move Down">
+                                                title="Move Down" aria-label="Move Down">
                                             <i class="bi bi-chevron-down"></i>
                                         </button>
                                     </div>
@@ -297,15 +257,11 @@
                     }
                 </div>
 
-                <div class="modal-footer border-top bg-light px-4 py-3 d-flex justify-content-between align-items-center">
-                    <span class="small text-muted">
-                        <i class="bi bi-info-circle me-1"></i> Order updates will synchronize to the POS New Sales category bar.
-                    </span>
+                <div class="modal-footer d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <span class="small" style="color: var(--agres-text-muted);">Order updates sync to the POS New Sale category bar</span>
                     <div class="d-flex gap-2">
-                        <button type="button" class="btn btn-outline-secondary rounded px-4 fw-medium" @onclick="CloseReorderModal">
-                            Cancel
-                        </button>
-                        <button type="button" class="btn btn-primary rounded px-4 fw-bold shadow-sm" @onclick="SaveReorderedCategories" disabled="@isSavingReorder">
+                        <button type="button" class="btn btn-outline-secondary" @onclick="CloseReorderModal">Cancel</button>
+                        <button type="button" class="btn btn-primary" @onclick="SaveReorderedCategories" disabled="@isSavingReorder">
                             @if (isSavingReorder)
                             {
                                 <span class="spinner-border spinner-border-sm me-1" role="status"></span>
@@ -474,7 +430,7 @@
             CloseReorderModal();
             await Swal.FireAsync(new SweetAlertOptions
             {
-                Title = "Order Saved!",
+                Title = "Order Saved",
                 Text = "Category display order updated successfully.",
                 Icon = SweetAlertIcon.Success,
                 ConfirmButtonText = "OK",
@@ -587,12 +543,12 @@
         var result = await Swal.FireAsync(new SweetAlertOptions
         {
             Title = "Are you sure?",
-            Text = "You are about to delete this category. This cannot be undone!",
+            Text = "You are about to delete this category. This cannot be undone.",
             Icon = SweetAlertIcon.Warning,
             ShowCancelButton = true,
             ConfirmButtonColor = "#d33",
             CancelButtonColor = "#64748b",
-            ConfirmButtonText = "Yes, delete it!",
+            ConfirmButtonText = "Delete category",
             CancelButtonText = "Cancel"
         });
 
@@ -605,7 +561,7 @@
 
                 await Swal.FireAsync(new SweetAlertOptions
                 {
-                    Title = "Deleted!",
+                    Title = "Deleted",
                     Text = "The category has been removed.",
                     Icon = SweetAlertIcon.Success,
                     ConfirmButtonText = "OK",

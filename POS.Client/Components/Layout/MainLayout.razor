@@ -11,6 +11,7 @@
 @inject POS.Client.Services.IReferenceDataSyncService ReferenceDataSync
 @inject POS.Client.Services.IClientLicenseService LicenseService
 @inject POS.Client.Services.CartService Cart
+@inject POS.Client.Services.PosThemeService ThemeService
 @inject POS.Shared.Interfaces.IHeldSaleService HeldSaleService
 @using Microsoft.EntityFrameworkCore
 @implements IDisposable
@@ -18,91 +19,65 @@
 <div class="page @(IsNewSalePage ? "page-new-sale" : "") @(ShowWorkspaceBottomNav ? "has-bottom-nav" : "")">
     @if (Session.IsAuthenticated && !IsNewSalePage)
     {
-        <header class="app-header-bar d-flex justify-content-between align-items-center px-4">
-            <div class="d-flex align-items-center gap-3">
-                <button type="button" class="hamburger-btn d-flex align-items-center justify-content-center" @onclick="ToggleNavMenu" aria-label="Toggle navigation" title="Toggle Menu">
-                    <i class="bi bi-list fs-4"></i>
+        <header class="app-header-bar d-flex justify-content-between align-items-center px-3 px-md-4">
+            <div class="d-flex align-items-center gap-2 min-w-0">
+                <button type="button" class="hamburger-btn" @onclick="ToggleNavMenu" aria-label="Toggle navigation" title="Menu">
+                    <i class="bi bi-list"></i>
                 </button>
-                <span class="terminal-identity">@Session.Terminal!.BranchCode • @Session.Terminal.TerminalName</span>
+                <span class="pos-terminal-code">@Session.Terminal!.BranchCode • @Session.Terminal.TerminalName</span>
             </div>
 
-            <!-- Compact Sync Status Widget -->
-            <div class="sync-status-widget d-flex align-items-center gap-2">
-                @if (_connectivityState == TerminalConnectivityState.OnlineAndHealthy)
-                {
-                    <span class="badge bg-success bg-opacity-25 text-success border border-success border-opacity-50 d-inline-flex align-items-center gap-1 py-1 px-2" title="Central API reachable">
-                        <i class="bi bi-wifi"></i> <span class="d-none d-sm-inline">Online</span>
-                    </span>
-                }
-                else
-                {
-                    <span class="badge bg-warning bg-opacity-25 text-warning border border-warning border-opacity-50 d-inline-flex align-items-center gap-1 py-1 px-2" title="Offline mode active">
-                        <i class="bi bi-wifi-off"></i> <span class="d-none d-sm-inline">Offline</span>
-                    </span>
-                }
-
-                @if (_pendingCount > 0 || _uploadingCount > 0)
-                {
-                    <span class="badge bg-primary text-white d-inline-flex align-items-center gap-1 py-1 px-2" title="@(_pendingCount + _uploadingCount) transaction(s) pending sync">
-                        <i class="bi bi-arrow-repeat @(_uploadingCount > 0 ? "spinner-border spinner-border-sm" : "")"></i> @(_pendingCount + _uploadingCount) pending
-                    </span>
-                }
-                else if (_failedCount > 0)
-                {
-                    <span class="badge bg-danger text-white d-inline-flex align-items-center gap-1 py-1 px-2" title="@(_lastFailedError ?? $"{_failedCount} sync failure(s)")">
-                        <i class="bi bi-exclamation-octagon"></i> @_failedCount failed
-                    </span>
-                }
-                else
-                {
-                    <span class="badge bg-secondary bg-opacity-25 text-secondary border d-inline-flex align-items-center gap-1 py-1 px-2" title="@(_lastSyncTime.HasValue ? $"All transactions synchronized • Last sync: {POS.Shared.Services.BusinessDayClock.FormatManila(_lastSyncTime.Value, "hh:mm tt")}" : "All transactions synchronized")">
-                        <i class="bi bi-check2-all text-success"></i> <span class="d-none d-sm-inline">Synced</span>
-                    </span>
-                }
-            </div>
-
-            <div class="d-flex align-items-center gap-2">
-                <button type="button" class="header-action-btn header-btn-switch" @onclick="SwitchCashier">
-                    <i class="bi bi-arrow-left-right me-1"></i>Switch Cashier
+            <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                <PosSyncStatusPill ConnectivityState="_connectivityState"
+                                   PendingCount="_pendingCount"
+                                   UploadingCount="_uploadingCount"
+                                   FailedCount="_failedCount"
+                                   LastFailedError="_lastFailedError"
+                                   LastSyncTime="_lastSyncTime" />
+                <PosThemeSelector Compact="true" />
+                <button type="button" class="header-action-btn" @onclick="SwitchCashier">
+                    <i class="bi bi-arrow-left-right"></i>
+                    <span class="d-none d-sm-inline">Switch cashier</span>
                 </button>
                 <button type="button" class="header-action-btn header-btn-logout" @onclick="RequestLogout">
-                    <i class="bi bi-box-arrow-right me-1"></i>Logout
+                    <i class="bi bi-box-arrow-right"></i>
+                    <span class="d-none d-sm-inline">Sign out</span>
                 </button>
             </div>
         </header>
 
         @if (_connectivityState != TerminalConnectivityState.OnlineAndHealthy)
         {
-            <div class="alert alert-warning rounded-0 m-0 py-2 px-4 d-flex justify-content-between align-items-center shadow-sm" role="alert">
-                <div class="d-flex align-items-center gap-2 small fw-medium">
-                    <i class="bi bi-exclamation-triangle-fill text-warning fs-5"></i>
-                    <span>Offline Mode — Cash sales are saved locally and will synchronize when the server is available. (@_pendingCount pending)</span>
+            <div class="layout-notice-bar layout-notice-warning px-3 px-md-4" role="alert">
+                <div class="d-flex align-items-center gap-2 small">
+                    <i class="bi bi-wifi-off"></i>
+                    <span>Offline mode — cash sales save locally and sync automatically when online (@_pendingCount pending)</span>
                 </div>
-                <span class="badge bg-secondary">Offline Ready</span>
+                <span class="badge bg-secondary">Local SQLite</span>
             </div>
         }
 
         @if (_licenseEvaluation != null && !_licenseEvaluation.IsValidForNewSales && _licenseEvaluation.BlockReasonCode != "LICENSE_MISSING")
         {
-            <div class="alert alert-danger rounded-0 m-0 py-2 px-4 d-flex justify-content-between align-items-center shadow-sm" role="alert">
-                <div class="d-flex align-items-center gap-2 small fw-semibold">
-                    <i class="bi bi-shield-exclamation fs-5"></i>
-                    <span>License Status (@_licenseEvaluation.EffectiveStatus): @_licenseEvaluation.BlockMessage</span>
+            <div class="layout-notice-bar layout-notice-danger px-3 px-md-4" role="alert">
+                <div class="d-flex align-items-center gap-2 small">
+                    <i class="bi bi-shield-exclamation"></i>
+                    <span>License (@_licenseEvaluation.EffectiveStatus): @_licenseEvaluation.BlockMessage</span>
                 </div>
-                <button type="button" class="btn btn-sm btn-light fw-bold py-0 px-2" @onclick='() => NavigateWorkspace("/license-info")'>
-                    License Details
+                <button type="button" class="btn btn-sm btn-outline-secondary" @onclick='() => NavigateWorkspace("/license-info")'>
+                    License details
                 </button>
             </div>
         }
         else if (_licenseEvaluation != null && !string.IsNullOrWhiteSpace(_licenseEvaluation.WarningMessage))
         {
-            <div class="alert alert-warning rounded-0 m-0 py-1 px-4 d-flex justify-content-between align-items-center shadow-sm" role="alert">
-                <div class="d-flex align-items-center gap-2 small fw-medium">
-                    <i class="bi bi-shield-lock-fill text-warning"></i>
+            <div class="layout-notice-bar layout-notice-warning px-3 px-md-4" role="alert">
+                <div class="d-flex align-items-center gap-2 small">
+                    <i class="bi bi-shield-lock"></i>
                     <span>@_licenseEvaluation.WarningMessage</span>
                 </div>
-                <button type="button" class="btn btn-sm btn-outline-dark fw-semibold py-0 px-2" @onclick='() => NavigateWorkspace("/license-info")'>
-                    License Info
+                <button type="button" class="btn btn-sm btn-outline-secondary" @onclick='() => NavigateWorkspace("/license-info")'>
+                    License info
                 </button>
             </div>
         }
@@ -112,13 +87,13 @@
         @if (Session.IsAuthenticated && isNavVisible)
         {
             <div class="nav-backdrop" @onclick="ToggleNavMenu"></div>
-            <div class="sidebar shadow-lg">
+            <div class="sidebar">
                 <div><NavMenu OnClose="CloseNavMenu" /></div>
             </div>
         }
 
         <main class="content-area @(IsNewSalePage ? "content-area-new-sale" : "")">
-            <article class="content @(IsNewSalePage ? "content-new-sale" : "px-4 py-3")">
+            <article class="content @(IsNewSalePage ? "content-new-sale" : "workspace-content")">
                 <CascadingValue Value="this">
                     @if (ShowWorkspaceBottomNav)
                     {
@@ -139,27 +114,27 @@
 
     @if (ShowWorkspaceBottomNav)
     {
-        <nav class="cashier-bottom-nav" aria-label="Cashier Workspace Navigation">
+        <nav class="cashier-bottom-nav" aria-label="Cashier workspace navigation">
             <button type="button"
                     class="workspace-nav-btn @(IsDashboardActive ? "active" : "")"
                     @onclick='() => NavigateWorkspace("/")'
-                    title="Operational Dashboard">
-                <i class="bi bi-grid-fill workspace-nav-icon"></i>
+                    title="Operational dashboard">
+                <i class="bi bi-grid workspace-nav-icon"></i>
                 <span class="workspace-nav-label">Dashboard</span>
             </button>
 
             <button type="button"
-                    class="workspace-nav-btn workspace-nav-btn-primary @(IsNewSalePage ? "active" : "")"
+                    class="workspace-nav-btn @(IsNewSalePage ? "active" : "")"
                     @onclick='() => NavigateWorkspace("/new-sale")'
-                    title="New Sale Register">
+                    title="New sale register">
                 <div class="workspace-nav-icon-wrap">
-                    <i class="bi bi-cart-fill workspace-nav-icon"></i>
+                    <i class="bi bi-cart workspace-nav-icon"></i>
                     @if (Cart.TotalItems > 0)
                     {
                         <span class="workspace-nav-badge badge-primary">@CartItem.FormatQuantity(Cart.TotalItems)</span>
                     }
                 </div>
-                <span class="workspace-nav-label">New Sale</span>
+                <span class="workspace-nav-label">New sale</span>
             </button>
 
             @if (Session.CanViewTransactionHistory)
@@ -167,7 +142,7 @@
                 <button type="button"
                         class="workspace-nav-btn @(IsTransactionsActive ? "active" : "")"
                         @onclick='() => NavigateWorkspace("/transactions")'
-                        title="Transaction History">
+                        title="Transaction history">
                     <i class="bi bi-receipt workspace-nav-icon"></i>
                     <span class="workspace-nav-label">Transactions</span>
                 </button>
@@ -176,21 +151,21 @@
             <button type="button"
                     class="workspace-nav-btn @(IsHeldSalesActive ? "active" : "")"
                     @onclick='() => NavigateWorkspace("/held-sales")'
-                    title="Held / Parked Sales">
+                    title="Held sales">
                 <div class="workspace-nav-icon-wrap">
-                    <i class="bi bi-pause-circle-fill workspace-nav-icon"></i>
+                    <i class="bi bi-pause-circle workspace-nav-icon"></i>
                     @if (_heldCount > 0)
                     {
                         <span class="workspace-nav-badge badge-warning">@_heldCount</span>
                     }
                 </div>
-                <span class="workspace-nav-label">Held Sales</span>
+                <span class="workspace-nav-label">Held sales</span>
             </button>
 
             <button type="button"
                     class="workspace-nav-btn @(IsCashierActive ? "active" : "")"
                     @onclick='() => NavigateWorkspace("/cash-drawer")'
-                    title="Cashier Session, Paid-In/Paid-Out & Blind Closing">
+                    title="Cashier session and blind closing">
                 <i class="bi bi-cash-stack workspace-nav-icon"></i>
                 <span class="workspace-nav-label">Cashier</span>
             </button>
@@ -198,8 +173,8 @@
             <button type="button"
                     class="workspace-nav-btn @(IsReadingsActive ? "active" : "")"
                     @onclick='() => NavigateWorkspace("/z-reading")'
-                    title="X-Reading & Z-Reading Reports">
-                <i class="bi bi-file-earmark-bar-graph-fill workspace-nav-icon"></i>
+                    title="X-reading and Z-reading reports">
+                <i class="bi bi-file-earmark-bar-graph workspace-nav-icon"></i>
                 <span class="workspace-nav-label">Readings</span>
             </button>
         </nav>
@@ -221,11 +196,11 @@
                         <i class="bi @(isSwitch ? "bi-arrow-left-right" : "bi-box-arrow-right")"></i>
                     </div>
                     <div class="pos-confirm-heading">
-                        <h5 id="session-exit-modal-title" class="pos-confirm-title">@(isSwitch ? "Switch Cashier?" : "Logout?")</h5>
+                        <h5 id="session-exit-modal-title" class="pos-confirm-title">@(isSwitch ? "Switch cashier" : "Sign out")</h5>
                         @if (!string.IsNullOrWhiteSpace(Session.Username))
                         {
                             <span class="pos-confirm-user-pill">
-                                <i class="bi bi-person-circle me-1"></i>@Session.Username
+                                <i class="bi bi-person me-1"></i>@Session.Username
                             </span>
                         }
                     </div>
@@ -242,26 +217,26 @@
                     <p class="pos-confirm-message">
                         @if (isSwitch)
                         {
-                            <span>Are you sure you want to switch cashier? This ends your login session on this terminal, but does <strong>not</strong> close your cash drawer shift. If your shift is still open, you must log back in and complete Close Cashier before another cashier can sign in.</span>
+                            <span>This ends your login session on this terminal without closing your cash drawer shift. If your shift remains open, you must sign back in and complete Close Cashier before another cashier can take over.</span>
                         }
                         else
                         {
-                            <span>Are you sure you want to log out? Your login session will end, while your open cash drawer shift and sales records remain assigned to you until you complete Close Cashier.</span>
+                            <span>Your login session will end while your open cash drawer shift and sales records stay assigned to you until you complete Close Cashier.</span>
                         }
                     </p>
 
                     @if (hasUnheldCart)
                     {
-                        <div class="mt-3 p-3 rounded-3 small" style="background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.4); color: #fde68a;">
-                            <div class="fw-bold mb-1">
-                                <i class="bi bi-cart-exclamation-fill me-1"></i>
-                                Active Unheld Cart (@CartItem.FormatQuantity(Cart.TotalItems) item(s) — ₱@Cart.TotalAmount.ToString("N2"))
+                        <div class="pos-unheld-cart-warning mt-3">
+                            <div class="fw-semibold mb-1">
+                                <i class="bi bi-cart-dash me-1"></i>
+                                Active unheld cart (@CartItem.FormatQuantity(Cart.TotalItems) item(s) — <span class="pos-tabular">₱@Cart.TotalAmount.ToString("N2")</span>)
                             </div>
-                            <div class="mb-2" style="color: #fef3c7;">
-                                Hold this sale to preserve the customer's order, or explicitly confirm discarding it before signing out.
+                            <div class="mb-2 text-secondary">
+                                Hold this sale to preserve the customer order, or confirm discarding it before signing out.
                             </div>
-                            <label class="d-flex align-items-center gap-2 mb-0" style="cursor: pointer; color: #f8fafc;">
-                                <input type="checkbox" @bind="_confirmDiscardCart" disabled="@_isExitingSession" />
+                            <label class="d-flex align-items-center gap-2 mb-0" style="cursor: pointer;">
+                                <input type="checkbox" class="form-check-input m-0" @bind="_confirmDiscardCart" disabled="@_isExitingSession" />
                                 <span>Discard unheld cart items and continue</span>
                             </label>
                         </div>
@@ -270,14 +245,14 @@
                     @if (!string.IsNullOrWhiteSpace(_sessionExitError))
                     {
                         <div class="pos-confirm-error" role="alert">
-                            <i class="bi bi-exclamation-triangle-fill me-2"></i>@_sessionExitError
+                            <i class="bi bi-exclamation-triangle me-2"></i>@_sessionExitError
                         </div>
                     }
                 </div>
 
                 <div class="pos-confirm-footer flex-wrap">
                     <button type="button"
-                            class="pos-confirm-btn pos-confirm-btn-cancel"
+                            class="btn btn-outline-secondary"
                             @onclick="CancelSessionExit"
                             disabled="@_isExitingSession">
                         Cancel
@@ -285,26 +260,26 @@
                     @if (hasUnheldCart)
                     {
                         <button type="button"
-                                class="pos-confirm-btn btn btn-info text-dark fw-bold border-0"
+                                class="btn btn-primary"
                                 @onclick="HoldCartAndExitSessionAsync"
                                 disabled="@_isExitingSession">
-                            <i class="bi bi-pause-circle-fill me-1"></i>
-                            <span>@(isSwitch ? "Hold Sale & Switch" : "Hold Sale & Logout")</span>
+                            <i class="bi bi-pause-circle"></i>
+                            <span>@(isSwitch ? "Hold sale & switch" : "Hold sale & sign out")</span>
                         </button>
                     }
                     <button type="button"
-                            class="pos-confirm-btn pos-confirm-btn-primary"
+                            class="btn @(hasUnheldCart ? "btn-danger" : "btn-primary")"
                             @onclick="ConfirmSessionExitAsync"
                             disabled="@(_isExitingSession || !canProceedWithoutHolding)">
                         @if (_isExitingSession)
                         {
-                            <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
-                            <span>@(isSwitch ? "Switching..." : "Logging out...")</span>
+                            <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                            <span>@(isSwitch ? "Switching..." : "Signing out...")</span>
                         }
                         else
                         {
-                            <i class="bi @(isSwitch ? "bi-arrow-left-right" : "bi-box-arrow-right") me-2"></i>
-                            <span>@(hasUnheldCart ? (isSwitch ? "Discard & Switch" : "Discard & Logout") : (isSwitch ? "Switch Cashier" : "Logout"))</span>
+                            <i class="bi @(isSwitch ? "bi-arrow-left-right" : "bi-box-arrow-right")"></i>
+                            <span>@(hasUnheldCart ? (isSwitch ? "Discard & switch" : "Discard & sign out") : (isSwitch ? "Switch cashier" : "Sign out"))</span>
                         }
                     </button>
                 </div>
@@ -322,6 +297,7 @@
     private string? _sessionExitError = null;
     private TerminalConnectivityState _connectivityState = TerminalConnectivityState.OnlineAndHealthy;
     private TerminalConnectivityState _previousConnectivityState = TerminalConnectivityState.Unknown;
+    private bool _hasNotifiedOffline = false;
     private int _pendingCount = 0;
     private int _uploadingCount = 0;
     private int _failedCount = 0;
@@ -332,6 +308,10 @@
 
     public TerminalConnectivityState ConnectivityState => _connectivityState;
     public int PendingCount => _pendingCount;
+    public int UploadingCount => _uploadingCount;
+    public int FailedCount => _failedCount;
+    public string? LastFailedError => _lastFailedError;
+    public DateTime? LastSyncTime => _lastSyncTime;
 
     private int _heldCount = 0;
 
@@ -375,6 +355,12 @@
 
     private void OnSessionStateChanged() => _ = InvokeAsync(StateHasChanged);
 
+    private void OnThemeChanged() => _ = InvokeAsync(async () =>
+    {
+        await ThemeService.SyncToDomAsync(Js);
+        StateHasChanged();
+    });
+
     private void OnReferenceSyncCompleted() => _ = InvokeAsync(async () =>
     {
         await Session.RefreshCachedMenuDisplayModeAsync();
@@ -416,6 +402,7 @@
         Navigation.LocationChanged += OnLocationChanged;
         Cart.OnChange += OnCartStateChanged;
         Session.OnChange += OnSessionStateChanged;
+        ThemeService.OnChange += OnThemeChanged;
         ReferenceDataSync.OnSyncCompleted += OnReferenceSyncCompleted;
         TransactionSyncService.OnSyncStateChanged += OnTransactionSyncStateChanged;
         try
@@ -429,6 +416,14 @@
 
         await CheckStatusAsync();
         _statusTimer = new System.Threading.Timer(async _ => await InvokeAsync(CheckStatusAsync), null, TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(15));
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await ThemeService.SyncToDomAsync(Js);
+        }
     }
 
     private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
@@ -448,7 +443,33 @@
             bool reconnected = _previousConnectivityState != TerminalConnectivityState.Unknown
                                && _previousConnectivityState != TerminalConnectivityState.OnlineAndHealthy
                                && _connectivityState == TerminalConnectivityState.OnlineAndHealthy;
+            bool becameOffline = _connectivityState != TerminalConnectivityState.OnlineAndHealthy
+                                 && !_hasNotifiedOffline;
             _previousConnectivityState = _connectivityState;
+
+            if (Session.IsAuthenticated)
+            {
+                if (becameOffline)
+                {
+                    _hasNotifiedOffline = true;
+                    Toast.Warning(
+                        "Internet or server connection unavailable. Sales save locally and sync automatically when online.",
+                        "Offline mode",
+                        dedupeKey: "connectivity-status");
+                }
+                else if (reconnected)
+                {
+                    _hasNotifiedOffline = false;
+                    Toast.Info(
+                        "Connection restored. Pending transactions will synchronize automatically.",
+                        "Back online",
+                        dedupeKey: "connectivity-status");
+                }
+                else if (_connectivityState == TerminalConnectivityState.OnlineAndHealthy)
+                {
+                    _hasNotifiedOffline = false;
+                }
+            }
 
             if (_connectivityState == TerminalConnectivityState.OnlineAndHealthy && Session.IsAuthenticated)
             {
@@ -529,6 +550,7 @@
         Navigation.LocationChanged -= OnLocationChanged;
         Cart.OnChange -= OnCartStateChanged;
         Session.OnChange -= OnSessionStateChanged;
+        ThemeService.OnChange -= OnThemeChanged;
         ReferenceDataSync.OnSyncCompleted -= OnReferenceSyncCompleted;
         TransactionSyncService.OnSyncStateChanged -= OnTransactionSyncStateChanged;
         _statusTimer?.Dispose();
@@ -709,7 +731,8 @@
                             ProductId = m.ProductId,
                             ProductName = m.ProductName,
                             ModifierName = m.Name,
-                            AdditionalPrice = m.Price
+                            AdditionalPrice = m.Price,
+                            Quantity = m.EffectiveQuantity
                         }).ToList() ?? new()
                     }).ToList()
                 };
@@ -718,18 +741,21 @@
                 if (held == null)
                 {
                     _sessionExitError = "Failed to hold the current sale. Please try again or cancel.";
+                    Toast.Error(_sessionExitError, "Hold sale failed");
                     return;
                 }
 
                 Cart.Clear();
                 await RefreshHeldCountAsync();
+                Toast.Success($"Sale held as {held.HoldReference}.", "Sale parked");
             }
 
             await PerformSignOutCoreAsync();
         }
         catch (Exception ex)
         {
-            _sessionExitError = $"Unable to hold sale and sign out: {ex.Message}";
+            _sessionExitError = "Unable to hold sale and sign out. Please try again.";
+            Toast.ErrorFromException(ex, _sessionExitError, "Sign out failed");
         }
         finally
         {
@@ -743,6 +769,7 @@
         if (Cart.Items.Count > 0 && !_confirmDiscardCart)
         {
             _sessionExitError = "Hold the active cart or check the confirmation box to discard unheld items before signing out.";
+            Toast.Warning(_sessionExitError, "Active cart");
             return;
         }
 
@@ -755,7 +782,8 @@
         }
         catch (Exception ex)
         {
-            _sessionExitError = $"Unable to sign out: {ex.Message}";
+            _sessionExitError = "Unable to sign out right now. Please try again.";
+            Toast.ErrorFromException(ex, _sessionExitError, "Sign out failed");
         }
         finally
         {

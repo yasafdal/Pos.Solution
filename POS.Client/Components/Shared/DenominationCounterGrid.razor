@@ -1,0 +1,107 @@
+@namespace POS.Client.Components.Shared
+@using System.Globalization
+@typeparam TRow where TRow : IDenominationCounterRow
+
+<div class="denom-grid">
+    <div class="denom-column">
+        <div class="denom-column-header">
+            <span class="denom-column-title">Bills (₱1,000 – ₱50)</span>
+            <span class="denom-column-meta">Quantity</span>
+        </div>
+        <div class="denom-rows">
+            @foreach (var row in Rows.Where(r => r.Type == "BILL"))
+            {
+                <div class="denom-row @(row.HasError ? "has-error" : "")">
+                    <span class="denom-label">@FormatLabel(row)</span>
+                    <div class="denom-stepper">
+                        <button type="button"
+                                class="denom-step-btn"
+                                disabled="@(Disabled || row.Quantity <= 0)"
+                                @onclick="() => OnStep.InvokeAsync((row, -1))"
+                                aria-label="Decrease @FormatLabel(row)">
+                            −
+                        </button>
+                        <input type="text"
+                               inputmode="numeric"
+                               class="denom-qty-input @(row.HasError ? "is-invalid" : "")"
+                               value="@row.RawQuantity"
+                               disabled="@Disabled"
+                               aria-label="@FormatLabel(row) quantity"
+                               @oninput="e => OnInput.InvokeAsync((row, e.Value?.ToString()))" />
+                        <button type="button"
+                                class="denom-step-btn"
+                                disabled="@Disabled"
+                                @onclick="() => OnStep.InvokeAsync((row, 1))"
+                                aria-label="Increase @FormatLabel(row)">
+                            +
+                        </button>
+                    </div>
+                </div>
+            }
+        </div>
+        @if (ShowTotalFooter)
+        {
+            <div class="denom-total-footer">
+                <span class="denom-total-label">Total counted cash</span>
+                <span class="denom-total-value">₱@TotalCountedCash.ToString("N2")</span>
+            </div>
+        }
+    </div>
+
+    <div class="denom-column">
+        <div class="denom-column-header">
+            <span class="denom-column-title">Coins (₱20 – ₱0.01)</span>
+            <span class="denom-column-meta">Quantity</span>
+        </div>
+        <div class="denom-rows">
+            @foreach (var row in Rows.Where(r => r.Type == "COIN"))
+            {
+                <div class="denom-row @(row.HasError ? "has-error" : "")">
+                    <span class="denom-label">@FormatLabel(row)</span>
+                    <div class="denom-stepper">
+                        <button type="button"
+                                class="denom-step-btn"
+                                disabled="@(Disabled || row.Quantity <= 0)"
+                                @onclick="() => OnStep.InvokeAsync((row, -1))"
+                                aria-label="Decrease @FormatLabel(row)">
+                            −
+                        </button>
+                        <input type="text"
+                               inputmode="numeric"
+                               class="denom-qty-input @(row.HasError ? "is-invalid" : "")"
+                               value="@row.RawQuantity"
+                               disabled="@Disabled"
+                               aria-label="@FormatLabel(row) quantity"
+                               @oninput="e => OnInput.InvokeAsync((row, e.Value?.ToString()))" />
+                        <button type="button"
+                                class="denom-step-btn"
+                                disabled="@Disabled"
+                                @onclick="() => OnStep.InvokeAsync((row, 1))"
+                                aria-label="Increase @FormatLabel(row)">
+                            +
+                        </button>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<TRow> Rows { get; set; } = Array.Empty<TRow>();
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public bool ShowTotalFooter { get; set; }
+    [Parameter] public decimal TotalCountedCash { get; set; }
+    [Parameter] public EventCallback<(TRow Row, int Delta)> OnStep { get; set; }
+    [Parameter] public EventCallback<(TRow Row, string? Value)> OnInput { get; set; }
+
+    private static string FormatLabel(TRow row)
+    {
+        if (!string.IsNullOrWhiteSpace(row.Label))
+            return row.Label;
+
+        return row.Denomination < 1m
+            ? $"₱{row.Denomination.ToString("0.00", CultureInfo.InvariantCulture)}"
+            : $"₱{row.Denomination.ToString("N0", CultureInfo.InvariantCulture)}";
+    }
+}

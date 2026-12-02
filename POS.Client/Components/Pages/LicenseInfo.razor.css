@@ -1,0 +1,36 @@
+.pos-license-page {
+    color: var(--pos-text-primary);
+    min-width: 0;
+}
+
+.license-kv-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.license-kv-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px 16px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--pos-border-subtle);
+}
+
+.license-kv-row dt {
+    font-size: 0.8125rem;
+    font-weight: 400;
+    color: var(--pos-text-secondary);
+    margin: 0;
+}
+
+.license-kv-row dd {
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--pos-text-primary);
+    margin: 0;
+    text-align: right;
+    word-break: break-all;
+}
