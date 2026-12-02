@@ -1,0 +1,333 @@
+@page "/close-day"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = "Admin,Manager")]
+@using POS.Shared.Constants
+@inject IBusinessDayService BusinessDays
+
+<PageTitle>Close Day — AGRES</PageTitle>
+
+<div>
+    <div class="agres-page-header">
+        <div>
+            <h1 class="agres-page-title">Close Day</h1>
+            <p class="agres-page-subtitle">Per-outlet business day review and closing. Terminals keep selling on the current business day while earlier days wait here.</p>
+        </div>
+        <div class="agres-page-actions">
+            <button type="button" class="btn btn-outline-secondary btn-sm text-nowrap" @onclick="ReloadAsync" disabled="@loading">
+                <i class="bi bi-arrow-clockwise me-1 @(loading ? "agres-spin" : "")"></i>Refresh
+            </button>
+        </div>
+    </div>
+
+    @if (error != null)
+    {
+        <div class="alert alert-danger py-2 px-3 small mb-3" role="alert">@error</div>
+    }
+    @if (notice != null)
+    {
+        <div class="alert alert-success py-2 px-3 small mb-3" role="status">@notice</div>
+    }
+
+    <div class="agres-table-card mb-4">
+        <div class="table-responsive">
+            <table class="table agres-table align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Outlet</th>
+                        <th>Business Date</th>
+                        <th>Status</th>
+                        <th>Closed</th>
+                        <th class="text-end">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (loading && days.Count == 0)
+                    {
+                        <tr><td colspan="5" class="text-center py-4 small">Loading business days…</td></tr>
+                    }
+                    else if (days.Count == 0)
+                    {
+                        <tr><td colspan="5" class="text-center py-4 small">No business days yet. They start when an active outlet has terminals.</td></tr>
+                    }
+                    @foreach (var d in days)
+                    {
+                        <tr class="@(d.BusinessDayId == selectedId ? "table-active" : "")">
+                            <td>@d.OutletName <span class="small text-muted">@d.BranchName</span></td>
+                            <td class="agres-mono">@d.BusinessDate.ToString("yyyy-MM-dd")</td>
+                            <td><span class="agres-status @StatusClass(d.Status)">@StatusLabel(d.Status)</span></td>
+                            <td class="small">
+                                @if (d.ClosedAtUtc.HasValue)
+                                {
+                                    <span>@Manila(d.ClosedAtUtc.Value) by @d.ClosedBy</span>
+                                }
+                            </td>
+                            <td class="text-end">
+                                <button type="button" class="btn btn-outline-primary btn-sm" @onclick="() => SelectAsync(d.BusinessDayId)" disabled="@loading">Review</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    @if (dashboard != null)
+    {
+        var day = dashboard.Day;
+        <h2 class="h5 mb-3">@day.OutletName — @day.BusinessDate.ToString("yyyy-MM-dd") <span class="agres-status @StatusClass(day.Status) ms-2">@StatusLabel(day.Status)</span></h2>
+        <p class="small text-muted">
+            Period @Manila(dashboard.PeriodStartUtc) – @Manila(dashboard.PeriodEndUtc) (Asia/Manila).
+            @if (day.ClosedAtUtc.HasValue) { <span>Closed @Manila(day.ClosedAtUtc.Value) by <strong>@day.ClosedBy</strong>.</span> }
+            @if (dashboard.TotalsProvisional) { <span class="text-warning">Totals include provisional figures from terminals without a Z-Reading.</span> }
+        </p>
+        @if (!string.IsNullOrWhiteSpace(day.CloseExceptionReason))
+        {
+            <div class="agres-notice mb-3"><div><strong>Exception reason:</strong> @day.CloseExceptionReason</div></div>
+        }
+
+        <div class="row g-3 mb-3">
+            <div class="col-xl-3 col-sm-6">
+                <div class="agres-kpi-card">
+                    <span class="agres-kpi-label">Gross sales</span>
+                    <div class="agres-kpi-value agres-kpi-sm">@CurrencyFormat.Peso(dashboard.GrossSales)</div>
+                    <span class="agres-kpi-meta">@dashboard.SaleCount.ToString("N0") sales</span>
+                </div>
+            </div>
+            <div class="col-xl-3 col-sm-6">
+                <div class="agres-kpi-card">
+                    <span class="agres-kpi-label">Discounts · Returns · Voids</span>
+                    <div class="agres-kpi-value agres-kpi-sm is-negative">@CurrencyFormat.Peso(dashboard.Discounts + dashboard.Returns + dashboard.Voids)</div>
+                    <span class="agres-kpi-meta">Disc @CurrencyFormat.Peso(dashboard.Discounts) · Ret (@dashboard.ReturnCount) @CurrencyFormat.Peso(dashboard.Returns) · Void (@dashboard.VoidCount) @CurrencyFormat.Peso(dashboard.Voids)</span>
+                </div>
+            </div>
+            <div class="col-xl-3 col-sm-6">
+                <div class="agres-kpi-card agres-kpi-accent">
+                    <span class="agres-kpi-label">Net sales</span>
+                    <div class="agres-kpi-value agres-kpi-sm is-positive">@CurrencyFormat.Peso(dashboard.NetSales)</div>
+                    <span class="agres-kpi-meta">Refunds paid out @CurrencyFormat.Peso(dashboard.Refunds)</span>
+                </div>
+            </div>
+            <div class="col-xl-3 col-sm-6">
+                <div class="agres-kpi-card">
+                    <span class="agres-kpi-label">Terminals · Z-Readings</span>
+                    <div class="agres-kpi-value agres-kpi-sm">@dashboard.ZReadingsCompleted / @dashboard.TerminalCount</div>
+                    <span class="agres-kpi-meta">@dashboard.ZReadingsMissing missing · @dashboard.OpenShiftCount open shift(s) · @dashboard.ActiveCashierSessionCount active session(s) · @dashboard.ReportedUnsyncedTotal unsynced</span>
+                </div>
+            </div>
+        </div>
+
+        @if (dashboard.Blockers.Count > 0)
+        {
+            <div class="alert alert-danger small" role="alert">
+                <strong>Cannot close yet:</strong>
+                <ul class="mb-0">@foreach (var b in dashboard.Blockers) { <li>@b</li> }</ul>
+            </div>
+        }
+        @if (dashboard.Warnings.Count > 0)
+        {
+            <div class="alert alert-warning small" role="alert">
+                <strong>Needs an exception reason to close:</strong>
+                <ul class="mb-0">@foreach (var w in dashboard.Warnings) { <li>@w</li> }</ul>
+            </div>
+        }
+
+        <div class="agres-table-card mb-4">
+            <div class="table-responsive">
+                <table class="table agres-table align-middle mb-0" style="min-width: 900px;">
+                    <thead>
+                        <tr>
+                            <th>Terminal</th>
+                            <th>Z-Reading</th>
+                            <th class="text-end">Gross</th>
+                            <th class="text-end">Net</th>
+                            <th class="text-center">Open shifts</th>
+                            <th class="text-center">Sessions</th>
+                            <th>Sync (terminal-reported)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var t in dashboard.Terminals)
+                        {
+                            <tr>
+                                <td>@t.TerminalCode <span class="small text-muted">@t.TerminalName</span> @if (!t.IsActive) { <span class="agres-status is-neutral">Inactive</span> }</td>
+                                <td class="small">
+                                    @if (t.HasZReading)
+                                    {
+                                        <span class="agres-status is-success">Z #@t.ZNumber</span> <span>@t.ZGeneratedBy</span>
+                                    }
+                                    else if (t.ZReadingRequired)
+                                    {
+                                        <span class="agres-status is-danger">Missing</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="agres-status is-neutral">Not required</span>
+                                    }
+                                </td>
+                                <td class="text-end agres-mono">@CurrencyFormat.Peso(t.GrossSales)@(t.FiguresProvisional && t.HasActivity ? "*" : "")</td>
+                                <td class="text-end agres-mono">@CurrencyFormat.Peso(t.NetSales)@(t.FiguresProvisional && t.HasActivity ? "*" : "")</td>
+                                <td class="text-center">@t.OpenShiftCount</td>
+                                <td class="text-center">@t.ActiveCashierSessions</td>
+                                <td class="small">
+                                    @if (t.SyncReportedAtUtc == null)
+                                    {
+                                        <span class="text-muted">No report</span>
+                                    }
+                                    else
+                                    {
+                                        <span>@t.ReportedUnsyncedCount unsynced (@t.ReportedFailedCount need attention)</span>
+                                        @if (t.ReportedOldestUnsyncedAtUtc.HasValue) { <span> · oldest @Manila(t.ReportedOldestUnsyncedAtUtc.Value)</span> }
+                                        <span class="@(t.SyncReportStale ? "text-warning" : "text-muted")"> · reported @Manila(t.SyncReportedAtUtc.Value)@(t.SyncReportStale ? " (stale)" : "")</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="row g-3 mb-4">
+            <div class="col-lg-6">
+                <div class="agres-table-card">
+                    <div class="table-responsive">
+                        <table class="table agres-table align-middle mb-0">
+                            <thead><tr><th>Payment method</th><th class="text-center">Count</th><th class="text-end">Collected</th><th class="text-end">Refunded</th><th class="text-end">Net</th></tr></thead>
+                            <tbody>
+                                @if (dashboard.Payments.Count == 0) { <tr><td colspan="5" class="text-center small py-3">No payments.</td></tr> }
+                                @foreach (var p in dashboard.Payments)
+                                {
+                                    <tr><td>@p.PaymentMethod</td><td class="text-center">@p.PaymentCount</td><td class="text-end agres-mono">@CurrencyFormat.Peso(p.Collections)</td><td class="text-end agres-mono">@CurrencyFormat.Peso(p.Refunds)</td><td class="text-end agres-mono">@CurrencyFormat.Peso(p.NetCollections)</td></tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="agres-table-card">
+                    <div class="table-responsive">
+                        <table class="table agres-table align-middle mb-0">
+                            <thead><tr><th>Cash discrepancy</th><th>Cashier</th><th class="text-end">Expected</th><th class="text-end">Counted</th><th class="text-end">Over/short</th></tr></thead>
+                            <tbody>
+                                @if (dashboard.CashDiscrepancies.Count == 0) { <tr><td colspan="5" class="text-center small py-3">No cash discrepancies.</td></tr> }
+                                @foreach (var c in dashboard.CashDiscrepancies)
+                                {
+                                    <tr><td>@c.TerminalCode #@c.ShiftId</td><td>@c.CashierId</td><td class="text-end agres-mono">@CurrencyFormat.Peso(c.ExpectedBalance)</td><td class="text-end agres-mono">@(c.ActualCountedBalance.HasValue ? CurrencyFormat.Peso(c.ActualCountedBalance.Value) : "—")</td><td class="text-end agres-mono">@CurrencyFormat.SignedPeso(c.Discrepancy)</td></tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        @if (day.Status == BusinessDayStatuses.PendingClose)
+        {
+            <div class="agres-filter-bar">
+                @if (dashboard.RequiresExceptionReason)
+                {
+                    <label class="form-label" for="close-reason">Exception reason (required, recorded in the audit log)</label>
+                    <textarea id="close-reason" class="form-control form-control-sm mb-2" rows="2" maxlength="1000" @bind="exceptionReason" @bind:event="oninput" disabled="@busy"></textarea>
+                }
+                <label class="d-flex gap-2 align-items-start small mb-2">
+                    <input type="checkbox" @bind="confirmed" disabled="@busy" />
+                    <span>I reviewed this business day. Closing it is permanent and is recorded with my name and the actual time.</span>
+                </label>
+                <button type="button" class="btn btn-primary btn-sm" @onclick="CloseAsync"
+                        disabled="@(busy || !confirmed || !dashboard.CanClose || (dashboard.RequiresExceptionReason && (exceptionReason?.Trim().Length ?? 0) < 10))">
+                    @(busy ? "Closing…" : "Close business day")
+                </button>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "id")] public long? QueryId { get; set; }
+
+    private List<BusinessDayDto> days = new();
+    private BusinessDayDashboardDto? dashboard;
+    private long? selectedId;
+    private bool loading, busy, confirmed;
+    private string? error, notice, exceptionReason;
+    private bool initialized;
+    private long? appliedQueryId;
+
+    // First load, and again whenever ?id= changes (e.g. the banner link while already on this page reuses the component).
+    protected override async Task OnParametersSetAsync()
+    {
+        if (initialized && QueryId == appliedQueryId) return;
+        bool first = !initialized;
+        initialized = true;
+        appliedQueryId = QueryId;
+        if (first) await ReloadAsync();
+        var target = QueryId ?? (first ? days.FirstOrDefault(d => d.Status == BusinessDayStatuses.PendingClose)?.BusinessDayId : null);
+        if (target.HasValue) await SelectAsync(target.Value);
+    }
+
+    private async Task ReloadAsync()
+    {
+        loading = true; error = null;
+        try
+        {
+            // Pending days first (oldest first), then the open and recently closed ones.
+            days = (await BusinessDays.GetBusinessDaysAsync())
+                .OrderBy(d => d.Status == BusinessDayStatuses.PendingClose ? 0 : d.Status == BusinessDayStatuses.Open ? 1 : 2)
+                .ThenBy(d => d.Status == BusinessDayStatuses.PendingClose ? d.BusinessDate.DayNumber : -d.BusinessDate.DayNumber)
+                .ThenBy(d => d.OutletName)
+                .ToList();
+            if (selectedId.HasValue) dashboard = await BusinessDays.GetDashboardAsync(selectedId.Value);
+        }
+        catch (Exception ex) { error = ex.Message; }
+        finally { loading = false; }
+    }
+
+    private async Task SelectAsync(long id)
+    {
+        loading = true; error = null; notice = null; confirmed = false; exceptionReason = null;
+        try
+        {
+            selectedId = id;
+            dashboard = await BusinessDays.GetDashboardAsync(id);
+        }
+        catch (Exception ex) { error = ex.Message; dashboard = null; }
+        finally { loading = false; }
+    }
+
+    private async Task CloseAsync()
+    {
+        if (dashboard == null || busy) return;
+        busy = true; error = null; notice = null;
+        try
+        {
+            var result = await BusinessDays.CloseAsync(dashboard.Day.BusinessDayId, exceptionReason);
+            notice = result.AlreadyClosed
+                ? $"{result.Day.OutletName} {result.Day.BusinessDate:yyyy-MM-dd} was already closed by {result.Day.ClosedBy}."
+                : $"{result.Day.OutletName} {result.Day.BusinessDate:yyyy-MM-dd} closed.";
+            confirmed = false; exceptionReason = null;
+            var keepNotice = notice;
+            await ReloadAsync();
+            notice = keepNotice;
+        }
+        catch (Exception ex) { error = ex.Message; }
+        finally { busy = false; }
+    }
+
+    private static string Manila(DateTime utc) => BusinessDayClock.ToManilaTime(DateTime.SpecifyKind(utc, DateTimeKind.Utc)).ToString("yyyy-MM-dd hh:mm tt");
+
+    private static string StatusLabel(string status) => status switch
+    {
+        BusinessDayStatuses.PendingClose => "Pending close",
+        BusinessDayStatuses.Open => "Open",
+        BusinessDayStatuses.Closed => "Closed",
+        _ => status
+    };
+
+    private static string StatusClass(string status) => status switch
+    {
+        BusinessDayStatuses.PendingClose => "is-warning",
+        BusinessDayStatuses.Open => "is-accent",
+        BusinessDayStatuses.Closed => "is-success",
+        _ => "is-neutral"
+    };
+}

@@ -55,6 +55,7 @@ internal static class Program
             NewPath(); GuardPath();
             await ZReadingLocalReadinessTests.RunAsync();
         });
+        await Run("Sync terminal token carries no cashier identity and never touches the shared client", TerminalSyncToken);
         await ApiAndSchemaTests.RunAll(Run);
         await MenuDisplayModeCacheTests.RunAll(Run);
         await OfflineEnhancementTests.RunAll(Run);
@@ -97,6 +98,34 @@ internal static class Program
     private static async Task<OfflineCheckoutResultDto> Checkout(PosSessionService session, OrderCreateDto? sale = null, string cashier = "cashier1")
     {
         using var db = new LocalPosDbContext(); return await new OfflineCheckoutService(db, session).ProcessOfflineCashSaleAsync(sale ?? Sale(), 30, cashier);
+    }
+    private sealed class CaptureHandler(HttpStatusCode status, string body) : HttpMessageHandler
+    {
+        public string? Path; public string? RequestBody;
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Path = request.RequestUri?.AbsolutePath; RequestBody = request.Content == null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
+            return new HttpResponseMessage(status) { Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json") };
+        }
+    }
+    // A queued sale by a logged-out cashier must upload with a terminal-only token (server accepts "Terminal" role for its terminal).
+    private static async Task TerminalSyncToken()
+    {
+        await Seed();
+        using (var db = new LocalPosDbContext()) { var cfg = await db.TerminalConfigs.SingleAsync(); cfg.DeviceUuid = "uuid-1"; await db.SaveChangesAsync(); }
+        var ok = new CaptureHandler(HttpStatusCode.OK, "{\"success\":true,\"token\":\"term-jwt\"}");
+        var http = new HttpClient(ok) { BaseAddress = new Uri("http://pos.test/") };
+        string? token = await DeviceActivationService.RequestTerminalSyncTokenAsync(http);
+        Check(token == "term-jwt", "Terminal sync token not returned.");
+        Check(ok.Path == "/api/terminals/session-token", "Wrong token endpoint.");
+        using (var body = JsonDocument.Parse(ok.RequestBody!))
+        {
+            var cashier = body.RootElement.EnumerateObject().FirstOrDefault(p => p.Name.Equals("cashierUsername", StringComparison.OrdinalIgnoreCase));
+            Check(cashier.Value.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null, "Sync token request must not carry a cashier.");
+        }
+        Check(http.DefaultRequestHeaders.Authorization == null, "Sync token must not overwrite the shared client's header.");
+        var denied = new HttpClient(new CaptureHandler(HttpStatusCode.Forbidden, "{}")) { BaseAddress = new Uri("http://pos.test/") };
+        Check(await DeviceActivationService.RequestTerminalSyncTokenAsync(denied) == null, "Rejected token request must fall back (null).");
     }
     private static async Task Reject(Func<Task> action)
     {

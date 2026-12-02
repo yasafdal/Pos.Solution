@@ -41,6 +41,7 @@ public class OfflineTransactionSyncRequest
     public decimal ZeroRatedSales { get; set; }
     public decimal VatAmount { get; set; }
     public decimal TotalAmount { get; set; }
+    public string? AdvanceOrderId { get; set; }
 
     public List<OfflineTransactionItemDto> Items { get; set; } = new();
     public List<OfflinePaymentDto> Payments { get; set; } = new();

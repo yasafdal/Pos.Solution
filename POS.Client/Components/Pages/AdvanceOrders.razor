@@ -1,0 +1,503 @@
+@page "/advance-orders"
+@inject PosSessionService Session
+@inject NavigationManager Navigation
+@inject AdvanceOrderService AdvanceOrderSvc
+@inject IOfflineCheckoutService OfflineCheckoutService
+@inject POS.Client.Workers.IOfflineBackgroundSyncService BackgroundSyncService
+@inject IPrinterService Printer
+@using Microsoft.EntityFrameworkCore
+@using POS.Shared.Constants
+@using POS.Shared.Services
+
+@if (!Session.IsAuthenticated)
+{
+    Navigation.NavigateTo("/login");
+}
+else
+{
+    <div class="container-fluid py-2">
+        <PosPageHeader Title="Advance orders">
+            <SubtitleContent>Downpayments, balance collection and release of made-to-order items</SubtitleContent>
+            <Actions>
+                <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="RefreshAsync" disabled="@busy">
+                    <i class="bi bi-arrow-repeat"></i> <span>Refresh</span>
+                </button>
+            </Actions>
+        </PosPageHeader>
+
+        @if (!string.IsNullOrWhiteSpace(notice))
+        {
+            <div class="alert alert-warning py-2">@notice</div>
+        }
+
+        <div class="d-flex flex-wrap gap-2 mb-3">
+            <input type="search" class="form-control" style="max-width: 320px" placeholder="Search order no., customer or phone"
+                   @bind="search" @bind:event="oninput" @bind:after="LoadAsync" aria-label="Search advance orders" />
+            @foreach (var f in new[] { "OPEN", "OUTSTANDING", "FULFILLED", "CANCELLED", "ALL" })
+            {
+                var filter = f;
+                <button type="button" class="btn btn-sm @(statusFilter == filter ? "btn-primary" : "btn-outline-secondary")" @onclick="() => statusFilter = filter">@filter</button>
+            }
+        </div>
+
+        <div class="card">
+            @if (orders == null)
+            {
+                <div class="p-4 text-center text-secondary"><span class="spinner-border spinner-border-sm"></span> Loading…</div>
+            }
+            else if (!Filtered.Any())
+            {
+                <div class="p-4 text-center text-secondary">No advance orders match.</div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Order no.</th>
+                                <th>Customer</th>
+                                <th>Pickup</th>
+                                <th class="text-end">Total</th>
+                                <th class="text-end">Paid</th>
+                                <th class="text-end">Balance</th>
+                                <th>Payment</th>
+                                <th>Fulfillment</th>
+                                <th>Sync</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var o in Filtered)
+                            {
+                                var order = o;
+                                <tr role="button" @onclick="() => OpenDetail(order)">
+                                    <td class="font-monospace">@o.ReferenceNumber</td>
+                                    <td>@o.CustomerName <div class="small text-secondary">@o.CustomerPhone</div></td>
+                                    <td>@(o.PickupDate?.ToString("MMM dd, yyyy") ?? "—")</td>
+                                    <td class="text-end">₱@o.TotalAmount.ToString("N2")</td>
+                                    <td class="text-end">₱@o.AmountPaid.ToString("N2")</td>
+                                    <td class="text-end fw-semibold">₱@o.Balance.ToString("N2")</td>
+                                    <td><span class="badge @PaymentBadge(o.PaymentStatus)">@o.PaymentStatus</span></td>
+                                    <td><span class="badge bg-secondary">@o.FulfillmentStatus</span></td>
+                                    <td><span class="small @(o.SyncStatus == "SYNCED" ? "text-success" : "text-warning")">@o.SyncStatus</span></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+
+    <PosModalShell IsOpen="@(selected != null)" Title="@($"Advance order {selected?.ReferenceNumber}")" Size="xl" CloseDisabled="@busy" OnClose="CloseDetail">
+        <ChildContent>
+            @if (selected != null)
+            {
+                var isOpen = FulfillmentStatuses.IsOpen(selected.FulfillmentStatus);
+                var cart = AdvanceOrderService.TryReadCart(selected.CartJson);
+                @if (!string.IsNullOrWhiteSpace(actionError))
+                {
+                    <div class="alert alert-danger py-2" role="alert">@actionError</div>
+                }
+                <div class="row g-3">
+                    <div class="col-lg-5">
+                        <dl class="row mb-2 small">
+                            <dt class="col-5">Customer</dt><dd class="col-7">@selected.CustomerName</dd>
+                            <dt class="col-5">Phone</dt><dd class="col-7">@(selected.CustomerPhone ?? "—")</dd>
+                            <dt class="col-5">Order date</dt><dd class="col-7">@selected.CreatedAt.ToString("MMM dd, yyyy HH:mm")</dd>
+                            <dt class="col-5">Pickup date</dt><dd class="col-7">@(selected.PickupDate?.ToString("MMM dd, yyyy") ?? "—")</dd>
+                            <dt class="col-5">Notes</dt><dd class="col-7">@(selected.Notes ?? "—")</dd>
+                            <dt class="col-5">Fulfillment</dt><dd class="col-7">@selected.FulfillmentStatus</dd>
+                            @if (selected.SaleInvoiceNumber != null)
+                            {
+                                <dt class="col-5">Sale invoice</dt><dd class="col-7 font-monospace">@selected.SaleInvoiceNumber</dd>
+                            }
+                            @if (selected.CancelReason != null)
+                            {
+                                <dt class="col-5">Cancel reason</dt><dd class="col-7">@selected.CancelReason</dd>
+                            }
+                        </dl>
+                        <h6>Items</h6>
+                        <ul class="list-unstyled small mb-3">
+                            @foreach (var item in cart?.Items ?? new())
+                            {
+                                <li>@item.Quantity.ToString("0.##") × @item.ProductName</li>
+                            }
+                        </ul>
+                        <div class="d-flex justify-content-between"><span>Total</span><strong>₱@selected.TotalAmount.ToString("N2")</strong></div>
+                        <div class="d-flex justify-content-between"><span>Paid</span><strong>₱@selected.AmountPaid.ToString("N2")</strong></div>
+                        <div class="d-flex justify-content-between fs-5"><span>Balance</span><strong class="text-warning">₱@selected.Balance.ToString("N2")</strong></div>
+                        <div class="mt-1"><span class="badge @PaymentBadge(selected.PaymentStatus)">@selected.PaymentStatus</span></div>
+                    </div>
+
+                    <div class="col-lg-7">
+                        @if (isOpen && selected.Balance > 0m)
+                        {
+                            <div class="border rounded p-3 mb-3">
+                                <h6>Collect payment</h6>
+                                <div class="row g-2">
+                                    <div class="col-sm-4">
+                                        <label class="form-label small" for="ao-amount">Amount</label>
+                                        <input id="ao-amount" type="number" step="0.01" min="0.01" class="form-control" @bind="collectAmount" @bind:event="oninput" />
+                                    </div>
+                                    <div class="col-sm-4">
+                                        <label class="form-label small" for="ao-method">Method</label>
+                                        <select id="ao-method" class="form-select" @bind="collectMethod">
+                                            @foreach (var pm in paymentMethods)
+                                            {
+                                                <option value="@pm.Code">@pm.Name</option>
+                                            }
+                                        </select>
+                                    </div>
+                                    <div class="col-sm-4">
+                                        @if (IsCash(collectMethod))
+                                        {
+                                            <label class="form-label small" for="ao-tendered">Cash tendered</label>
+                                            <input id="ao-tendered" type="number" step="0.01" min="0" class="form-control" @bind="collectTendered" @bind:event="oninput" />
+                                            <div class="small text-secondary">Change: ₱@Math.Max(0m, collectTendered - collectAmount).ToString("N2")</div>
+                                        }
+                                        else
+                                        {
+                                            <label class="form-label small" for="ao-ref">Reference</label>
+                                            <input id="ao-ref" type="text" class="form-control font-monospace" @bind="collectReference" @bind:event="oninput" />
+                                        }
+                                    </div>
+                                </div>
+                                <div class="d-flex flex-wrap gap-2 mt-3">
+                                    <button type="button" class="btn btn-primary" disabled="@busy" @onclick="CollectAsync">
+                                        <i class="bi bi-cash-coin"></i> Collect payment
+                                    </button>
+                                    <button type="button" class="btn btn-outline-secondary" disabled="@busy" @onclick="() => { collectAmount = selected.Balance; collectTendered = selected.Balance; }">Full balance</button>
+                                </div>
+                            </div>
+                        }
+
+                        @if (isOpen)
+                        {
+                            <div class="d-flex flex-wrap gap-2 mb-3">
+                                <button type="button" class="btn btn-success" disabled="@busy" @onclick="ReleaseAsync"
+                                        title="Collects any remaining balance (using the form above), then issues the one official sale">
+                                    <i class="bi bi-box-arrow-up-right"></i>
+                                    @(selected.Balance > 0m ? $"Collect ₱{selected.Balance:N2} & release" : "Release & issue invoice")
+                                </button>
+                                @if (selected.FulfillmentStatus != FulfillmentStatuses.Processing)
+                                {
+                                    <button type="button" class="btn btn-outline-secondary" disabled="@busy" @onclick="() => SetStatusAsync(FulfillmentStatuses.Processing)">Mark processing</button>
+                                }
+                                @if (selected.FulfillmentStatus != FulfillmentStatuses.ReadyForPickup)
+                                {
+                                    <button type="button" class="btn btn-outline-secondary" disabled="@busy" @onclick="() => SetStatusAsync(FulfillmentStatuses.ReadyForPickup)">Mark ready for pickup</button>
+                                }
+                            </div>
+                        }
+
+                        <h6>Payment history</h6>
+                        <div class="table-responsive">
+                            <table class="table table-sm align-middle">
+                                <thead><tr><th>Date</th><th>Type</th><th>Method</th><th class="text-end">Amount</th><th>Ref</th><th>Cashier</th><th>Sync</th><th></th></tr></thead>
+                                <tbody>
+                                    @foreach (var p in selected.Payments)
+                                    {
+                                        var payment = p;
+                                        bool isRefund = AdvanceOrderLedger.IsRefund(p.Kind);
+                                        decimal refundable = isRefund ? 0m : p.Amount - AdvanceOrderLedger.RefundedAgainst(selected.Payments, p.PaymentId);
+                                        <tr>
+                                            <td class="small">@p.PaidAt.ToString("MMM dd HH:mm")</td>
+                                            <td><span class="badge @(isRefund ? "bg-danger" : "bg-success")">@p.Kind</span></td>
+                                            <td>@p.PaymentMethod</td>
+                                            <td class="text-end">@(isRefund ? "−" : "")₱@p.Amount.ToString("N2")</td>
+                                            <td class="small font-monospace">@p.ReferenceNumber</td>
+                                            <td class="small">@p.CashierId@(p.ApprovedBy != null ? $" / {p.ApprovedBy}" : "")</td>
+                                            <td class="small @(p.SyncStatus == "SYNCED" ? "text-success" : p.SyncStatus == "CONFLICT" ? "text-danger" : "text-warning")">@p.SyncStatus</td>
+                                            <td>
+                                                @if (!isRefund && refundable > 0m && selected.FulfillmentStatus != FulfillmentStatuses.Fulfilled)
+                                                {
+                                                    <button type="button" class="btn btn-sm btn-outline-danger" disabled="@busy" @onclick="() => StartRefund(payment, refundable)">Refund</button>
+                                                }
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+
+                        @if (refundTarget != null || cancelMode)
+                        {
+                            <div class="border border-danger rounded p-3 mb-3">
+                                <h6>@(cancelMode ? "Cancel order (refunds all collected payments)" : $"Refund payment of ₱{refundTarget!.Amount:N2} ({refundTarget.PaymentMethod})")</h6>
+                                <div class="row g-2">
+                                    @if (!cancelMode)
+                                    {
+                                        <div class="col-sm-4">
+                                            <label class="form-label small" for="ao-refund-amount">Refund amount</label>
+                                            <input id="ao-refund-amount" type="number" step="0.01" min="0.01" class="form-control" @bind="refundAmount" />
+                                        </div>
+                                    }
+                                    <div class="col-sm-5">
+                                        <label class="form-label small" for="ao-reason">Reason</label>
+                                        <input id="ao-reason" type="text" class="form-control" @bind="supervisorReason" @bind:event="oninput" />
+                                    </div>
+                                    <div class="col-sm-3">
+                                        <label class="form-label small" for="ao-pin">Supervisor PIN</label>
+                                        <input id="ao-pin" type="password" inputmode="numeric" autocomplete="off" class="form-control" @bind="supervisorPin" @bind:event="oninput" />
+                                    </div>
+                                </div>
+                                <div class="d-flex gap-2 mt-3">
+                                    <button type="button" class="btn btn-danger" disabled="@busy" @onclick="ConfirmSupervisorActionAsync">Confirm</button>
+                                    <button type="button" class="btn btn-outline-secondary" disabled="@busy" @onclick="ResetSupervisorForm">Back</button>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+        </ChildContent>
+        <FooterContent>
+            @if (selected != null)
+            {
+                @if (FulfillmentStatuses.IsOpen(selected.FulfillmentStatus) && !cancelMode)
+                {
+                    <button type="button" class="btn btn-outline-danger me-auto" disabled="@busy" @onclick="() => { ResetSupervisorForm(); cancelMode = true; }">Cancel order</button>
+                }
+                <button type="button" class="btn btn-outline-secondary" disabled="@busy" @onclick="PrintAcknowledgementAsync"><i class="bi bi-printer"></i> Print acknowledgement</button>
+                <button type="button" class="btn btn-secondary" disabled="@busy" @onclick="CloseDetail">Close</button>
+            }
+        </FooterContent>
+    </PosModalShell>
+
+    @if (releasedReceipt != null)
+    {
+        <ReceiptPreview OfflineReceipt="@releasedReceipt" OnClose="() => releasedReceipt = null" />
+    }
+}
+
+@code {
+    private List<AdvanceOrderDto>? orders;
+    private AdvanceOrderDto? selected;
+    private List<POS.Client.Data.LocalPaymentMethod> paymentMethods = new();
+    private string? search;
+    private string statusFilter = "OPEN";
+    private string? notice;
+    private string? actionError;
+    private bool busy;
+
+    private decimal collectAmount;
+    private decimal collectTendered;
+    private string collectMethod = "CASH";
+    private string? collectReference;
+
+    private AdvanceOrderPaymentDto? refundTarget;
+    private decimal refundAmount;
+    private bool cancelMode;
+    private string? supervisorReason;
+    private string? supervisorPin;
+    private ReceiptDto? releasedReceipt;
+
+    private IEnumerable<AdvanceOrderDto> Filtered => (orders ?? new()).Where(o => statusFilter switch
+    {
+        "OPEN" => FulfillmentStatuses.IsOpen(o.FulfillmentStatus),
+        "OUTSTANDING" => FulfillmentStatuses.IsOpen(o.FulfillmentStatus) && o.Balance > 0m,
+        "FULFILLED" => o.FulfillmentStatus == FulfillmentStatuses.Fulfilled,
+        "CANCELLED" => o.FulfillmentStatus == FulfillmentStatuses.Cancelled,
+        _ => true
+    });
+
+    protected override async Task OnInitializedAsync()
+    {
+        using (var db = new POS.Client.Data.LocalPosDbContext())
+        {
+            db.InitializeDatabase();
+            paymentMethods = await db.PaymentMethods.AsNoTracking()
+                .Where(m => m.IsActive && m.Code != AdvanceOrderConstants.DepositPaymentMethod)
+                .OrderBy(m => m.DisplayOrder).ToListAsync();
+        }
+        if (paymentMethods.Count == 0) paymentMethods.Add(new() { Code = "CASH", Name = "Cash" });
+        await LoadAsync();
+        await RefreshAsync();
+    }
+
+    private async Task LoadAsync() => orders = await AdvanceOrderSvc.ListLocalAsync(search);
+
+    private async Task RefreshAsync()
+    {
+        busy = true;
+        try
+        {
+            notice = await AdvanceOrderSvc.RefreshFromServerAsync();
+            await LoadAsync();
+            if (selected != null) selected = await AdvanceOrderSvc.GetLocalAsync(selected.AdvanceOrderId);
+        }
+        finally { busy = false; }
+    }
+
+    private static bool IsCash(string? code) => string.Equals(code, "CASH", StringComparison.OrdinalIgnoreCase);
+
+    private static string PaymentBadge(string status) => status switch
+    {
+        PaymentStatuses.Paid => "bg-success",
+        PaymentStatuses.PartiallyPaid => "bg-warning text-dark",
+        PaymentStatuses.Refunded => "bg-danger",
+        _ => "bg-secondary"
+    };
+
+    private void OpenDetail(AdvanceOrderDto order)
+    {
+        selected = order;
+        actionError = null;
+        collectAmount = order.Balance;
+        collectTendered = order.Balance;
+        collectMethod = paymentMethods.FirstOrDefault(m => IsCash(m.Code))?.Code ?? paymentMethods[0].Code;
+        collectReference = null;
+        ResetSupervisorForm();
+    }
+
+    private void CloseDetail()
+    {
+        if (busy) return;
+        selected = null;
+        ResetSupervisorForm();
+    }
+
+    private void ResetSupervisorForm()
+    {
+        refundTarget = null;
+        cancelMode = false;
+        refundAmount = 0m;
+        supervisorReason = null;
+        supervisorPin = null;
+    }
+
+    private void StartRefund(AdvanceOrderPaymentDto payment, decimal refundable)
+    {
+        ResetSupervisorForm();
+        refundTarget = payment;
+        refundAmount = refundable;
+    }
+
+    private async Task<bool> RunAsync(Func<Task<AdvanceOrderService.Result>> action, string successMessage)
+    {
+        busy = true;
+        actionError = null;
+        try
+        {
+            var result = await action();
+            if (!result.Success)
+            {
+                actionError = result.Error;
+                return false;
+            }
+            selected = result.Order ?? await AdvanceOrderSvc.GetLocalAsync(selected!.AdvanceOrderId);
+            await LoadAsync();
+            Toast.Success(successMessage, "Advance order");
+            _ = BackgroundSyncService.TriggerManualSyncAsync();
+            return true;
+        }
+        finally { busy = false; }
+    }
+
+    private async Task<bool> CollectAsync()
+    {
+        if (selected == null) return false;
+        var pm = paymentMethods.FirstOrDefault(m => m.Code == collectMethod);
+        if (pm != null && pm.RequiresReference && !IsCash(pm.Code) && string.IsNullOrWhiteSpace(collectReference))
+        {
+            actionError = $"A reference number is required for {pm.Name}.";
+            return false;
+        }
+        bool ok = await RunAsync(() => AdvanceOrderSvc.CollectAsync(selected.AdvanceOrderId, collectAmount, collectMethod,
+            IsCash(collectMethod) ? collectTendered : collectAmount, collectReference), $"Collected ₱{collectAmount:N2}.");
+        if (ok && selected != null)
+        {
+            collectAmount = selected.Balance;
+            collectTendered = selected.Balance;
+            collectReference = null;
+        }
+        return ok;
+    }
+
+    private Task SetStatusAsync(string status) =>
+        RunAsync(() => AdvanceOrderSvc.SetStatusAsync(selected!.AdvanceOrderId, status), $"Order marked {status}.");
+
+    private async Task ConfirmSupervisorActionAsync()
+    {
+        if (selected == null) return;
+        if (refundTarget != null)
+        {
+            if (await RunAsync(() => AdvanceOrderSvc.RefundAsync(selected.AdvanceOrderId, refundTarget.PaymentId, refundAmount, supervisorReason ?? "", supervisorPin ?? ""),
+                    $"Refunded ₱{refundAmount:N2}."))
+                ResetSupervisorForm();
+            return;
+        }
+        if (!cancelMode) return;
+        // Refund every remaining collected amount first, then cancel; each step is its own ledger entry.
+        foreach (var p in selected.Payments.Where(p => !AdvanceOrderLedger.IsRefund(p.Kind)).ToList())
+        {
+            decimal refundable = p.Amount - AdvanceOrderLedger.RefundedAgainst(selected!.Payments, p.PaymentId);
+            if (refundable <= 0m) continue;
+            if (!await RunAsync(() => AdvanceOrderSvc.RefundAsync(selected!.AdvanceOrderId, p.PaymentId, refundable, supervisorReason ?? "", supervisorPin ?? ""),
+                    $"Refunded ₱{refundable:N2} ({p.PaymentMethod})."))
+                return;
+        }
+        if (await RunAsync(() => AdvanceOrderSvc.SetStatusAsync(selected!.AdvanceOrderId, FulfillmentStatuses.Cancelled, supervisorReason, supervisorPin), "Order cancelled."))
+            ResetSupervisorForm();
+    }
+
+    /// <summary>Collect-at-pickup: settle any balance first, then create the single sale settled by the deposits.</summary>
+    private async Task ReleaseAsync()
+    {
+        if (selected == null) return;
+        if (selected.Balance > 0m)
+        {
+            collectAmount = selected.Balance;
+            if (IsCash(collectMethod) && collectTendered < collectAmount)
+            {
+                actionError = $"Enter cash tendered of at least ₱{collectAmount:N2} to collect the balance.";
+                return;
+            }
+            if (!await CollectAsync() || selected == null || selected.Balance > 0m) return;
+        }
+
+        busy = true;
+        actionError = null;
+        try
+        {
+            POS.Client.Data.LocalCashDrawerShift? shift;
+            using (var db = new POS.Client.Data.LocalPosDbContext())
+            {
+                db.InitializeDatabase();
+                shift = await ShiftSession.GetLocalActiveOpenShiftAsync(db, Session.Terminal!.TerminalId, asNoTracking: true);
+            }
+            if (shift == null)
+            {
+                actionError = "Open a cash drawer shift before releasing an order.";
+                return;
+            }
+            var (sale, error) = AdvanceOrderSvc.BuildReleaseSale(selected, shift.ShiftId > 0 ? shift.ShiftId : null, shift.ClientShiftId);
+            if (sale == null)
+            {
+                actionError = error;
+                return;
+            }
+            var result = await OfflineCheckoutService.ProcessSaleAsync(sale, selected.AmountPaid, AdvanceOrderConstants.DepositPaymentMethod,
+                selected.ReferenceNumber, Session.Username!.Trim());
+            if (!result.Success)
+            {
+                actionError = result.ErrorMessage ?? "Release failed.";
+                return;
+            }
+            Toast.Success($"Released as invoice {result.InvoiceNumber}.", "Advance order");
+            _ = BackgroundSyncService.TriggerManualSyncAsync();
+            await LoadAsync();
+            selected = null;
+            releasedReceipt = result.Receipt;
+        }
+        finally { busy = false; }
+    }
+
+    private async Task PrintAcknowledgementAsync()
+    {
+        if (selected == null) return;
+        var result = await Printer.PrintTextAsync(AdvanceOrderService.FormatAcknowledgement(selected, Session.Terminal?.BranchName, selected.Payments.LastOrDefault()));
+        if (!result.Success) Toast.Error(string.IsNullOrWhiteSpace(result.Message) ? "Printing failed." : result.Message, "Printer");
+    }
+}

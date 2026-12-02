@@ -31,9 +31,11 @@
     <Compile Include="../POS.Client/Services/WeightModalSelectionState.cs" Link="WeightModalSelectionState.cs" />
     <Compile Include="../POS.Client/Services/ClientLicenseService.cs" Link="ClientLicenseService.cs" />
     <Compile Include="../POS.Client/Services/OfflineCheckoutService.cs" Link="OfflineCheckoutService.cs" />
+    <Compile Include="../POS.Client/Services/AdvanceOrderService.cs" Link="AdvanceOrderService.cs" />
     <Compile Include="../POS.Client/Services/OfflineRetryPolicy.cs" Link="OfflineRetryPolicy.cs" />
     <Compile Include="../POS.Client/Services/OfflineTransactionSyncService.cs" Link="OfflineTransactionSyncService.cs" />
     <Compile Include="../POS.Client/Services/OfflineSyncCoordinator.cs" Link="OfflineSyncCoordinator.cs" />
+    <Compile Include="../POS.Client/Services/OutboxSyncSummary.cs" Link="OutboxSyncSummary.cs" />
     <Compile Include="../POS.Client/Services/ShiftSession.cs" Link="ShiftSession.cs" />
     <Compile Include="../POS.Client/Services/PosConnectivityService.cs" Link="PosConnectivityService.cs" />
     <Compile Include="../POS.Client/Services/DeviceActivationService.cs" Link="DeviceActivationService.cs" />

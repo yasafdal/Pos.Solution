@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using POS.Api.Models;
 using POS.Shared.Interfaces;
 using POS.Shared.Models;
+using POS.Shared.Services;
 
 namespace POS.Api.Services;
 
@@ -20,11 +21,19 @@ public class SalesReportService(PosDbContext context) : ISalesReportService
             .Include(o => o.OrderItems)
             .Where(o => o.OrderStatus != "CANCELLED");
 
+        // DateFrom/DateTo are business dates picked in Asia/Manila. CreatedAt is Manila wall-clock time, so the range is
+        // [DateFrom 04:00, day after DateTo 04:00) - the whole DateTo day included, same cutoff as the DAILY grouping and Z-Reading.
         if (request.DateFrom.HasValue)
-            query = query.Where(o => o.CreatedAt >= request.DateFrom.Value);
+        {
+            var from = BusinessDayClock.GetPeriodLocal(ManilaDate(request.DateFrom.Value)).StartLocal;
+            query = query.Where(o => o.CreatedAt >= from);
+        }
 
         if (request.DateTo.HasValue)
-            query = query.Where(o => o.CreatedAt <= request.DateTo.Value);
+        {
+            var toExclusive = BusinessDayClock.GetPeriodLocal(ManilaDate(request.DateTo.Value)).EndLocal;
+            query = query.Where(o => o.CreatedAt < toExclusive);
+        }
 
         if (request.BranchId.HasValue)
             query = query.Where(o => o.BranchId == request.BranchId.Value);
@@ -245,13 +254,14 @@ public class SalesReportService(PosDbContext context) : ISalesReportService
             "WEEKLY" => paidOrders
                 .GroupBy(o =>
                 {
-                    var manila = POS.Shared.Services.BusinessDayClock.ToManilaTime(o.CreatedAt);
-                    return System.Globalization.ISOWeek.GetWeekOfYear(manila) + "-" + manila.Year;
+                    // ISO week-year, not calendar year: Dec 29-31 can be week 1 of the next year, Jan 1-3 week 53 of the previous.
+                    var businessDay = BusinessDayClock.GetBusinessDate(o.CreatedAt).ToDateTime(TimeOnly.MinValue);
+                    return $"{System.Globalization.ISOWeek.GetYear(businessDay):D4}-W{System.Globalization.ISOWeek.GetWeekOfYear(businessDay):D2}";
                 })
                 .Select(g => new SalesReportGroupItemDto
                 {
                     Key = g.Key,
-                    Label = "Week " + g.Key,
+                    Label = g.Key,
                     TransactionCount = g.Count(),
                     GrossSales = g.Sum(o => o.Subtotal),
                     TotalDiscounts = g.Sum(o => o.DiscountAmount),
@@ -261,7 +271,7 @@ public class SalesReportService(PosDbContext context) : ISalesReportService
                 }).OrderBy(x => x.Key).ToList(),
 
             "MONTHLY" => paidOrders
-                .GroupBy(o => POS.Shared.Services.BusinessDayClock.ToManilaTime(o.CreatedAt).ToString("yyyy-MM"))
+                .GroupBy(o => BusinessDayClock.GetBusinessDate(o.CreatedAt).ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture))
                 .Select(g => new SalesReportGroupItemDto
                 {
                     Key = g.Key,
@@ -275,7 +285,7 @@ public class SalesReportService(PosDbContext context) : ISalesReportService
                 }).OrderBy(x => x.Key).ToList(),
 
             "YEARLY" => paidOrders
-                .GroupBy(o => POS.Shared.Services.BusinessDayClock.ToManilaTime(o.CreatedAt).ToString("yyyy"))
+                .GroupBy(o => BusinessDayClock.GetBusinessDate(o.CreatedAt).ToString("yyyy", System.Globalization.CultureInfo.InvariantCulture))
                 .Select(g => new SalesReportGroupItemDto
                 {
                     Key = g.Key,
@@ -456,101 +466,86 @@ public class SalesReportService(PosDbContext context) : ISalesReportService
         return response;
     }
 
+    // A picked date (Unspecified) is already a Manila date; a UTC or server-local instant is converted to Manila first.
+    private static DateOnly ManilaDate(DateTime value) =>
+        DateOnly.FromDateTime(BusinessDayClock.ToManilaTime(value.Kind == DateTimeKind.Local ? value.ToUniversalTime() : value));
+
     public async Task<DashboardSalesSummaryDto> GetDashboardSummaryAsync(int? branchId = null, CancellationToken cancellationToken = default)
     {
-        var nowUtc = POS.Shared.Services.BusinessDayClock.UtcNow();
-        var currentBusinessDate = POS.Shared.Services.BusinessDayClock.GetBusinessDate(nowUtc);
-        var startOfToday = POS.Shared.Services.BusinessDayClock.GetPeriodUtc(currentBusinessDate).StartUtc;
-        var startOfMonth = POS.Shared.Services.BusinessDayClock.GetPeriodUtc(new DateOnly(currentBusinessDate.Year, currentBusinessDate.Month, 1)).StartUtc;
-        var startOfYear = POS.Shared.Services.BusinessDayClock.GetPeriodUtc(new DateOnly(currentBusinessDate.Year, 1, 1)).StartUtc;
+        // Orders.CreatedAt is Asia/Manila wall-clock time: bound it by Manila business days (04:00 cutoff, as in Z-Reading), never by UTC instants.
+        var today = BusinessDayClock.GetBusinessDate(BusinessDayClock.UtcNow());
+        var windowStart = BusinessDayClock.GetPeriodLocal(new DateOnly(today.Year - 4, 1, 1)).StartLocal;
+        var windowEnd = BusinessDayClock.GetPeriodLocal(today).EndLocal; // exclusive
 
-        var ordersQuery = context.Orders.AsNoTracking()
-            .Include(o => o.OrderItems)
+        var paidOrders = context.Orders.AsNoTracking()
             .Where(o => o.OrderStatus != "CANCELLED" && o.PaymentStatus == "PAID" && o.OrderStatus != "VOIDED");
-
         if (branchId.HasValue)
-            ordersQuery = ordersQuery.Where(o => o.BranchId == branchId.Value);
+            paidOrders = paidOrders.Where(o => o.BranchId == branchId.Value);
 
-        var orders = await ordersQuery.ToListAsync(cancellationToken);
+        // One SUM/COUNT per business day (at most ~1,830 rows). Every card and trend below is rolled up from this single result,
+        // so each period's amount and order count use identical bounds and the same snapshot.
+        var days = (await paidOrders
+                .Where(o => o.CreatedAt >= windowStart && o.CreatedAt < windowEnd)
+                .GroupBy(o => o.CreatedAt.AddHours(-BusinessDayClock.BusinessDayCutoffTimeOfDay.TotalHours).Date)
+                .Select(g => new { Day = g.Key, Count = g.Count(), Gross = g.Sum(o => o.Subtotal), Net = g.Sum(o => o.TotalAmount) })
+                .ToListAsync(cancellationToken))
+            .Select(d => new DayTotal(DateOnly.FromDateTime(d.Day), d.Count, d.Gross, d.Net))
+            .ToList();
 
-        var todayOrders = orders.Where(o => POS.Shared.Services.BusinessDayClock.NormalizeUtc(o.CreatedAt) >= startOfToday).ToList();
-        var monthOrders = orders.Where(o => POS.Shared.Services.BusinessDayClock.NormalizeUtc(o.CreatedAt) >= startOfMonth).ToList();
-        var yearOrders = orders.Where(o => POS.Shared.Services.BusinessDayClock.NormalizeUtc(o.CreatedAt) >= startOfYear).ToList();
+        var todayTotal = Total(days.Where(d => d.Date == today));
+        var monthTotal = Total(days.Where(d => d.Date.Year == today.Year && d.Date.Month == today.Month));
+        var yearTotal = Total(days.Where(d => d.Date.Year == today.Year));
 
         var productsCount = await context.Products.CountAsync(p => !p.IsDeleted && p.IsActive, cancellationToken);
         var categoriesCount = await context.Categories.CountAsync(c => !c.IsDeleted && c.IsActive, cancellationToken);
 
-        // Daily Trend (last 7 business days in Asia/Manila)
-        var sevenDaysAgo = POS.Shared.Services.BusinessDayClock.GetPeriodUtc(currentBusinessDate.AddDays(-6)).StartUtc;
-        var dailyTrend = orders
-            .Where(o => POS.Shared.Services.BusinessDayClock.NormalizeUtc(o.CreatedAt) >= sevenDaysAgo)
-            .GroupBy(o => POS.Shared.Services.BusinessDayClock.GetBusinessDateString(o.CreatedAt))
-            .Select(g => new SalesReportGroupItemDto
-            {
-                Key = g.Key,
-                Label = DateTime.Parse(g.Key).ToString("ddd, MMM dd"),
-                TransactionCount = g.Count(),
-                GrossSales = Math.Round(g.Sum(o => o.Subtotal), 2, MidpointRounding.AwayFromZero),
-                NetSales = Math.Round(g.Sum(o => o.TotalAmount), 2, MidpointRounding.AwayFromZero)
-            })
+        // Daily Trend (last 7 business days), Monthly Trend (current year), Yearly Trend (past 5 years) - all Asia/Manila business dates.
+        var dailyTrend = days
+            .Where(d => d.Date >= today.AddDays(-6))
+            .Select(d => TrendItem(d.Date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), d.Date.ToDateTime(TimeOnly.MinValue).ToString("ddd, MMM dd"), [d]))
+            .OrderBy(x => x.Key)
+            .ToList();
+        var monthlyTrend = days
+            .Where(d => d.Date.Year == today.Year)
+            .GroupBy(d => d.Date.Month)
+            .Select(g => TrendItem($"{today.Year:D4}-{g.Key:D2}", new DateTime(today.Year, g.Key, 1).ToString("MMM yyyy"), g))
+            .OrderBy(x => x.Key)
+            .ToList();
+        var yearlyTrend = days
+            .GroupBy(d => d.Date.Year)
+            .Select(g => TrendItem(g.Key.ToString("D4"), g.Key.ToString("D4"), g))
             .OrderBy(x => x.Key)
             .ToList();
 
-        // Monthly Trend (current year months in Asia/Manila)
-        var monthlyTrend = yearOrders
-            .GroupBy(o => POS.Shared.Services.BusinessDayClock.ToManilaTime(o.CreatedAt).ToString("yyyy-MM"))
-            .Select(g => new SalesReportGroupItemDto
+        // Top selling products per category (all paid orders), aggregated in the database.
+        var productSales = await context.OrderItems.AsNoTracking()
+            .Where(i => paidOrders.Any(o => o.OrderId == i.OrderId))
+            .GroupBy(i => i.ProductId)
+            .Select(g => new
             {
-                Key = g.Key,
-                Label = DateTime.Parse(g.Key + "-01").ToString("MMM yyyy"),
-                TransactionCount = g.Count(),
-                GrossSales = Math.Round(g.Sum(o => o.Subtotal), 2, MidpointRounding.AwayFromZero),
-                NetSales = Math.Round(g.Sum(o => o.TotalAmount), 2, MidpointRounding.AwayFromZero)
+                ProductId = g.Key,
+                ProductName = g.Max(i => i.ProductName),
+                ProductShortCode = g.Max(i => i.ProductShortCode),
+                QuantitySold = g.Sum(i => i.Quantity),
+                TotalRevenue = g.Sum(i => i.LineTotal),
+                OrderCount = g.Count()
             })
-            .OrderBy(x => x.Key)
-            .ToList();
+            .ToListAsync(cancellationToken);
 
-        // Yearly Trend (past 5 years in Asia/Manila)
-        var fiveYearsAgo = POS.Shared.Services.BusinessDayClock.GetPeriodUtc(new DateOnly(currentBusinessDate.Year - 4, 1, 1)).StartUtc;
-        var yearlyTrend = orders
-            .Where(o => POS.Shared.Services.BusinessDayClock.NormalizeUtc(o.CreatedAt) >= fiveYearsAgo)
-            .GroupBy(o => POS.Shared.Services.BusinessDayClock.ToManilaTime(o.CreatedAt).ToString("yyyy"))
-            .Select(g => new SalesReportGroupItemDto
-            {
-                Key = g.Key,
-                Label = g.Key,
-                TransactionCount = g.Count(),
-                GrossSales = Math.Round(g.Sum(o => o.Subtotal), 2, MidpointRounding.AwayFromZero),
-                NetSales = Math.Round(g.Sum(o => o.TotalAmount), 2, MidpointRounding.AwayFromZero)
-            })
-            .OrderBy(x => x.Key)
-            .ToList();
-
-        // Top selling products per category (from all paid orders)
         var productsWithCat = await context.Products.AsNoTracking()
             .Include(p => p.Category)
             .ToDictionaryAsync(p => p.ProductId, cancellationToken);
 
-        var topPerCat = orders.SelectMany(o => o.OrderItems)
-            .GroupBy(i => i.ProductId)
-            .Select(g =>
+        var topPerCat = productSales
+            .Select(p =>
             {
-                var first = g.First();
-                productsWithCat.TryGetValue(first.ProductId, out var prod);
-                var catId = prod?.CategoryId ?? 0;
-                var catName = prod?.Category?.Name ?? "Uncategorized";
-                var catColor = prod?.Category?.ColorHex;
+                productsWithCat.TryGetValue(p.ProductId, out var prod);
                 return new
                 {
-                    CategoryId = catId,
-                    CategoryName = catName,
-                    CategoryColorHex = catColor,
-                    ProductId = first.ProductId,
-                    ProductName = first.ProductName,
-                    ProductShortCode = first.ProductShortCode,
-                    QuantitySold = g.Sum(x => x.Quantity),
-                    TotalRevenue = g.Sum(x => x.LineTotal),
-                    OrderCount = g.Count()
+                    CategoryId = prod?.CategoryId ?? 0,
+                    CategoryName = prod?.Category?.Name ?? "Uncategorized",
+                    CategoryColorHex = prod?.Category?.ColorHex,
+                    Product = p
                 };
             })
             .GroupBy(x => (x.CategoryId, x.CategoryName, x.CategoryColorHex))
@@ -559,17 +554,17 @@ public class SalesReportService(PosDbContext context) : ISalesReportService
                 CategoryId = cg.Key.CategoryId,
                 CategoryName = cg.Key.CategoryName,
                 CategoryColorHex = cg.Key.CategoryColorHex,
-                TopProducts = cg.OrderByDescending(p => p.QuantitySold)
-                    .ThenByDescending(p => p.TotalRevenue)
+                TopProducts = cg.OrderByDescending(x => x.Product.QuantitySold)
+                    .ThenByDescending(x => x.Product.TotalRevenue)
                     .Take(5)
-                    .Select(p => new TopProductItemDto
+                    .Select(x => new TopProductItemDto
                     {
-                        ProductId = p.ProductId,
-                        ProductName = p.ProductName,
-                        ProductShortCode = p.ProductShortCode,
-                        QuantitySold = p.QuantitySold,
-                        TotalRevenue = Math.Round(p.TotalRevenue, 2, MidpointRounding.AwayFromZero),
-                        OrderCount = p.OrderCount
+                        ProductId = x.Product.ProductId,
+                        ProductName = x.Product.ProductName,
+                        ProductShortCode = x.Product.ProductShortCode,
+                        QuantitySold = x.Product.QuantitySold,
+                        TotalRevenue = Math.Round(x.Product.TotalRevenue, 2, MidpointRounding.AwayFromZero),
+                        OrderCount = x.Product.OrderCount
                     })
                     .ToList()
             })
@@ -578,13 +573,15 @@ public class SalesReportService(PosDbContext context) : ISalesReportService
 
         return new DashboardSalesSummaryDto
         {
-            TodaySales = Math.Round(todayOrders.Sum(o => o.TotalAmount), 2, MidpointRounding.AwayFromZero),
-            TodayOrdersCount = todayOrders.Count,
-            ThisMonthSales = Math.Round(monthOrders.Sum(o => o.TotalAmount), 2, MidpointRounding.AwayFromZero),
-            ThisMonthOrdersCount = monthOrders.Count,
-            ThisYearSales = Math.Round(yearOrders.Sum(o => o.TotalAmount), 2, MidpointRounding.AwayFromZero),
-            ThisYearOrdersCount = yearOrders.Count,
-            AverageOrderValue = orders.Count > 0 ? Math.Round(orders.Sum(o => o.TotalAmount) / orders.Count, 2, MidpointRounding.AwayFromZero) : 0m,
+            TodaySales = Round(todayTotal.Net),
+            TodayOrdersCount = todayTotal.Count,
+            TodayAverageOrderValue = Average(todayTotal),
+            ThisMonthSales = Round(monthTotal.Net),
+            ThisMonthOrdersCount = monthTotal.Count,
+            ThisMonthAverageOrderValue = Average(monthTotal),
+            ThisYearSales = Round(yearTotal.Net),
+            ThisYearOrdersCount = yearTotal.Count,
+            ThisYearAverageOrderValue = Average(yearTotal),
             ActiveProductsCount = productsCount,
             ActiveCategoriesCount = categoriesCount,
             DailySalesTrend = dailyTrend,
@@ -592,5 +589,21 @@ public class SalesReportService(PosDbContext context) : ISalesReportService
             YearlySalesTrend = yearlyTrend,
             TopSellingProductsPerCategory = topPerCat
         };
+    }
+
+    private sealed record DayTotal(DateOnly Date, int Count, decimal Gross, decimal Net);
+
+    private static DayTotal Total(IEnumerable<DayTotal> days) =>
+        days.Aggregate(new DayTotal(default, 0, 0m, 0m), (a, d) => new DayTotal(default, a.Count + d.Count, a.Gross + d.Gross, a.Net + d.Net));
+
+    // Average ticket = paid sales / paid orders over the same period; 0 when the period has no paid orders.
+    private static decimal Average(DayTotal t) => t.Count > 0 ? Round(t.Net / t.Count) : 0m;
+
+    private static decimal Round(decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero);
+
+    private static SalesReportGroupItemDto TrendItem(string key, string label, IEnumerable<DayTotal> days)
+    {
+        var t = Total(days);
+        return new SalesReportGroupItemDto { Key = key, Label = label, TransactionCount = t.Count, GrossSales = Round(t.Gross), NetSales = Round(t.Net) };
     }
 }

@@ -135,10 +135,10 @@ public partial class ZReadingService(PosDbContext db, IConfiguration configurati
             if (date != result.NextBusinessDate) result.Blockers.Add($"Generate sequentially; next business date is {result.NextBusinessDate:yyyy-MM-dd}.");
             if (state.OpeningAccumulatedSales < 0 || state.AccumulatedGrossSales < state.OpeningAccumulatedSales) result.Blockers.Add("Invalid provisioned accumulated sales state.");
         }
-        var nowUtc = POS.Shared.Services.BusinessDayClock.UtcNow();
-        var currentBizDate = POS.Shared.Services.BusinessDayClock.GetBusinessDate(nowUtc);
-        if (date > currentBizDate && !configuration.GetValue<bool>("ZReading:BypassPeriodEndForTesting"))
-            result.Blockers.Add($"Cannot finalize future business date {date:yyyy-MM-dd}; current business date is {currentBizDate:yyyy-MM-dd}.");
+        // A business day is finalized only after its 04:00 Asia/Manila cutoff, so no valid sale can ever land in a Z-finalized period
+        // (the period-guard triggers reject events before the last Z period end) and the terminal never needs locking.
+        if (endUtc > POS.Shared.Services.BusinessDayClock.UtcNow() && !configuration.GetValue<bool>("ZReading:BypassPeriodEndForTesting"))
+            result.Blockers.Add($"Business day {date:yyyy-MM-dd} has not ended. Its Z-Reading can be generated from {end:yyyy-MM-dd hh:mm tt} (Asia/Manila).");
         var relevantShifts = await db.CashDrawerShifts.AsNoTracking()
             .Where(x => x.TerminalId == terminalId && x.OpenedAt < end)
             .ToListAsync(ct);
@@ -354,12 +354,24 @@ public partial class ZReadingService(PosDbContext db, IConfiguration configurati
         state.LastBusinessDate = report.BusinessDate;
         state.AccumulatedGrossSales = report.PresentAccumulatedSales;
 
-        // Lock this terminal atomically inside the same transaction so failed Z-Readings never partially lock the terminal
-        await TerminalClosingLockGuard.LockTerminalOnZReadingAsync(
-            db, request.TerminalId, request.BusinessDate, generatedBy, POS.Shared.Services.BusinessDayClock.ManilaToUtc(report.GeneratedAt), ct);
-
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
+        return report;
+    }
+
+    /// <summary>Same aggregation as GenerateAsync for a terminal/date without saving anything or advancing any counter.</summary>
+    public async Task<ZReadingReportDto> PreviewAsync(int terminalId, DateOnly date, CancellationToken ct = default)
+    {
+        RequireEnabled();
+        var terminal = await db.Terminals.AsNoTracking().SingleAsync(x => x.TerminalId == terminalId, ct);
+        var (startUtc, endUtc) = Period(date);
+        var report = new ZReadingReportDto
+        {
+            TerminalId = terminal.TerminalId, BranchId = terminal.BranchId, OutletId = terminal.OutletId,
+            TerminalCode = terminal.TerminalCode, TerminalName = terminal.Name,
+            BusinessDate = date, PeriodStartUtc = startUtc, PeriodEndUtc = endUtc
+        };
+        await AggregateAsync(report, ct);
         return report;
     }
 

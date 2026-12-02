@@ -39,7 +39,7 @@ public class OfflineTransactionSyncService : IOfflineTransactionSyncService
         entityType?.ToUpperInvariant() switch
         {
             "SHIFT_OPEN" => 0,
-            "ORDER" => 1,
+            "ORDER" or "ADVANCE_ORDER" or "ADVANCE_PAYMENT" or "ADVANCE_STATUS" => 1,
             "VOID" => 2,
             "CASH_MOVEMENT" => 3,
             "SHIFT_UNVERIFIED_CASH" => 4,
@@ -221,7 +221,7 @@ public class OfflineTransactionSyncService : IOfflineTransactionSyncService
                         ? EnsureLocal(opening.OpenedAt.Value)
                         : (owners[0].OpenedAt != default ? EnsureLocal(owners[0].OpenedAt) : POS.Shared.Services.BusinessDayClock.ManilaNow());
                 }
-                var response = await httpClient.PostAsJsonAsync("api/cash-drawer/open-shift", opening);
+                var response = await SendAsTerminalAsync(HttpMethod.Post, "api/cash-drawer/open-shift", JsonContent.Create(opening), opening.TerminalId, httpClient);
                 if (!response.IsSuccessStatusCode)
                 {
                     string errBody = await response.Content.ReadAsStringAsync();
@@ -298,6 +298,10 @@ public class OfflineTransactionSyncService : IOfflineTransactionSyncService
         {
             return await UploadCashMovementAsync(outboxItem, httpClient);
         }
+        if (outboxItem.EntityType is "ADVANCE_ORDER" or "ADVANCE_PAYMENT" or "ADVANCE_STATUS")
+        {
+            return await UploadAdvanceOrderItemAsync(outboxItem, httpClient);
+        }
 
         try
         {
@@ -360,6 +364,15 @@ public class OfflineTransactionSyncService : IOfflineTransactionSyncService
                         FormatDiagnosticLog("Order", localOrder.OrderId, "UPLOAD_TRANSACTION", outboxItem.RetryCount + 1, "api/offline-sync/transactions", null, !openingBlocked, "Waiting for opening shift acknowledgement."));
                     return false;
                 }
+            }
+
+            // A release sale is validated against its advance order on the server, so the order and its payments go first.
+            if (!string.IsNullOrWhiteSpace(payloadOrder?.AdvanceOrderId)
+                && await HasEarlierUnsyncedAdvanceItemsAsync(payloadOrder.AdvanceOrderId, outboxItem.OutboxId))
+            {
+                await UpdateOutboxStatusAsync(outboxItem.OutboxId, "RETRY_PENDING", "Waiting for the advance order and its payments to synchronize.",
+                    false, DateTime.UtcNow.AddMinutes(1));
+                return false;
             }
 
             long? resolvedShiftId = payloadOrder?.ShiftId > 0 ? payloadOrder.ShiftId : (localOrder.ShiftId > 0 ? localOrder.ShiftId : null);
@@ -427,6 +440,7 @@ public class OfflineTransactionSyncService : IOfflineTransactionSyncService
                 ZeroRatedSales = localOrder.ZeroRatedSales,
                 VatAmount = localOrder.VatAmount,
                 TotalAmount = localOrder.TotalAmount,
+                AdvanceOrderId = payloadOrder?.AdvanceOrderId,
                 Items = localItems.Select((i, idx) =>
                 {
                     var payloadItem = payloadOrder?.Items != null && idx < payloadOrder.Items.Count
@@ -487,7 +501,7 @@ public class OfflineTransactionSyncService : IOfflineTransactionSyncService
             // Mark outbox as UPLOADING using tracked entity under WriteLock
             await UpdateOutboxStatusAsync(outboxItem.OutboxId, "UPLOADING", null, incrementRetry: false, nextRetryAt: DateTime.UtcNow.AddMinutes(2));
 
-            var response = await httpClient.PostAsJsonAsync("api/offline-sync/transactions", requestDto);
+            var response = await PostSaleAsync(requestDto, httpClient);
             if (response.IsSuccessStatusCode)
             {
                 var result = await response.Content.ReadFromJsonAsync<OfflineTransactionSyncResponse>();
@@ -573,7 +587,11 @@ public class OfflineTransactionSyncService : IOfflineTransactionSyncService
             bool isPermanent = nextRetryCount >= 5 || OfflineRetryPolicy.IsPermanentFailureStatusCode((int)response.StatusCode);
             string nextStatus = isPermanent ? "NEEDS_ATTENTION" : "RETRY_PENDING";
             DateTime? nextRetryTime = isPermanent ? null : DateTime.UtcNow.Add(OfflineRetryPolicy.CalculateNextRetryDelay(nextRetryCount));
-            string errDetail = $"HTTP Upload failed. Status: {response.StatusCode}. Server Status: {serverStatus}";
+            string errBody = string.Empty;
+            try { errBody = (await response.Content.ReadAsStringAsync()).Trim(); } catch { }
+            if (errBody.Length > 300) errBody = errBody[..300];
+            string errDetail = $"HTTP Upload failed. Status: {response.StatusCode}. Server Status: {serverStatus}"
+                + (errBody.Length > 0 ? $". Server: {errBody}" : string.Empty);
 
             await UpdateOutboxStatusAsync(
                 outboxItem.OutboxId,
@@ -659,7 +677,8 @@ public class OfflineTransactionSyncService : IOfflineTransactionSyncService
             earlierActivity = await depDb.SyncOutboxes.AsNoTracking()
                 .Where(o => o.OutboxId < beforeOutboxId &&
                             o.Status != "SYNCED" &&
-                            (o.EntityType == "Order" || o.EntityType == "VOID" || o.EntityType == "CASH_MOVEMENT" || o.EntityType == "SHIFT_UNVERIFIED_CASH"))
+                            (o.EntityType == "Order" || o.EntityType == "VOID" || o.EntityType == "CASH_MOVEMENT" || o.EntityType == "SHIFT_UNVERIFIED_CASH"
+                             || o.EntityType == "ADVANCE_ORDER" || o.EntityType == "ADVANCE_PAYMENT" || o.EntityType == "ADVANCE_STATUS"))
                 .OrderBy(o => o.OutboxId)
                 .ToListAsync();
         }
@@ -928,7 +947,7 @@ public class OfflineTransactionSyncService : IOfflineTransactionSyncService
 
             await UpdateOutboxStatusAsync(outboxItem.OutboxId, "UPLOADING", null, incrementRetry: false, nextRetryAt: DateTime.UtcNow.AddMinutes(2));
 
-            var response = await httpClient.PostAsJsonAsync("api/cash-drawer/close-shift", closing);
+            var response = await SendAsTerminalAsync(HttpMethod.Post, "api/cash-drawer/close-shift", JsonContent.Create(closing), closing.TerminalId ?? 0, httpClient);
             if (response.IsSuccessStatusCode)
             {
                 var closedDto = await response.Content.ReadFromJsonAsync<CashDrawerShiftDto>();
@@ -1144,11 +1163,37 @@ public class OfflineTransactionSyncService : IOfflineTransactionSyncService
         }
     }
 
+    // Terminal-only token cached per instance and terminal; a failed fetch is retried next call, never latched as null.
+    private string? _terminalSyncToken;
+    private int _terminalSyncTokenTerminalId;
+
+    /// <summary>
+    /// Sends with a terminal-scoped token so queued work owned by a logged-out cashier still uploads (the sale, sale-status,
+    /// open-shift and close-shift endpoints accept a "Terminal" token for their own terminal). Without one, the client's
+    /// current header is used. The shared client's Authorization header is never changed.
+    /// </summary>
+    private async Task<HttpResponseMessage> SendAsTerminalAsync(HttpMethod method, string url, HttpContent? content, int terminalId, HttpClient httpClient)
+    {
+        if (_terminalSyncToken == null || _terminalSyncTokenTerminalId != terminalId)
+        {
+            _terminalSyncToken = await DeviceActivationService.RequestTerminalSyncTokenAsync(httpClient, terminalId);
+            _terminalSyncTokenTerminalId = terminalId;
+        }
+
+        using var request = new HttpRequestMessage(method, url) { Content = content };
+        if (_terminalSyncToken != null)
+            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", _terminalSyncToken);
+        return await httpClient.SendAsync(request);
+    }
+
+    private Task<HttpResponseMessage> PostSaleAsync(OfflineTransactionSyncRequest requestDto, HttpClient httpClient) =>
+        SendAsTerminalAsync(HttpMethod.Post, "api/offline-sync/transactions", JsonContent.Create(requestDto), requestDto.TerminalId, httpClient);
+
     public async Task<string> CheckServerStatusAsync(OfflineTransactionSyncRequest expected, HttpClient httpClient)
     {
         try
         {
-            var res = await httpClient.GetAsync($"api/offline-sync/transactions/{Uri.EscapeDataString(expected.LocalTransactionId)}/status");
+            var res = await SendAsTerminalAsync(HttpMethod.Get, $"api/offline-sync/transactions/{Uri.EscapeDataString(expected.LocalTransactionId)}/status", null, expected.TerminalId, httpClient);
             if (res.IsSuccessStatusCode)
             {
                 var status = await res.Content.ReadFromJsonAsync<OfflineTransactionStatusDto>();
@@ -1159,6 +1204,146 @@ public class OfflineTransactionSyncService : IOfflineTransactionSyncService
         catch
         {
             return "UNREACHABLE";
+        }
+    }
+
+    private static async Task<bool> HasEarlierUnsyncedAdvanceItemsAsync(string advanceOrderId, long beforeOutboxId)
+    {
+        using var db = new LocalPosDbContext();
+        db.InitializeDatabase();
+        return await db.SyncOutboxes.AsNoTracking().AnyAsync(o =>
+            (o.EntityType == "ADVANCE_ORDER" || o.EntityType == "ADVANCE_PAYMENT" || o.EntityType == "ADVANCE_STATUS")
+            && o.Status != "SYNCED"
+            && (beforeOutboxId <= 0 || o.OutboxId < beforeOutboxId)
+            && (o.EntityId == advanceOrderId || o.PayloadJson.Contains(advanceOrderId)));
+    }
+
+    /// <summary>
+    /// Uploads advance-order creation, payment/refund, and status entries. Every request carries a client id the
+    /// server treats idempotently, so retries after timeouts never duplicate a payment.
+    /// </summary>
+    private async Task<bool> UploadAdvanceOrderItemAsync(LocalSyncOutbox outboxItem, HttpClient httpClient)
+    {
+        string entityType = outboxItem.EntityType;
+        string endpoint = "api/advance-orders";
+        try
+        {
+            string advanceOrderId;
+            var includedPaymentIds = new List<string>();
+            var shiftClientIds = new List<string>();
+            object payload;
+            if (entityType == "ADVANCE_ORDER")
+            {
+                var dto = System.Text.Json.JsonSerializer.Deserialize<AdvanceOrderDto>(outboxItem.PayloadJson)
+                    ?? throw new InvalidOperationException("Missing queued advance order.");
+                advanceOrderId = dto.AdvanceOrderId;
+                includedPaymentIds = dto.Payments.Select(p => p.PaymentId).ToList();
+                shiftClientIds.AddRange(dto.Payments.Select(p => p.ClientShiftId).OfType<string>());
+                payload = dto;
+            }
+            else if (entityType == "ADVANCE_PAYMENT")
+            {
+                var dto = System.Text.Json.JsonSerializer.Deserialize<AdvanceOrderPaymentDto>(outboxItem.PayloadJson)
+                    ?? throw new InvalidOperationException("Missing queued advance order payment.");
+                advanceOrderId = dto.AdvanceOrderId;
+                endpoint = $"api/advance-orders/{Uri.EscapeDataString(advanceOrderId)}/payments";
+                if (dto.ClientShiftId != null) shiftClientIds.Add(dto.ClientShiftId);
+                payload = dto;
+            }
+            else
+            {
+                var dto = System.Text.Json.JsonSerializer.Deserialize<AdvanceOrderStatusUpdateDto>(outboxItem.PayloadJson)
+                    ?? throw new InvalidOperationException("Missing queued advance order status change.");
+                advanceOrderId = dto.AdvanceOrderId;
+                endpoint = $"api/advance-orders/{Uri.EscapeDataString(advanceOrderId)}/status";
+                payload = dto;
+            }
+
+            if (await HasEarlierUnsyncedAdvanceItemsAsync(advanceOrderId, outboxItem.OutboxId))
+            {
+                await UpdateOutboxStatusAsync(outboxItem.OutboxId, "RETRY_PENDING", "Waiting for earlier advance order entries to synchronize.",
+                    false, DateTime.UtcNow.AddMinutes(1));
+                return false;
+            }
+
+            // Payments taken under an offline shift must reach the server after that shift exists there.
+            foreach (string shiftClientId in shiftClientIds.Distinct())
+            {
+                var (openingReady, openingBlocked) = await EnsureShiftOpeningSyncedAsync(shiftClientId, httpClient);
+                if (!openingReady)
+                {
+                    await UpdateOutboxStatusAsync(outboxItem.OutboxId, "RETRY_PENDING",
+                        openingBlocked ? "Opening shift requires attention before syncing advance-order payments." : "Waiting for opening shift acknowledgement.",
+                        false, DateTime.UtcNow.AddMinutes(openingBlocked ? 5 : 1));
+                    return false;
+                }
+            }
+
+            await UpdateOutboxStatusAsync(outboxItem.OutboxId, "UPLOADING", null, incrementRetry: false, nextRetryAt: DateTime.UtcNow.AddMinutes(2));
+            var response = await httpClient.PostAsync(endpoint, JsonContent.Create(payload, payload.GetType()));
+            if (response.IsSuccessStatusCode)
+            {
+                await SetAdvanceEntitySyncStatusAsync(entityType, outboxItem.EntityId, "SYNCED", includedPaymentIds);
+                await UpdateOutboxStatusAsync(outboxItem.OutboxId, "SYNCED", null, false, null,
+                    $"Synchronized {entityType} {outboxItem.EntityId} for advance order {advanceOrderId}.");
+                return true;
+            }
+
+            string body = await response.Content.ReadAsStringAsync();
+            int code = (int)response.StatusCode;
+            int nextRetryCount = outboxItem.RetryCount + 1;
+            // 404: the parent order is not on the server yet; retry instead of flagging.
+            bool isPermanent = code != 404 && (nextRetryCount >= 5 || code == 403 || OfflineRetryPolicy.IsPermanentFailureStatusCode(code));
+            if (isPermanent && entityType != "ADVANCE_STATUS")
+                await SetAdvanceEntitySyncStatusAsync(entityType, outboxItem.EntityId, "CONFLICT", includedPaymentIds);
+            await UpdateOutboxStatusAsync(
+                outboxItem.OutboxId,
+                isPermanent ? "NEEDS_ATTENTION" : "RETRY_PENDING",
+                string.IsNullOrWhiteSpace(body) ? $"HTTP {code}" : body,
+                incrementRetry: true,
+                nextRetryAt: isPermanent ? null : DateTime.UtcNow.Add(OfflineRetryPolicy.CalculateNextRetryDelay(nextRetryCount)),
+                FormatDiagnosticLog(entityType, outboxItem.EntityId, "UPLOAD_ADVANCE_ORDER", nextRetryCount, endpoint, code, !isPermanent, body));
+            return false;
+        }
+        catch (Exception ex)
+        {
+            int nextRetryCount = outboxItem.RetryCount + 1;
+            bool isPermanent = nextRetryCount >= 5 || ex is System.Text.Json.JsonException;
+            await UpdateOutboxStatusAsync(
+                outboxItem.OutboxId,
+                isPermanent ? "NEEDS_ATTENTION" : "RETRY_PENDING",
+                ex.Message,
+                incrementRetry: true,
+                nextRetryAt: isPermanent ? null : DateTime.UtcNow.Add(OfflineRetryPolicy.CalculateNextRetryDelay(nextRetryCount)),
+                FormatDiagnosticLog(entityType, outboxItem.EntityId, "UPLOAD_ADVANCE_ORDER", nextRetryCount, endpoint, null, !isPermanent, ex.Message));
+            return false;
+        }
+    }
+
+    private static async Task SetAdvanceEntitySyncStatusAsync(string entityType, string entityId, string status, List<string> includedPaymentIds)
+    {
+        await LocalPosDbContext.WriteLock.WaitAsync();
+        try
+        {
+            using var db = new LocalPosDbContext();
+            db.InitializeDatabase();
+            if (entityType == "ADVANCE_ORDER")
+            {
+                var order = await db.AdvanceOrders.FirstOrDefaultAsync(o => o.AdvanceOrderId == entityId);
+                if (order != null) order.SyncStatus = status;
+                foreach (var p in await db.AdvanceOrderPayments.Where(p => includedPaymentIds.Contains(p.PaymentId)).ToListAsync())
+                    p.SyncStatus = status;
+            }
+            else if (entityType == "ADVANCE_PAYMENT")
+            {
+                var payment = await db.AdvanceOrderPayments.FirstOrDefaultAsync(p => p.PaymentId == entityId);
+                if (payment != null) payment.SyncStatus = status;
+            }
+            await db.SaveChangesAsync();
+        }
+        finally
+        {
+            LocalPosDbContext.WriteLock.Release();
         }
     }
 

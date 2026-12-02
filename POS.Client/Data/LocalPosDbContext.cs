@@ -34,6 +34,8 @@ public class LocalPosDbContext : DbContext
     public DbSet<LocalReceiptPrintJob> ReceiptPrintJobs => Set<LocalReceiptPrintJob>();
     public DbSet<LocalTransactionVoid> TransactionVoids => Set<LocalTransactionVoid>();
     public DbSet<LocalCashierClosingRestriction> CashierClosingRestrictions => Set<LocalCashierClosingRestriction>();
+    public DbSet<LocalAdvanceOrder> AdvanceOrders => Set<LocalAdvanceOrder>();
+    public DbSet<LocalAdvanceOrderPayment> AdvanceOrderPayments => Set<LocalAdvanceOrderPayment>();
 
     private readonly string _dbPath;
     private static readonly System.Collections.Generic.HashSet<string> InitializedPaths = new(StringComparer.OrdinalIgnoreCase);
@@ -117,6 +119,16 @@ public class LocalPosDbContext : DbContext
             entity.Property(e => e.IsBarItem).HasDefaultValue(false);
         });
         modelBuilder.Entity<LocalPayment>().ToTable("LocalPayments");
+        modelBuilder.Entity<LocalAdvanceOrder>(entity =>
+        {
+            entity.ToTable("LocalAdvanceOrders");
+            entity.HasIndex(e => e.ReferenceNumber);
+        });
+        modelBuilder.Entity<LocalAdvanceOrderPayment>(entity =>
+        {
+            entity.ToTable("LocalAdvanceOrderPayments");
+            entity.HasIndex(e => e.AdvanceOrderId);
+        });
         modelBuilder.Entity<LocalSyncOutbox>().ToTable("LocalSyncOutboxes");
         modelBuilder.Entity<LocalSyncAuditLog>().ToTable("LocalSyncAuditLogs");
         modelBuilder.Entity<LocalHeldSale>(entity =>

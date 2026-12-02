@@ -338,7 +338,8 @@ public static partial class Program
                    closedShift.TotalCashSales == 2099.90m,
                 $"ClosedAt must be 2026-11-23 00:48 Manila and CashSales 2099.90, got {closedShift.ClosedAt:yyyy-MM-dd HH:mm}, CashSales={closedShift.TotalCashSales}.");
 
-            currentUtc = new DateTime(2026, 11, 22, 16, 49, 0, DateTimeKind.Utc);
+            // Z-Reading for 2026-11-22 is generated the next morning, after its 04:00 Asia/Manila cutoff (20:00 UTC).
+            currentUtc = new DateTime(2026, 11, 22, 21, 0, 0, DateTimeKind.Utc);
             var zService = new ZReadingService(db, new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["ZReading:Enabled"] = "true" }).Build());
             var report = await zService.GenerateAsync(new GenerateZReadingRequest
             {
@@ -373,8 +374,8 @@ public static partial class Program
                 "Z-Reading HTML must display Product Sales items.");
             Assert(html.Contains("2026-11-23 00:26 Asia/Manila to 2026-11-23 00:48 Asia/Manila", StringComparison.Ordinal),
                 "Z-Reading HTML must render Shift open/close timestamps in Asia/Manila (00:26 to 00:48), never raw UTC (16:26 to 16:48).");
-            Assert(html.Contains("2026-11-23 00:49 Asia/Manila", StringComparison.Ordinal),
-                "Z-Reading HTML must render Generated timestamp in Asia/Manila (00:49).");
+            Assert(html.Contains("2026-11-23 05:00 Asia/Manila", StringComparison.Ordinal),
+                "Z-Reading HTML must render Generated timestamp in Asia/Manila (05:00, after the cutoff).");
         }
         finally
         {

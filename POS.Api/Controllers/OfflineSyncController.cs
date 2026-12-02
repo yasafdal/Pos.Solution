@@ -150,6 +150,15 @@ public class OfflineSyncController(
                 return BadRequest("Invalid branch or outlet authorization for this terminal.");
             }
 
+            // A DEPOSIT-settled sale releases exactly one fully paid advance order; it is never a second sale.
+            AdvanceOrder? releasedAdvanceOrder = null;
+            if (AdvanceOrdersController.UsesDeposit(request) || !string.IsNullOrWhiteSpace(request.AdvanceOrderId))
+            {
+                var (advanceOrder, advanceError) = await AdvanceOrdersController.ValidateFulfillmentSaleAsync(context, request);
+                if (advanceError != null) return Conflict(advanceError);
+                releasedAdvanceOrder = advanceOrder;
+            }
+
             var recoveryError = await ValidateHistoricalRecovery(outlet, request.TransactionDate, request.LocalTransactionId, "SALE", recoveryReason);
             if (recoveryError != null) return Conflict(recoveryError);
             var shiftQuery = context.CashDrawerShifts.Where(s => s.TerminalId == request.TerminalId && s.BranchId == request.BranchId && s.CashierId == request.CashierId && s.OpeningConfirmed);
@@ -520,6 +529,9 @@ public class OfflineSyncController(
                 ProcessedAt = DateTime.UtcNow
             });
 
+            if (releasedAdvanceOrder != null)
+                AdvanceOrdersController.MarkFulfilled(context, releasedAdvanceOrder, request, order.OrderId);
+
             await context.SaveChangesAsync();
             await transaction.CommitAsync();
 
@@ -539,6 +551,8 @@ public class OfflineSyncController(
         catch (Exception ex)
         {
             await transaction.RollbackAsync();
+            logger?.LogError(ex, "Offline sale sync failed for LocalTransactionId={LocalTransactionId} Invoice={InvoiceNumber} Terminal={TerminalId}",
+                request.LocalTransactionId, request.InvoiceNumber, request.TerminalId);
             return StatusCode(500, new OfflineTransactionSyncResponse
             {
                 Success = false,
@@ -564,6 +578,36 @@ public class OfflineSyncController(
             ServerOrderId = order.OrderId, InvoiceNumber = order.InvoiceNumber ?? string.Empty,
             TerminalId = order.TerminalId, PayloadHash = idempotency.PayloadHash
         });
+    }
+
+    // Monitoring only (Close Day dashboard). Only the terminal itself may report; the server stamps the receive time.
+    [HttpPost("terminal-status")]
+    public async Task<IActionResult> ReportTerminalSyncStatus([FromBody] TerminalSyncStatusReportDto request)
+    {
+        if (request == null || request.TerminalId <= 0) return BadRequest("TerminalId is required.");
+        if (User.FindFirst("terminal_id")?.Value != request.TerminalId.ToString()) return Forbid();
+        if (request.UnsyncedCount < 0 || request.FailedCount < 0 || request.FailedCount > request.UnsyncedCount ||
+            request.OldestUnsyncedAgeSeconds is < 0 or > 366L * 24 * 3600 ||
+            (request.UnsyncedCount > 0) != request.OldestUnsyncedAgeSeconds.HasValue)
+            return BadRequest("Invalid sync status report.");
+
+        var nowUtc = POS.Shared.Services.BusinessDayClock.UtcNow();
+        DateTime? oldestUtc = request.OldestUnsyncedAgeSeconds is { } age ? nowUtc.AddSeconds(-age) : null;
+        try
+        {
+            await context.Database.ExecuteSqlInterpolatedAsync($@"
+                INSERT INTO ""TerminalSyncStatuses"" (""TerminalId"", ""UnsyncedCount"", ""FailedCount"", ""OldestUnsyncedAtUtc"", ""ReportedAtUtc"")
+                VALUES ({request.TerminalId}, {request.UnsyncedCount}, {request.FailedCount}, {oldestUtc}, {nowUtc})
+                ON CONFLICT (""TerminalId"") DO UPDATE SET
+                    ""UnsyncedCount"" = excluded.""UnsyncedCount"", ""FailedCount"" = excluded.""FailedCount"",
+                    ""OldestUnsyncedAtUtc"" = excluded.""OldestUnsyncedAtUtc"", ""ReportedAtUtc"" = excluded.""ReportedAtUtc""");
+        }
+        catch (Exception ex)
+        {
+            logger?.LogWarning(ex, "Terminal sync status report failed for Terminal={TerminalId}", request.TerminalId);
+            return StatusCode(503, "Sync status could not be recorded.");
+        }
+        return NoContent();
     }
 
     [HttpPost("cash-movements")]

@@ -94,6 +94,7 @@ TRUNCATE TABLE
     public."TerminalLicenses",
     public."OrderSequences",
     public."InvoiceSequences",
+    public."TerminalSyncStatuses",
     public."Terminals"
 RESTART IDENTITY;
 

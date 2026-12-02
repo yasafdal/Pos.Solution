@@ -15,10 +15,13 @@ public static class ZReadingLocalReadiness
         // Check all statuses, not only retry-due items; payloads can belong to earlier sessions.
         int pending = await db.SyncOutboxes.AsNoTracking().CountAsync(o => o.Status != "SYNCED");
         if (pending > 0) blockers.Add($"{pending} local outbox record(s) remain unsynchronized or unresolved.");
-        var localOpenShift = await db.CashDrawerShifts.AsNoTracking()
-            .Where(s => s.TerminalId == terminalId && s.Status == "OPEN")
-            .OrderByDescending(s => s.OpenedAt)
-            .FirstOrDefaultAsync();
+        // Z-Reading runs after the day ended, so a shift of the business date now trading is not part of the date being finalized.
+        var localOpenShift = (await db.CashDrawerShifts.AsNoTracking()
+                .Where(s => s.TerminalId == terminalId && s.Status == "OPEN")
+                .OrderByDescending(s => s.OpenedAt)
+                .ToListAsync())
+            .FirstOrDefault(s => !businessDate.HasValue ||
+                POS.Shared.Services.BusinessDayClock.GetShiftBusinessDate(s.OpenedAt, s.BusinessDate) <= businessDate.Value);
         if (localOpenShift != null)
         {
             var nowUtc = POS.Shared.Services.BusinessDayClock.UtcNow();

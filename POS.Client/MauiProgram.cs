@@ -77,8 +77,8 @@ namespace POS.Client
             builder.Services.AddTransient<IOfflineSyncCoordinator, OfflineSyncCoordinator>();
             builder.Services.AddScoped<IPosConnectivityService, PosConnectivityService>();
             builder.Services.AddSingleton<IOfflineBackgroundSyncService, OfflineBackgroundSyncManager>();
-            builder.Services.AddHostedService(sp => (OfflineBackgroundSyncManager)sp.GetRequiredService<IOfflineBackgroundSyncService>());
             builder.Services.AddScoped<CartService>();
+            builder.Services.AddScoped<AdvanceOrderService>();
             builder.Services.AddScoped<IUserService, UserService>();
             builder.Services.AddScoped<ITerminalService, TerminalService>();
             builder.Services.AddScoped<IDeviceActivationService, DeviceActivationService>();
@@ -148,7 +148,12 @@ namespace POS.Client
                 startupDb.InitializeDatabase();
             }
 
-            return builder.Build();
+            var app = builder.Build();
+            // MAUI never starts IHostedService registrations, so the background sync loop is started explicitly.
+            // Task.Run keeps the loop's continuations off the UI SynchronizationContext.
+            var syncManager = (OfflineBackgroundSyncManager)app.Services.GetRequiredService<IOfflineBackgroundSyncService>();
+            _ = Task.Run(() => syncManager.StartAsync(CancellationToken.None));
+            return app;
         }
 
         internal static async ValueTask NotifySplashReadyAsync(Microsoft.JSInterop.IJSRuntime js)

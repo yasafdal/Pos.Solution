@@ -34,4 +34,6 @@ public class OrderCreateDto
     public int? DeviceUtcOffsetMinutes { get; set; }
     public List<OrderItemCreateDto> Items { get; set; } = new();
     public List<PaymentSplitDto>? Splits { get; set; }
+    // Set only when this sale releases a fully paid advance order (settled by a DEPOSIT split).
+    public string? AdvanceOrderId { get; set; }
 }

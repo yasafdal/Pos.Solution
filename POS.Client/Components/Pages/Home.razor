@@ -124,7 +124,7 @@
                 return;
             }
 
-            bool synced = await BackgroundSyncService.TriggerManualSyncAsync();
+            bool synced = await BackgroundSyncService.TriggerManualSyncAsync(resetFailedItems: true);
             await RefreshStatusAsync();
 
             if (!synced || _conflictedCount > 0)

@@ -28,6 +28,10 @@ public class PaymentsController(PosDbContext context, POS.Shared.Interfaces.ISeq
         if (User.FindFirst("terminal_id")?.Value != order.TerminalId.ToString() && !User.IsInRole("Admin") && !User.IsInRole("Manager")) return Forbid();
         if (order.PaymentStatus == "PAID")
             return Conflict("Order is already paid. Duplicate payment prevented.");
+        // DEPOSIT only settles a fully paid advance order through the release sale (offline-sync path).
+        bool IsDeposit(string? method) => string.Equals(method?.Trim(), POS.Shared.Constants.AdvanceOrderConstants.DepositPaymentMethod, StringComparison.OrdinalIgnoreCase);
+        if (IsDeposit(dto.PaymentMethod) || (dto.Splits?.Any(s => IsDeposit(s.PaymentMethod)) ?? false))
+            return BadRequest("Deposit payments can only release a fully paid advance order.");
 
         using var transaction = await context.Database.BeginTransactionAsync(context.Database.IsNpgsql() ? System.Data.IsolationLevel.ReadCommitted : System.Data.IsolationLevel.Serializable);
         await POS.Api.Services.ShiftLifecycle.LockTerminalAsync(context, order.TerminalId);

@@ -1730,9 +1730,17 @@ public class CashDrawerController : ControllerBase
         });
 
         var nonCashCodes = new List<string>();
-        var seenCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "CASH" };
+        // Same rules as shift closing: DEPOSIT is not a tender; non-cash deposits collected today are expected.
+        var seenCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "CASH", POS.Shared.Constants.AdvanceOrderConstants.DepositPaymentMethod };
+        var dayDeposits = await LoadNonCashDepositsAsync(_context, dayShifts, cancellationToken);
+        decimal depositSettledSales = periodOrders.SelectMany(o => o.Payments)
+            .Where(p => string.Equals(p.PaymentMethod, POS.Shared.Constants.AdvanceOrderConstants.DepositPaymentMethod, StringComparison.OrdinalIgnoreCase)
+                        && p.PaymentStatus == POS.Shared.Constants.PaymentStatuses.Paid)
+            .Sum(p => p.Amount);
         foreach (var pm in configuredMethods.Where(m => m.IsActive))
             if (seenCodes.Add(pm.Code)) nonCashCodes.Add(pm.Code);
+        foreach (var d in dayDeposits)
+            if (seenCodes.Add(d.PaymentMethod.Trim())) nonCashCodes.Add(d.PaymentMethod.Trim().ToUpperInvariant());
         foreach (var p in periodOrders.SelectMany(o => o.Payments))
         {
             if (!string.IsNullOrWhiteSpace(p.PaymentMethod)
@@ -1764,6 +1772,9 @@ public class CashDrawerController : ControllerBase
                 .Sum(r => r.RefundAmount);
             decimal mRefund = Math.Round(mVoidRef + mRetRef, 2, MidpointRounding.AwayFromZero);
             decimal mNet = Math.Round(mGross - mRefund, 2, MidpointRounding.AwayFromZero);
+            decimal mDeposits = dayDeposits
+                .Where(d => string.Equals(d.PaymentMethod, code, StringComparison.OrdinalIgnoreCase))
+                .Sum(d => POS.Shared.Services.AdvanceOrderLedger.IsRefund(d.Kind) ? -d.Amount : d.Amount);
 
             reconciliations.Add(new PaymentMethodReconciliationDto
             {
@@ -1775,7 +1786,7 @@ public class CashDrawerController : ControllerBase
                 GrossSalesAmount = mGross,
                 RefundAmount = mRefund,
                 NetSalesAmount = mNet,
-                ExpectedAmount = mNet,
+                ExpectedAmount = Math.Round(mNet + mDeposits, 2, MidpointRounding.AwayFromZero),
                 DeclaredAmount = 0m,
                 Variance = 0m,
                 Status = activeShiftCount > 0 ? "IN_PROGRESS" : "READ_ONLY"
@@ -1874,7 +1885,7 @@ public class CashDrawerController : ControllerBase
             ShiftRefundsAndVoids = totalRefundsAndVoids,
             ShiftNetSales = netSales,
             ShiftCashNetSales = cashNet,
-            ShiftNonCashNetSales = Math.Round(reconciliations.Where(r => !r.IsCash).Sum(r => r.NetSalesAmount), 2, MidpointRounding.AwayFromZero),
+            ShiftNonCashNetSales = Math.Round(reconciliations.Where(r => !r.IsCash).Sum(r => r.NetSalesAmount) + depositSettledSales, 2, MidpointRounding.AwayFromZero),
             OpeningFloat = totalOpeningFloat,
             CashSalesCollected = totalCashSales,
             CashRefunds = totalCashRefunds,
@@ -2652,6 +2663,41 @@ public class CashDrawerController : ControllerBase
         }
     }
 
+    /// <summary>
+    /// Non-cash advance-order payments/refunds taken in the given shifts. Matched by server ShiftId, or by
+    /// ClientShiftId + terminal when the payment synced before its offline shift existed on the server.
+    /// </summary>
+    internal static async Task<List<AdvanceOrderPayment>> LoadNonCashDepositsAsync(PosDbContext context, IReadOnlyCollection<CashDrawerShift> shifts, CancellationToken cancellationToken = default)
+    {
+        var shiftIds = shifts.Select(s => s.ShiftId).ToList();
+        var clientShiftIds = shifts.Where(s => !string.IsNullOrWhiteSpace(s.ClientShiftId)).Select(s => s.ClientShiftId!).ToList();
+        var terminalIds = shifts.Select(s => s.TerminalId).Distinct().ToList();
+        try
+        {
+            return await context.AdvanceOrderPayments.AsNoTracking()
+                .Where(p => p.PaymentMethod != "CASH"
+                            && ((p.ShiftId != null && shiftIds.Contains(p.ShiftId.Value))
+                                || (p.ShiftId == null && p.ClientShiftId != null && clientShiftIds.Contains(p.ClientShiftId) && terminalIds.Contains(p.TerminalId))))
+                .ToListAsync(cancellationToken);
+        }
+        catch (Npgsql.PostgresException ex) when (ex.SqlState == "42P01")
+        {
+            return new List<AdvanceOrderPayment>(); // advance-order schema not deployed yet
+        }
+    }
+
+    /// <summary>Sales settled by applying advance-order deposits (the DEPOSIT tender is not a drawer tender, but these are still sales).</summary>
+    internal static async Task<decimal> DepositSettledSalesAsync(PosDbContext context, long shiftId, CancellationToken cancellationToken = default)
+    {
+        string deposit = POS.Shared.Constants.AdvanceOrderConstants.DepositPaymentMethod;
+        var amounts = await context.Payments.AsNoTracking()
+            .Where(p => p.PaymentMethod == deposit && p.PaymentStatus == POS.Shared.Constants.PaymentStatuses.Paid
+                        && context.Orders.Any(o => o.OrderId == p.OrderId && o.ShiftId == shiftId))
+            .Select(p => p.Amount)
+            .ToListAsync(cancellationToken);
+        return Math.Round(amounts.Sum(), 2, MidpointRounding.AwayFromZero);
+    }
+
     public static async Task<List<PaymentMethodReconciliationDto>> BuildPaymentReconciliationsAsync(
         PosDbContext context,
         CashDrawerShift shift,
@@ -2712,6 +2758,8 @@ public class CashDrawerController : ControllerBase
             if (seenCodes.Add(pm.Code)) nonCashCodes.Add(pm.Code);
         }
 
+        // DEPOSIT applies advance-order money already counted when it was collected; never a tender to declare.
+        seenCodes.Add(POS.Shared.Constants.AdvanceOrderConstants.DepositPaymentMethod);
         foreach (var p in shiftOrders.SelectMany(o => o.Payments))
         {
             if (!string.IsNullOrWhiteSpace(p.PaymentMethod)
@@ -2720,6 +2768,14 @@ public class CashDrawerController : ControllerBase
             {
                 nonCashCodes.Add(p.PaymentMethod.Trim().ToUpperInvariant());
             }
+        }
+
+        // Non-cash advance-order collections received during this shift must be declared with that tender.
+        var shiftDeposits = await LoadNonCashDepositsAsync(context, new[] { shift }, cancellationToken);
+        foreach (var d in shiftDeposits)
+        {
+            if (seenCodes.Add(d.PaymentMethod.Trim()))
+                nonCashCodes.Add(d.PaymentMethod.Trim().ToUpperInvariant());
         }
 
         foreach (var r in returnRefunds)
@@ -2753,7 +2809,10 @@ public class CashDrawerController : ControllerBase
                 .Sum(r => r.RefundAmount);
             decimal totalRefund = Math.Round(voidRefund + retRefund, 2, MidpointRounding.AwayFromZero);
             decimal netSales = Math.Round(gross - totalRefund, 2, MidpointRounding.AwayFromZero);
-            decimal expected = netSales;
+            decimal depositNet = shiftDeposits
+                .Where(d => string.Equals(d.PaymentMethod, code, StringComparison.OrdinalIgnoreCase))
+                .Sum(d => POS.Shared.Services.AdvanceOrderLedger.IsRefund(d.Kind) ? -d.Amount : d.Amount);
+            decimal expected = Math.Round(netSales + depositNet, 2, MidpointRounding.AwayFromZero);
 
             var declEntry = declarations?.FirstOrDefault(d => d != null && string.Equals(d.PaymentMethodCode?.Trim(), code, StringComparison.OrdinalIgnoreCase));
             decimal declared = Math.Round(declEntry?.DeclaredAmount ?? 0m, 2, MidpointRounding.AwayFromZero);
@@ -2862,7 +2921,10 @@ public class CashDrawerController : ControllerBase
 
         dto.TotalNonCashExpected = dto.PaymentReconciliations.Where(r => !r.IsCash).Sum(r => r.ExpectedAmount);
         dto.TotalNonCashDeclared = dto.PaymentReconciliations.Where(r => !r.IsCash).Sum(r => r.DeclaredAmount);
-        dto.TotalNetSales = Math.Round((shift.TotalCashSales - shift.TotalCashRefunds) + dto.TotalNonCashExpected, 2, MidpointRounding.AwayFromZero);
+        // Sales, not drawer expectations: deposits collected are excluded, deposit-settled release sales included.
+        decimal nonCashNetSales = dto.PaymentReconciliations.Where(r => !r.IsCash).Sum(r => r.NetSalesAmount)
+                                  + await DepositSettledSalesAsync(context, shift.ShiftId, cancellationToken);
+        dto.TotalNetSales = Math.Round((shift.TotalCashSales - shift.TotalCashRefunds) + nonCashNetSales, 2, MidpointRounding.AwayFromZero);
         dto.ConfiguredNonCashMethods = dto.PaymentReconciliations
             .Where(r => !r.IsCash)
             .Select(r => new PaymentMethodDeclarationDto
@@ -3088,7 +3150,7 @@ public class CashDrawerController : ControllerBase
             ShiftRefundsAndVoids = shiftRefundsAndVoids,
             ShiftNetSales = shiftNetSales,
             ShiftCashNetSales = Math.Round(shift.TotalCashSales - shift.TotalCashRefunds, 2, MidpointRounding.AwayFromZero),
-            ShiftNonCashNetSales = dto.TotalNonCashExpected,
+            ShiftNonCashNetSales = Math.Round(dto.TotalNetSales - (shift.TotalCashSales - shift.TotalCashRefunds), 2, MidpointRounding.AwayFromZero),
             OpeningFloat = shift.OpeningFloat,
             ExpectedOpeningFund = dto.ExpectedOpeningFund,
             OpeningDiscrepancy = dto.OpeningDiscrepancy,

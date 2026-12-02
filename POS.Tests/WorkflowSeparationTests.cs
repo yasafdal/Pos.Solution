@@ -489,67 +489,66 @@ public static partial class Program
             await TerminalClosingLockGuard.RestrictCashierOnCloseAsync(db, 1, 1, "cashier1", shift1.ShiftId, shift1.ClientShiftId, "wf03-c1", nowUtc.AddHours(-1));
             await db.SaveChangesAsync();
 
-            // Scenario 9b: Senior Cashier successfully finalizes Z-Reading on current Business Date!
-            var finalizedRes = await zSenior.Generate(new GenerateZReadingRequest
+            GenerateZReadingRequest FinalRequest(string op) => new()
             {
                 TerminalId = 1,
                 BusinessDate = bizDate,
-                ClientOperationId = "wf03-z-final",
+                ClientOperationId = op,
                 DeviceIdentifier = "TEST-DEV-01",
                 AllLocalOutboxesDrained = true,
                 NoUnresolvedLocalTransactions = true,
                 SoleDeviceCompletenessConfirmed = true
-            }) as OkObjectResult;
+            };
+
+            // Scenario 9b-pre: at 10:00 PM the business day has not ended, so even a ready terminal cannot be finalized (and is not locked).
+            var tooEarly = await zSenior.Generate(FinalRequest("wf03-z-early")) as ObjectResult;
+            Assert(tooEarly?.StatusCode == 409 && tooEarly.Value?.ToString()?.Contains("has not ended") == true,
+                $"Z-Reading before the 4:00 AM cutoff must be refused, got {tooEarly?.StatusCode}: {tooEarly?.Value}.");
+            Assert((await db.Terminals.AsNoTracking().SingleAsync(t => t.TerminalId == 1)).ClosedBusinessDate == null,
+                "A refused Z-Reading must never lock the terminal.");
+
+            // Scenario 9b: the next morning (04:30 AM Manila) the Senior Cashier finalizes Z-Reading for the ended business date.
+            BusinessDayClock.UtcNowProvider = () => dayEndUtc.AddMinutes(30);
+            var finalizedRes = await zSenior.Generate(FinalRequest("wf03-z-final")) as OkObjectResult;
             Assert(finalizedRes != null, "Senior Cashier must be authorized to finalize Z-Reading once all shifts are closed and accounted.");
             var zReport = (ZReadingReportDto)finalizedRes!.Value!;
             Assert(zReport.ZNumber == 1 && zReport.BusinessDate == bizDate, "Finalized Z-Reading must have ZNumber=1 and matching BusinessDate.");
 
             // Duplicate Z-Reading check: second call never creates a second row or increments ZNumber
-            var dupRes = await zSenior.Generate(new GenerateZReadingRequest
-            {
-                TerminalId = 1,
-                BusinessDate = bizDate,
-                ClientOperationId = "wf03-z-dup-other-op",
-                DeviceIdentifier = "TEST-DEV-01",
-                AllLocalOutboxesDrained = true,
-                NoUnresolvedLocalTransactions = true,
-                SoleDeviceCompletenessConfirmed = true
-            }) as OkObjectResult;
+            var dupRes = await zSenior.Generate(FinalRequest("wf03-z-dup-other-op")) as OkObjectResult;
             Assert(dupRes != null && ((ZReadingReportDto)dupRes.Value!).Id == zReport.Id && await db.ZReadings.CountAsync() == 1,
                 "Duplicate Z-Reading for same (TerminalId, BusinessDate) must never create a second record.");
 
-            // Scenario 10: Terminal 1 is now LOCKED (423) for ALL users on Business Date 2026-11-20!
-            var t1LoginC2 = await auth.PinLogin(new PinLoginDto { PinCode = "2222", TerminalId = 1, BranchId = 1 }) as ObjectResult;
-            Assert(t1LoginC2?.StatusCode == 423, $"Cashier B must get 423 Locked on Terminal 1 after Z-Reading, got {t1LoginC2?.StatusCode}.");
+            // Scenario 10: Terminal 1 stays fully usable after its Z-Reading.
+            Assert((await db.Terminals.AsNoTracking().SingleAsync(t => t.TerminalId == 1)).ClosedBusinessDate == null,
+                "Z-Reading must not write a terminal lock.");
+            var t1LoginC2 = await auth.PinLogin(new PinLoginDto { PinCode = "2222", TerminalId = 1, BranchId = 1 });
+            Assert(t1LoginC2 is OkObjectResult, "Cashier B must be able to log in on Terminal 1 after its Z-Reading.");
+            var t1LoginSenior = await auth.PinLogin(new PinLoginDto { PinCode = "4444", TerminalId = 1, BranchId = 1 });
+            Assert(t1LoginSenior is OkObjectResult, "Senior Cashier must be able to log in on Terminal 1 after its Z-Reading.");
 
-            var t1LoginSenior = await auth.PinLogin(new PinLoginDto { PinCode = "4444", TerminalId = 1, BranchId = 1 }) as ObjectResult;
-            Assert(t1LoginSenior?.StatusCode == 423, $"Even Senior Cashier must get 423 Locked for new login on finalized Terminal 1, got {t1LoginSenior?.StatusCode}.");
-
-            var cdT1C2 = CreateTerminalScopedCashDrawerController(db, "cashier2", "Cashier", terminalId: 1);
-            Assert((await cdT1C2.OpenShift(new OpenShiftDto { BranchId = 1, TerminalId = 1, CashierId = "cashier2", OpeningFloat = 1000m })) is ConflictObjectResult,
-                "Opening a shift on Z-Reading-locked Terminal 1 must be blocked.");
-
-            // Scenario 11: Terminal 2 remains completely operational!
+            // Scenario 11: Terminal 2 is unaffected.
             var t2LoginC2 = await auth.PinLogin(new PinLoginDto { PinCode = "2222", TerminalId = 2, BranchId = 1 });
             Assert(t2LoginC2 is OkObjectResult, "Terminal 2 must remain fully operational after Terminal 1 Z-Reading finalization.");
 
-            var cdT2C2 = CreateTerminalScopedCashDrawerController(db, "cashier2", "Cashier", terminalId: 2);
-            var t2Open = await cdT2C2.OpenShift(new OpenShiftDto { BranchId = 1, TerminalId = 2, CashierId = "cashier2", ClientShiftId = "wf03-t2-open", OpeningFloat = 1000m, OpenedAt = nowUtc.AddMinutes(5) });
-            Assert(t2Open is OkObjectResult, "Cashier B must be able to open shift on Terminal 2 while Terminal 1 is locked.");
-
-            // Scenario 12: 3:59:59 AM Manila -> still locked/restricted; 4:00:00 AM Manila -> both automatically reset!
+            // Scenario 12: the only closing restriction is Cashier A's Close Cashier restriction, active until 03:59:59 and gone at 04:00.
             BusinessDayClock.UtcNowProvider = () => dayEndUtc.AddSeconds(-1); // 03:59:59 AM Manila
             var lockAt359 = await TerminalClosingLockGuard.EvaluateTerminalLockAsync(db, 1, "cashier1");
-            Assert(lockAt359.IsTerminalLocked && lockAt359.IsCashierRestricted,
-                "At 03:59:59 AM Manila, both Terminal Z-Reading lock and Cashier restriction must remain active.");
+            Assert(!lockAt359.IsTerminalLocked && lockAt359.IsCashierRestricted,
+                "At 03:59:59 AM Manila, only the Close Cashier restriction applies; the terminal is never locked.");
 
-            BusinessDayClock.UtcNowProvider = () => dayEndUtc; // 04:00:00 AM Manila (next Business Date!)
-            var lockAt400 = await TerminalClosingLockGuard.EvaluateTerminalLockAsync(db, 1, "cashier1");
-            Assert(!lockAt400.IsTerminalLocked && !lockAt400.IsCashierRestricted,
-                "At 04:00:00 AM Manila, both Terminal Z-Reading lock and Cashier restriction must automatically reset.");
+            BusinessDayClock.UtcNowProvider = () => dayEndUtc.AddMinutes(30); // 04:30 AM Manila (next Business Date)
+            var lockAt430 = await TerminalClosingLockGuard.EvaluateTerminalLockAsync(db, 1, "cashier1");
+            Assert(!lockAt430.IsTerminalLocked && !lockAt430.IsCashierRestricted,
+                "After 4:00 AM Manila, the Close Cashier restriction must be gone and no terminal lock may exist.");
 
             var c1LoginNextDay = await auth.PinLogin(new PinLoginDto { PinCode = "1111", TerminalId = 1, BranchId = 1 });
             Assert(c1LoginNextDay is OkObjectResult, "Cashier A must be allowed to log in on Terminal 1 starting 4:00 AM next Business Date.");
+
+            // Another cashier can start a new session on Terminal 1 after its Z-Reading.
+            var cdT1C2 = CreateTerminalScopedCashDrawerController(db, "cashier2", "Cashier", terminalId: 1);
+            var t1Open = await cdT1C2.OpenShift(new OpenShiftDto { BranchId = 1, TerminalId = 1, CashierId = "cashier2", ClientShiftId = "wf03-t1-open", OpeningFloat = 1000m });
+            Assert(t1Open is OkObjectResult, $"Cashier B must be able to open a new shift on Terminal 1 after its Z-Reading, got {t1Open.GetType().Name}: {(t1Open as ObjectResult)?.Value}.");
         }
         finally
         {

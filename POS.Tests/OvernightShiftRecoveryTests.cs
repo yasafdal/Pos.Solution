@@ -428,7 +428,7 @@ public static partial class Program
             Assert(lockAfterNov20Z != null && !lockAfterNov20Z.IsTerminalLocked,
                 "Scenario 17: Finalizing prior-day Nov 20 Z-Reading must NOT lock Terminal 1 for Nov 21.");
 
-            // Close Cashier B's Nov 21 shift and finalize Nov 21 Z-Reading -> Terminal 1 locks genuinely for Nov 21 (423)!
+            // Close Cashier B's Nov 21 shift; finalize Nov 21 Z-Reading after its 4:00 AM cutoff -> Terminal 1 stays usable.
             BusinessDayClock.UtcNowProvider = () => nov21MorningUtc.AddHours(6);
             var closeB = await cdT1B.CloseShift(new CloseShiftDto
             {
@@ -437,6 +437,7 @@ public static partial class Program
                 Denominations = [new CashDenominationLineDto { Type = "BILL", Denomination = 1000m, Quantity = 2 }]
             });
             Assert(closeB is OkObjectResult, "Scenario 17: Cashier B closing Nov 21 shift must succeed.");
+            BusinessDayClock.UtcNowProvider = () => BusinessDayClock.GetPeriodUtc(nov21).EndUtc.AddMinutes(30);
 
             var zNov21Res = await zController.Generate(new GenerateZReadingRequest
             {
@@ -449,8 +450,8 @@ public static partial class Program
                 SoleDeviceCompletenessConfirmed = true
             });
             Assert(zNov21Res is OkObjectResult, "Scenario 17: Finalizing Nov 21 Z-Reading must succeed once both Nov 20 (recovered) and Nov 21 shifts are closed.");
-            var lockedT1 = await auth.PinLogin(new PinLoginDto { PinCode = "9999", TerminalId = 1, BranchId = 1 }) as ObjectResult;
-            Assert(lockedT1?.StatusCode == 423, $"Scenario 17: Genuine Nov 21 Z-Reading must lock Terminal 1 (423), got {lockedT1?.StatusCode}");
+            var t1AfterZ = await auth.PinLogin(new PinLoginDto { PinCode = "9999", TerminalId = 1, BranchId = 1 });
+            Assert(t1AfterZ is OkObjectResult, $"Scenario 17: Terminal 1 must stay usable after the Nov 21 Z-Reading, got {(t1AfterZ as ObjectResult)?.StatusCode}");
         }
         finally
         {

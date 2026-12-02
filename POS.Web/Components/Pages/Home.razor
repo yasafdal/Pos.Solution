@@ -76,8 +76,8 @@ else if (summary != null)
         </div>
         <div class="col-xl-3 col-sm-6">
             <div class="agres-kpi-card">
-                <span class="agres-kpi-label">Average ticket</span>
-                <div class="agres-kpi-value">@CurrencyFormat.Peso(summary.AverageOrderValue)</div>
+                <span class="agres-kpi-label">Average ticket · @AverageTicketPeriodLabel()</span>
+                <div class="agres-kpi-value">@CurrencyFormat.Peso(AverageTicket())</div>
                 <span class="agres-kpi-meta">@summary.ActiveProductsCount products &middot; @summary.ActiveCategoriesCount categories</span>
             </div>
         </div>
@@ -416,6 +416,21 @@ else if (summary != null)
             _ => summary.DailySalesTrend
         };
     }
+
+    // Average ticket follows the selected trend period (Daily = today, Monthly = this month, Yearly = this year).
+    private decimal AverageTicket() => trendPeriod switch
+    {
+        "MONTHLY" => summary!.ThisMonthAverageOrderValue,
+        "YEARLY" => summary!.ThisYearAverageOrderValue,
+        _ => summary!.TodayAverageOrderValue
+    };
+
+    private string AverageTicketPeriodLabel() => trendPeriod switch
+    {
+        "MONTHLY" => "this month",
+        "YEARLY" => "this year",
+        _ => "today"
+    };
 
     private async Task LoadDashboardDataAsync()
     {

@@ -7,7 +7,7 @@ namespace POS.Client.Data;
 
 public static class LocalDatabaseMigrator
 {
-    public const int CurrentSchemaVersion = 8;
+    public const int CurrentSchemaVersion = 9;
 
     public static void Migrate(DbConnection conn, string dbPath, Action ensureCreatedAction)
     {
@@ -127,6 +127,16 @@ public static class LocalDatabaseMigrator
                     ExecuteNonQuery(conn, tx8, "PRAGMA user_version = 8;");
                     tx8.Commit();
                     currentVersion = 8;
+                }
+
+                if (currentVersion < 9)
+                {
+                    MaybeSimulateFailure(9);
+                    using var tx9 = conn.BeginTransaction();
+                    ApplyMigrationV9(conn, tx9);
+                    ExecuteNonQuery(conn, tx9, "PRAGMA user_version = 9;");
+                    tx9.Commit();
+                    currentVersion = 9;
                 }
 
                 if (!VerifyQuickCheck(conn))
@@ -777,6 +787,64 @@ public static class LocalDatabaseMigrator
             INSERT OR IGNORE INTO LocalSchemaMigrations (Version, Description, AppliedAtUtc, AppVersion)
             VALUES
                 (8, 'Receipt Branding ShowCustomerDetailsOnReceipt toggle on LocalBranches and LocalTerminalConfigs', strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), '1.0.5');");
+    }
+
+    private static void ApplyMigrationV9(DbConnection conn, DbTransaction tx)
+    {
+        ExecuteNonQuery(conn, tx, @"
+            CREATE TABLE IF NOT EXISTS LocalAdvanceOrders (
+                AdvanceOrderId TEXT NOT NULL CONSTRAINT PK_LocalAdvanceOrders PRIMARY KEY,
+                ReferenceNumber TEXT NOT NULL DEFAULT '',
+                BranchId INTEGER NOT NULL DEFAULT 0,
+                OutletId INTEGER NOT NULL DEFAULT 0,
+                TerminalId INTEGER NOT NULL DEFAULT 0,
+                CashierId TEXT NOT NULL DEFAULT '',
+                CustomerName TEXT NULL,
+                CustomerPhone TEXT NULL,
+                Notes TEXT NULL,
+                PickupDate TEXT NULL,
+                TotalAmount TEXT NOT NULL DEFAULT '0.0',
+                FulfillmentStatus TEXT NOT NULL DEFAULT 'PENDING_FULFILLMENT',
+                CreatedAt TEXT NOT NULL,
+                FulfilledAt TEXT NULL,
+                FulfilledBy TEXT NULL,
+                SaleTransactionId TEXT NULL,
+                SaleInvoiceNumber TEXT NULL,
+                CancelledAt TEXT NULL,
+                CancelledBy TEXT NULL,
+                CancelReason TEXT NULL,
+                CartJson TEXT NOT NULL DEFAULT '',
+                SyncStatus TEXT NOT NULL DEFAULT 'PENDING',
+                UpdatedAt TEXT NOT NULL
+            );");
+        ExecuteNonQuery(conn, tx, "CREATE INDEX IF NOT EXISTS IX_LocalAdvanceOrders_ReferenceNumber ON LocalAdvanceOrders (ReferenceNumber);");
+        ExecuteNonQuery(conn, tx, @"
+            CREATE TABLE IF NOT EXISTS LocalAdvanceOrderPayments (
+                PaymentId TEXT NOT NULL CONSTRAINT PK_LocalAdvanceOrderPayments PRIMARY KEY,
+                AdvanceOrderId TEXT NOT NULL DEFAULT '',
+                Kind TEXT NOT NULL DEFAULT 'PAYMENT',
+                RefundOfPaymentId TEXT NULL,
+                Amount TEXT NOT NULL DEFAULT '0.0',
+                TenderedAmount TEXT NOT NULL DEFAULT '0.0',
+                ChangeAmount TEXT NOT NULL DEFAULT '0.0',
+                PaymentMethod TEXT NOT NULL DEFAULT 'CASH',
+                ReferenceNumber TEXT NULL,
+                PaidAt TEXT NOT NULL,
+                CashierId TEXT NOT NULL DEFAULT '',
+                TerminalId INTEGER NOT NULL DEFAULT 0,
+                ShiftId INTEGER NULL,
+                ClientShiftId TEXT NULL,
+                ApprovedBy TEXT NULL,
+                SupervisorPinHash TEXT NULL,
+                Reason TEXT NULL,
+                SyncStatus TEXT NOT NULL DEFAULT 'PENDING'
+            );");
+        ExecuteNonQuery(conn, tx, "CREATE INDEX IF NOT EXISTS IX_LocalAdvanceOrderPayments_AdvanceOrderId ON LocalAdvanceOrderPayments (AdvanceOrderId);");
+
+        ExecuteNonQuery(conn, tx, @"
+            INSERT OR IGNORE INTO LocalSchemaMigrations (Version, Description, AppliedAtUtc, AppVersion)
+            VALUES
+                (9, 'Advance orders (downpayment / partial payment ledger)', strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), '1.0.6');");
     }
 
     private static void MaybeSimulateFailure(int targetVersion)

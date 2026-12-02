@@ -44,6 +44,8 @@ public partial class PosDbContext
     partial void OnModelCreatingPartial(ModelBuilder modelBuilder)
     {
         ConfigureZReading(modelBuilder);
+        ConfigureAdvanceOrders(modelBuilder);
+        ConfigureBusinessDays(modelBuilder);
         modelBuilder.Entity<Category>(entity =>
         {
             entity.Property(e => e.ColorHex)

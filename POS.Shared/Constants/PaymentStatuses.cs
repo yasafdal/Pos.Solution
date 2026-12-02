@@ -8,4 +8,6 @@ public static class PaymentStatuses
     public const string Cancelled = "CANCELLED";
     public const string Refunded = "REFUNDED";
     public const string Voided = "VOIDED";
+    public const string Unpaid = "UNPAID";
+    public const string PartiallyPaid = "PARTIALLY_PAID";
 }

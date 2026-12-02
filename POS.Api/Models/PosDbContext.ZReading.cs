@@ -70,12 +70,16 @@ public partial class PosDbContext
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         EnsureImmutableZReadings();
+        EnsureAppendOnlyAdvanceOrderLedger();
+        EnsureImmutableBusinessDays();
         return base.SaveChanges(acceptAllChangesOnSuccess);
     }
 
     public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         EnsureImmutableZReadings();
+        EnsureAppendOnlyAdvanceOrderLedger();
+        EnsureImmutableBusinessDays();
         return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 }

@@ -14,8 +14,8 @@
         <MauiXamlInflator>SourceGen</MauiXamlInflator>
         <ApplicationTitle>POS.Client</ApplicationTitle>
         <ApplicationId>com.agres.pos.client</ApplicationId>
-        <ApplicationDisplayVersion>1.0.6</ApplicationDisplayVersion>
-        <ApplicationVersion>7</ApplicationVersion>
+        <ApplicationDisplayVersion>1.0.7</ApplicationDisplayVersion>
+        <ApplicationVersion>8</ApplicationVersion>
         <PosApiBaseUrl Condition="'$(PosApiBaseUrl)' == ''">https://agres.home.arpa/</PosApiBaseUrl>
         <WindowsPackageType>None</WindowsPackageType>
         <WindowsAppSDKSelfContained Condition="'$(WindowsPackageType)' == 'None'">true</WindowsAppSDKSelfContained>

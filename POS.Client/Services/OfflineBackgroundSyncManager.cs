@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Net.Http;
+using System.Net.Http.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
@@ -12,7 +15,8 @@ namespace POS.Client.Workers
 {
     public interface IOfflineBackgroundSyncService
     {
-        Task<bool> TriggerManualSyncAsync(CancellationToken cancellationToken = default);
+        // resetFailedItems: only explicit user "sync" buttons re-queue NEEDS_ATTENTION rows, so the retry cap holds for automatic triggers.
+        Task<bool> TriggerManualSyncAsync(CancellationToken cancellationToken = default, bool resetFailedItems = false);
     }
 
     public class OfflineBackgroundSyncManager : BackgroundService, IOfflineBackgroundSyncService
@@ -40,20 +44,8 @@ namespace POS.Client.Workers
             // Initial startup delay allowing local DB initialization
             await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
 
-            // Recover any stale UPLOADING records and re-queue previously stuck NEEDS_ATTENTION/FAILED records on startup
-            try
-            {
-                using var scope = _serviceProvider.CreateScope();
-                var coordinator = scope.ServiceProvider.GetRequiredService<IOfflineSyncCoordinator>();
-                await coordinator.RecoverStaleUploadingRecordsAsync(TimeSpan.FromMinutes(2));
-                var syncService = scope.ServiceProvider.GetRequiredService<IOfflineTransactionSyncService>();
-                await syncService.ResetFailedOutboxItemsForRetryAsync();
-            }
-            catch
-            {
-                // Suppress startup recovery errors
-            }
-
+            // Startup recovery happens inside the first cycle under _syncLock: stale UPLOADING rows are recovered every cycle,
+            // and the first online cycle counts as "reconnected" (state starts Unknown), which re-queues NEEDS_ATTENTION once.
             while (!stoppingToken.IsCancellationRequested)
             {
                 await RunSyncCycleAsync(stoppingToken, includeReferenceSync: false, resetFailedItems: false, lockTimeout: TimeSpan.Zero);
@@ -61,9 +53,9 @@ namespace POS.Client.Workers
             }
         }
 
-        public async Task<bool> TriggerManualSyncAsync(CancellationToken cancellationToken = default)
+        public async Task<bool> TriggerManualSyncAsync(CancellationToken cancellationToken = default, bool resetFailedItems = false)
         {
-            return await RunSyncCycleAsync(cancellationToken, includeReferenceSync: true, resetFailedItems: true, lockTimeout: TimeSpan.FromSeconds(10));
+            return await RunSyncCycleAsync(cancellationToken, includeReferenceSync: true, resetFailedItems: resetFailedItems, lockTimeout: TimeSpan.FromSeconds(10));
         }
 
         private async Task<bool> RunSyncCycleAsync(CancellationToken cancellationToken, bool includeReferenceSync, bool resetFailedItems, TimeSpan lockTimeout)
@@ -101,7 +93,14 @@ namespace POS.Client.Workers
                 if (!await DeviceActivationService.EnsureOnlineBearerTokenAsync(httpClient, session, forceRefresh: resetFailedItems))
                 {
                     if (!await DeviceActivationService.EnsureOnlineBearerTokenAsync(httpClient, session, forceRefresh: false))
-                        return false;
+                    {
+                        // Cashier token refused (e.g. cashier restricted after closing): a terminal-only token still uploads queued work.
+                        // This scope's HttpClient is private to the cycle, so the UI's auth header is unaffected.
+                        string? terminalToken = await DeviceActivationService.RequestTerminalSyncTokenAsync(httpClient, session.Terminal?.TerminalId);
+                        if (terminalToken == null)
+                            return false;
+                        httpClient.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", terminalToken);
+                    }
                 }
 
                 bool allOutboxSucceeded = true;
@@ -165,6 +164,9 @@ namespace POS.Client.Workers
                     terminalId = cfg?.TerminalId ?? 0;
                 }
 
+                if (terminalId > 0)
+                    await ReportSyncStatusAsync(httpClient, terminalId, cancellationToken);
+
                 bool refSyncSuccess = true;
                 if (terminalId > 0)
                 {
@@ -207,6 +209,44 @@ namespace POS.Client.Workers
             finally
             {
                 _syncLock.Release();
+            }
+        }
+
+        private (int Unsynced, int Failed) _lastReportedStatus = (-1, -1);
+        private DateTime _lastStatusReportUtc = DateTime.MinValue;
+        private static readonly TimeSpan StatusHeartbeat = TimeSpan.FromMinutes(5);
+
+        // Outbox writers stamp CreatedAt differently: these entity types use Asia/Manila wall-clock time, all others UTC.
+        // Monitoring for the Close Day dashboard: posts only when counts change or every 5 minutes, never blocks or fails the sync cycle.
+        private async Task ReportSyncStatusAsync(HttpClient httpClient, int terminalId, CancellationToken cancellationToken)
+        {
+            try
+            {
+                List<LocalSyncOutbox> pending;
+                using (var localDb = new POS.Client.Data.LocalPosDbContext())
+                {
+                    localDb.InitializeDatabase();
+                    pending = await localDb.SyncOutboxes.AsNoTracking().Where(o => o.Status != "SYNCED")
+                        .Select(o => new LocalSyncOutbox { EntityType = o.EntityType, Status = o.Status, CreatedAt = o.CreatedAt }) // skip PayloadJson
+                        .ToListAsync(cancellationToken);
+                }
+                var nowUtc = POS.Shared.Services.BusinessDayClock.UtcNow();
+                var (unsynced, failed, ageSeconds) = OutboxSyncSummary.Summarize(pending, nowUtc);
+                if ((unsynced, failed) == _lastReportedStatus && nowUtc - _lastStatusReportUtc < StatusHeartbeat) return;
+
+                using var response = await httpClient.PostAsJsonAsync("api/offline-sync/terminal-status", new POS.Shared.Models.TerminalSyncStatusReportDto
+                {
+                    TerminalId = terminalId, UnsyncedCount = unsynced, FailedCount = failed, OldestUnsyncedAgeSeconds = ageSeconds
+                }, cancellationToken);
+                if (response.IsSuccessStatusCode)
+                {
+                    _lastReportedStatus = (unsynced, failed);
+                    _lastStatusReportUtc = nowUtc;
+                }
+            }
+            catch
+            {
+                // Monitoring only.
             }
         }
     }

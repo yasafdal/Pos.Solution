@@ -14,9 +14,13 @@
     <Compile Include="../POS.Client/Data/LocalPosDbContext.cs" Link="Client/LocalPosDbContext.cs" />
     <Compile Include="../POS.Client/Data/LocalPosModels.cs" Link="Client/LocalPosModels.cs" />
     <Compile Include="../POS.Client/Data/LocalHierarchyUpgrade.cs" Link="Client/LocalHierarchyUpgrade.cs" />
+    <Compile Include="../POS.Client/Data/LocalDatabaseMigrator.cs" Link="Client/LocalDatabaseMigrator.cs" />
+    <Compile Include="../POS.Client/Data/LocalDatabaseBackupService.cs" Link="Client/LocalDatabaseBackupService.cs" />
+    <Compile Include="../POS.Client/Services/ClientLicenseService.cs" Link="Client/ClientLicenseService.cs" />
     <Compile Include="../POS.Client/Services/ZReadingLocalReadiness.cs" Link="Client/ZReadingLocalReadiness.cs" />
     <Compile Include="../POS.Client/Services/ShiftSession.cs" Link="Client/ShiftSession.cs" />
     <Compile Include="../POS.Client/Services/PosSessionService.cs" Link="Client/PosSessionService.cs" />
+    <Compile Include="../POS.Client/Services/PosConnectivityService.cs" Link="Client/PosConnectivityService.cs" />
     <Compile Include="../POS.Client/Services/OfflineCheckoutService.cs" Link="Client/OfflineCheckoutService.cs" />
     <Compile Include="../POS.Client/Services/OfflineRetryPolicy.cs" Link="Client/OfflineRetryPolicy.cs" />
     <Compile Include="../POS.Client/Services/OfflineTransactionSyncService.cs" Link="Client/OfflineTransactionSyncService.cs" />

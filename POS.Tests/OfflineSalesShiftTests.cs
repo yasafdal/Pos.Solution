@@ -1309,8 +1309,14 @@ public static partial class Program
             // Now apply 4 AM Business Day Lock on LocalTerminalConfig -> Locked until next day 4:00 AM Manila
             using (var lockDb = new LocalPosDbContext())
             {
+                // Z-Reading no longer writes this lock; the persisted-lock reader is still exercised with a directly seeded row.
                 var term = await lockDb.TerminalConfigs.SingleAsync();
-                ShiftSession.ApplyLocalClosingLock(term, "cashier1", dayUtc.AddHours(-1));
+                var lockedAtUtc = dayUtc.AddHours(-1);
+                term.ClosedBusinessDate = BusinessDayClock.GetBusinessDateString(lockedAtUtc);
+                term.ClosingLockedByCashier = "cashier1";
+                term.ClosingLockedAtUtc = lockedAtUtc;
+                term.ClosingUnlockAtUtc = BusinessDayClock.GetNextBusinessDayStartUtc(lockedAtUtc);
+                term.ClosingLockedTickCount64 = BusinessDayClock.TickCount64();
                 await lockDb.SaveChangesAsync();
             }
 

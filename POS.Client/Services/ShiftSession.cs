@@ -102,7 +102,7 @@ public static class ShiftSession
         }
     }
 
-    private static void AttachActiveTerminalTokenIfMissing(HttpClient http)
+    internal static void AttachActiveTerminalTokenIfMissing(HttpClient http)
     {
         if (http.DefaultRequestHeaders.Authorization == null &&
             !string.IsNullOrWhiteSpace(DeviceActivationService.ActiveTerminalToken) &&
@@ -983,58 +983,6 @@ public static class ShiftSession
             DefaultOpeningFund = cached.DefaultOpeningFund ?? (cached.OpeningFundSource == "OUTLET_DEFAULT" ? cached.EffectiveOpeningFund : null),
             OpeningFundOverride = cached.OpeningFundOverride ?? (cached.OpeningFundSource == "TERMINAL_OVERRIDE" ? cached.EffectiveOpeningFund : null)
         };
-    }
-
-    /// <summary>
-    /// Applies a Terminal-level Z-Reading finalization lock locally until 4:00 AM next Business Date.
-    /// NEVER call this from Close Cashier; call ApplyLocalCashierClosingRestrictionAsync instead.
-    /// </summary>
-    public static void ApplyLocalClosingLock(LocalTerminalConfig? termCfg, string finalizedBy, DateTime finalizedAtUtc)
-    {
-        if (termCfg == null) return;
-        var utcFinalized = BusinessDayClock.NormalizeUtc(finalizedAtUtc);
-        termCfg.ClosedBusinessDate = BusinessDayClock.GetBusinessDateString(utcFinalized);
-        termCfg.ClosingLockedByCashier = finalizedBy;
-        termCfg.ClosingLockedAtUtc = utcFinalized;
-        termCfg.ClosingUnlockAtUtc = BusinessDayClock.GetNextBusinessDayStartUtc(utcFinalized);
-        termCfg.ClosingLockedTickCount64 = BusinessDayClock.TickCount64();
-    }
-
-    /// <summary>
-    /// Persists a Terminal-level Z-Reading lock locally after Z-Reading finalization succeeds for the current Business Date.
-    /// </summary>
-    public static async Task ApplyLocalTerminalZLockAsync(
-        int terminalId,
-        DateOnly businessDate,
-        string finalizedBy,
-        DateTime finalizedAtUtc)
-    {
-        var nowUtc = BusinessDayClock.UtcNow();
-        var unlockAtUtc = BusinessDayClock.GetNextBusinessDayStartUtc(businessDate);
-        string dateStr = businessDate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
-        string currentBizDateStr = BusinessDayClock.GetBusinessDateString(nowUtc);
-        if (string.CompareOrdinal(dateStr, currentBizDateStr) < 0 || nowUtc >= unlockAtUtc)
-            return;
-
-        await LocalPosDbContext.WriteLock.WaitAsync();
-        try
-        {
-            using var db = new LocalPosDbContext();
-            db.InitializeDatabase();
-            var termCfg = await db.TerminalConfigs.FirstOrDefaultAsync(t => t.TerminalId == terminalId)
-                          ?? await db.TerminalConfigs.FirstOrDefaultAsync();
-            if (termCfg != null)
-            {
-                var utcFinalized = BusinessDayClock.NormalizeUtc(finalizedAtUtc);
-                termCfg.ClosedBusinessDate = dateStr;
-                termCfg.ClosingLockedByCashier = finalizedBy;
-                termCfg.ClosingLockedAtUtc = utcFinalized;
-                termCfg.ClosingUnlockAtUtc = unlockAtUtc;
-                termCfg.ClosingLockedTickCount64 = BusinessDayClock.TickCount64();
-                await db.SaveChangesAsync();
-            }
-        }
-        finally { LocalPosDbContext.WriteLock.Release(); }
     }
 
     /// <summary>
@@ -2308,10 +2256,24 @@ public static class ShiftSession
             }
         };
 
-        var seenCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "CASH" };
+        // Same rules as shift closing: DEPOSIT is not a tender; non-cash deposits collected today are expected.
+        string depositCode = POS.Shared.Constants.AdvanceOrderConstants.DepositPaymentMethod;
+        var seenCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "CASH", depositCode };
+        var depositShiftIds = dayShifts.Where(s => s.ShiftId != 0).Select(s => (long?)s.ShiftId).ToList();
+        var depositClientShiftIds = dayClientShiftIds.ToList();
+        var dayDeposits = await db.AdvanceOrderPayments.AsNoTracking()
+            .Where(p => p.TerminalId == terminalId && p.PaymentMethod != "CASH"
+                        && (depositShiftIds.Contains(p.ShiftId) || (p.ClientShiftId != null && depositClientShiftIds.Contains(p.ClientShiftId))))
+            .ToListAsync();
+        decimal depositSettledSales = allPayments
+            .Where(p => string.Equals(p.PaymentMethod, depositCode, StringComparison.OrdinalIgnoreCase)
+                        && string.Equals(p.PaymentStatus, "PAID", StringComparison.OrdinalIgnoreCase))
+            .Sum(p => p.Amount);
         var nonCashCodes = new List<string>();
         foreach (var pm in configuredMethods.Where(m => m.IsActive))
             if (seenCodes.Add(pm.Code)) nonCashCodes.Add(pm.Code);
+        foreach (var d in dayDeposits)
+            if (seenCodes.Add(d.PaymentMethod.Trim())) nonCashCodes.Add(d.PaymentMethod.Trim().ToUpperInvariant());
         foreach (var p in allPayments)
         {
             if (!string.IsNullOrWhiteSpace(p.PaymentMethod) && seenCodes.Add(p.PaymentMethod.Trim()))
@@ -2330,6 +2292,9 @@ public static class ShiftSession
                     && string.Equals(p.PaymentStatus, "REFUNDED", StringComparison.OrdinalIgnoreCase))
                 .Sum(p => p.Amount), 2, MidpointRounding.AwayFromZero);
             decimal mNet = Math.Round(mGross - mRef, 2, MidpointRounding.AwayFromZero);
+            decimal mDeposits = dayDeposits
+                .Where(d => string.Equals(d.PaymentMethod, code, StringComparison.OrdinalIgnoreCase))
+                .Sum(d => POS.Shared.Services.AdvanceOrderLedger.IsRefund(d.Kind) ? -d.Amount : d.Amount);
             reconciliations.Add(new PaymentMethodReconciliationDto
             {
                 PaymentMethodCode = cfg?.Code ?? code.ToUpperInvariant(),
@@ -2340,7 +2305,7 @@ public static class ShiftSession
                 GrossSalesAmount = mGross,
                 RefundAmount = mRef,
                 NetSalesAmount = mNet,
-                ExpectedAmount = mNet,
+                ExpectedAmount = Math.Round(mNet + mDeposits, 2, MidpointRounding.AwayFromZero),
                 DeclaredAmount = 0m,
                 Variance = 0m,
                 Status = activeShiftCount > 0 ? "IN_PROGRESS" : "READ_ONLY"
@@ -2422,7 +2387,7 @@ public static class ShiftSession
             ShiftRefundsAndVoids = voidTotal,
             ShiftNetSales = netSales,
             ShiftCashNetSales = cashNet,
-            ShiftNonCashNetSales = Math.Round(reconciliations.Where(r => !r.IsCash).Sum(r => r.NetSalesAmount), 2, MidpointRounding.AwayFromZero),
+            ShiftNonCashNetSales = Math.Round(reconciliations.Where(r => !r.IsCash).Sum(r => r.NetSalesAmount) + depositSettledSales, 2, MidpointRounding.AwayFromZero),
             OpeningFloat = totalOpeningFloat,
             CashSalesCollected = totalCashSales,
             CashRefunds = totalCashRefunds,
@@ -3409,7 +3374,21 @@ public static class ShiftSession
         });
 
         var nonCashCodes = new List<string>();
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "CASH" };
+        // DEPOSIT only applies money already collected as an advance-order payment; it is never a drawer tender.
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "CASH", POS.Shared.Constants.AdvanceOrderConstants.DepositPaymentMethod };
+
+        // Non-cash advance-order payments taken in this shift must be declared too (cash ones flow through cash movements).
+        string? clientShiftId = shift.ClientShiftId;
+        var shiftDeposits = await db.AdvanceOrderPayments.AsNoTracking()
+            .Where(p => p.TerminalId == shift.TerminalId
+                        && p.PaymentMethod != "CASH"
+                        && ((shift.ShiftId != 0 && p.ShiftId == shift.ShiftId) || (clientShiftId != null && p.ClientShiftId == clientShiftId)))
+            .ToListAsync();
+        foreach (var d in shiftDeposits)
+        {
+            if (!string.IsNullOrWhiteSpace(d.PaymentMethod) && seen.Add(d.PaymentMethod.Trim()))
+                nonCashCodes.Add(d.PaymentMethod.Trim().ToUpperInvariant());
+        }
 
         foreach (var pm in configuredMethods.Where(m => m.IsActive))
         {
@@ -3441,7 +3420,10 @@ public static class ShiftSession
                             && p.PaymentStatus == "REFUNDED")
                 .Sum(p => p.Amount);
             decimal net = Math.Round(gross - refund, 2, MidpointRounding.AwayFromZero);
-            decimal expected = net;
+            decimal depositNet = shiftDeposits
+                .Where(d => string.Equals(d.PaymentMethod, code, StringComparison.OrdinalIgnoreCase))
+                .Sum(d => POS.Shared.Services.AdvanceOrderLedger.IsRefund(d.Kind) ? -d.Amount : d.Amount);
+            decimal expected = Math.Round(net + depositNet, 2, MidpointRounding.AwayFromZero);
             var declEntry = declarations?.FirstOrDefault(d => d != null && string.Equals(d.PaymentMethodCode?.Trim(), code, StringComparison.OrdinalIgnoreCase));
             decimal declared = Math.Round(declEntry?.DeclaredAmount ?? 0m, 2, MidpointRounding.AwayFromZero);
             decimal variance = Math.Round(declared - expected, 2, MidpointRounding.AwayFromZero);
@@ -3630,7 +3612,20 @@ public static class ShiftSession
         dto.PaymentReconciliations = reconciliations;
         dto.TotalNonCashExpected = dto.PaymentReconciliations.Where(r => !r.IsCash).Sum(r => r.ExpectedAmount);
         dto.TotalNonCashDeclared = dto.PaymentReconciliations.Where(r => !r.IsCash).Sum(r => r.DeclaredAmount);
-        dto.TotalNetSales = Math.Round((shift.TotalCashSales - shift.TotalCashRefunds) + dto.TotalNonCashExpected, 2, MidpointRounding.AwayFromZero);
+        // Sales, not drawer expectations: deposits collected are excluded, deposit-settled release sales included.
+        decimal depositSettledSales;
+        using (var salesDb = new LocalPosDbContext())
+        {
+            salesDb.InitializeDatabase();
+            var shiftOrderIds = (await GetLocalOrdersForShiftAsync(salesDb, shift)).Select(o => o.OrderId).ToList();
+            depositSettledSales = (await salesDb.Payments.AsNoTracking()
+                    .Where(p => shiftOrderIds.Contains(p.OrderId) && p.PaymentMethod == POS.Shared.Constants.AdvanceOrderConstants.DepositPaymentMethod
+                                && p.PaymentStatus == POS.Shared.Constants.PaymentStatuses.Paid)
+                    .ToListAsync())
+                .Sum(p => p.Amount);
+        }
+        decimal nonCashNetSales = dto.PaymentReconciliations.Where(r => !r.IsCash).Sum(r => r.NetSalesAmount) + depositSettledSales;
+        dto.TotalNetSales = Math.Round((shift.TotalCashSales - shift.TotalCashRefunds) + nonCashNetSales, 2, MidpointRounding.AwayFromZero);
         dto.ConfiguredNonCashMethods = serverSnapshot?.ConfiguredNonCashMethods != null && serverSnapshot.ConfiguredNonCashMethods.Count > 0
             ? serverSnapshot.ConfiguredNonCashMethods
             : dto.PaymentReconciliations
@@ -3747,7 +3742,7 @@ public static class ShiftSession
             ShiftRefundsAndVoids = shift.TotalCashRefunds,
             ShiftNetSales = dto.TotalNetSales,
             ShiftCashNetSales = Math.Round(shift.TotalCashSales - shift.TotalCashRefunds, 2, MidpointRounding.AwayFromZero),
-            ShiftNonCashNetSales = dto.TotalNonCashExpected,
+            ShiftNonCashNetSales = Math.Round(dto.TotalNetSales - (shift.TotalCashSales - shift.TotalCashRefunds), 2, MidpointRounding.AwayFromZero),
             OpeningFloat = shift.OpeningFloat,
             ExpectedOpeningFund = dto.ExpectedOpeningFund,
             OpeningDiscrepancy = dto.OpeningDiscrepancy,

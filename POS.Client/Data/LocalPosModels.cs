@@ -271,6 +271,63 @@ public class LocalOrder
     public DateTime? ServerReceivedAtUtc { get; set; }
 }
 
+/// <summary>Local cache/outbox copy of an advance (downpayment) order. Not a sale until released at fulfillment.</summary>
+public class LocalAdvanceOrder
+{
+    [Key]
+    public string AdvanceOrderId { get; set; } = Guid.NewGuid().ToString();
+    public string ReferenceNumber { get; set; } = string.Empty;
+    public int BranchId { get; set; }
+    public int OutletId { get; set; }
+    public int TerminalId { get; set; }
+    public string CashierId { get; set; } = string.Empty;
+    public string? CustomerName { get; set; }
+    public string? CustomerPhone { get; set; }
+    public string? Notes { get; set; }
+    public DateTime? PickupDate { get; set; }
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal TotalAmount { get; set; }
+    public string FulfillmentStatus { get; set; } = POS.Shared.Constants.FulfillmentStatuses.PendingFulfillment;
+    public DateTime CreatedAt { get; set; }
+    public DateTime? FulfilledAt { get; set; }
+    public string? FulfilledBy { get; set; }
+    public string? SaleTransactionId { get; set; }
+    public string? SaleInvoiceNumber { get; set; }
+    public DateTime? CancelledAt { get; set; }
+    public string? CancelledBy { get; set; }
+    public string? CancelReason { get; set; }
+    public string CartJson { get; set; } = string.Empty;
+    public string SyncStatus { get; set; } = "PENDING"; // PENDING until the server acknowledged creation
+    public DateTime UpdatedAt { get; set; }
+}
+
+/// <summary>Append-only payment/refund entry of an advance order.</summary>
+public class LocalAdvanceOrderPayment
+{
+    [Key]
+    public string PaymentId { get; set; } = Guid.NewGuid().ToString();
+    public string AdvanceOrderId { get; set; } = string.Empty;
+    public string Kind { get; set; } = POS.Shared.Constants.AdvanceOrderPaymentKinds.Payment;
+    public string? RefundOfPaymentId { get; set; }
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal Amount { get; set; }
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal TenderedAmount { get; set; }
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal ChangeAmount { get; set; }
+    public string PaymentMethod { get; set; } = "CASH";
+    public string? ReferenceNumber { get; set; }
+    public DateTime PaidAt { get; set; }
+    public string CashierId { get; set; } = string.Empty;
+    public int TerminalId { get; set; }
+    public long? ShiftId { get; set; }
+    public string? ClientShiftId { get; set; }
+    public string? ApprovedBy { get; set; }
+    public string? SupervisorPinHash { get; set; }
+    public string? Reason { get; set; }
+    public string SyncStatus { get; set; } = "PENDING"; // PENDING, SYNCED, CONFLICT
+}
+
 public class LocalOrderItem
 {
     [Key]

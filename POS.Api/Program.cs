@@ -125,6 +125,7 @@ builder.Services.AddScoped<POS.Shared.Interfaces.ISequenceService, POS.Api.Servi
 builder.Services.AddScoped<POS.Api.Services.IDiscountCalculationService, POS.Api.Services.DiscountCalculationService>();
 builder.Services.AddScoped<POS.Shared.Interfaces.ISalesReportService, POS.Api.Services.SalesReportService>();
 builder.Services.AddScoped<POS.Api.Services.ILicensingService, POS.Api.Services.LicensingService>();
+builder.Services.AddHostedService<POS.Api.Services.BusinessDayRolloverService>();
 
 // Fix for Npgsql DateTime handling if using local DateTime values
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
@@ -205,6 +206,9 @@ else if (runStartupSchemaChecks)
             try { POS.Api.MigrationRunner.ApplyAgresIdentitySchema(conn); } catch { }
             try { POS.Api.MigrationRunner.ApplyDiscountSyncSchema(conn); } catch { }
             try { POS.Api.MigrationRunner.ApplyOvernightShiftRecoverySchema(conn); } catch { }
+            try { POS.Api.MigrationRunner.ApplyAdvanceOrderSchema(conn); } catch { }
+            try { POS.Api.MigrationRunner.ApplyOrderItemPricingSchema(conn); } catch { }
+            try { POS.Api.MigrationRunner.ApplyBusinessDaySchema(conn); } catch { }
         }
     }
     catch { /* Non-fatal if DB is unreachable at startup */ }

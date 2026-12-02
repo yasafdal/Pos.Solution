@@ -208,9 +208,26 @@
                             </NavLink>
                         </li>
                         <li class="nav-item">
+                            <NavLink class="nav-link" href="advance-orders" Match="NavLinkMatch.Prefix" title="Advance Orders & Deposits" @onclick="HandleNavClick">
+                                <i class="nav-icon bi bi-calendar-check"></i>
+                                <p>Advance Orders</p>
+                            </NavLink>
+                        </li>
+                        <li class="nav-item">
                             <NavLink class="nav-link" href="z-reading-audit" Match="NavLinkMatch.Prefix" title="Z-Reading Archive" @onclick="HandleNavClick">
                                 <i class="nav-icon bi bi-file-earmark-lock"></i>
                                 <p>Z-Reading Archive</p>
+                            </NavLink>
+                        </li>
+                    </Authorized>
+                </AuthorizeView>
+
+                <AuthorizeView Roles="Admin,Manager" Context="closeDayNavCtx">
+                    <Authorized>
+                        <li class="nav-item">
+                            <NavLink class="nav-link" href="close-day" Match="NavLinkMatch.Prefix" title="Close Day" @onclick="HandleNavClick">
+                                <i class="nav-icon bi bi-calendar-check-fill"></i>
+                                <p>Close Day</p>
                             </NavLink>
                         </li>
                     </Authorized>

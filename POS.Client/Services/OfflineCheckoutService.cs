@@ -79,6 +79,11 @@ public class OfflineCheckoutService : IOfflineCheckoutService
         }
 
         bool hasSplits = createDto.Splits is { Count: > 0 };
+        bool usesDeposit = paymentMethod == POS.Shared.Constants.AdvanceOrderConstants.DepositPaymentMethod
+            || (createDto.Splits?.Any(s => string.Equals(s.PaymentMethod?.Trim(), POS.Shared.Constants.AdvanceOrderConstants.DepositPaymentMethod, StringComparison.OrdinalIgnoreCase)) ?? false);
+        if (usesDeposit != !string.IsNullOrWhiteSpace(createDto.AdvanceOrderId))
+            return new OfflineCheckoutResultDto { Success = false, ErrorMessage = "Deposit payments can only release a fully paid advance order." };
+
         if (!hasSplits && paymentMethod == "CASH" && amountTendered < 0m)
         {
             return new OfflineCheckoutResultDto { Success = false, ErrorMessage = "A valid cash tendered amount is required for checkout." };
@@ -178,7 +183,7 @@ public class OfflineCheckoutService : IOfflineCheckoutService
                 {
                     localDisc = await db.Discounts.AsNoTracking()
                         .FirstOrDefaultAsync(d => d.DiscountId == createDto.DiscountTypeId.Value);
-                    if (localDisc != null && !localDisc.IsActive)
+                    if (localDisc != null && !localDisc.IsActive && !usesDeposit) // a paid advance order keeps the discount it was priced with
                     {
                         await transaction.RollbackAsync();
                         return new OfflineCheckoutResultDto
@@ -192,7 +197,7 @@ public class OfflineCheckoutService : IOfflineCheckoutService
                 {
                     localDisc = await db.Discounts.AsNoTracking()
                         .FirstOrDefaultAsync(d => d.Code.ToUpper() == normalizedDiscountCode);
-                    if (localDisc != null && !localDisc.IsActive)
+                    if (localDisc != null && !localDisc.IsActive && !usesDeposit) // a paid advance order keeps the discount it was priced with
                     {
                         await transaction.RollbackAsync();
                         return new OfflineCheckoutResultDto
@@ -303,6 +308,37 @@ public class OfflineCheckoutService : IOfflineCheckoutService
                     changeAmount = paymentMethod == "CASH" ? tendered - totalAmount : 0m;
                 }
 
+                // Releasing an advance order: the sale is created once, settled by the deposits already collected.
+                LocalAdvanceOrder? releasedAdvanceOrder = null;
+                if (usesDeposit)
+                {
+                    releasedAdvanceOrder = await db.AdvanceOrders.FirstOrDefaultAsync(a => a.AdvanceOrderId == createDto.AdvanceOrderId);
+                    string? releaseError;
+                    if (releasedAdvanceOrder == null || releasedAdvanceOrder.BranchId != createDto.BranchId)
+                    {
+                        releaseError = "Advance order was not found for this branch. Refresh advance orders and retry.";
+                    }
+                    else
+                    {
+                        var advanceLedger = await db.AdvanceOrderPayments.AsNoTracking()
+                            .Where(p => p.AdvanceOrderId == releasedAdvanceOrder.AdvanceOrderId && p.SyncStatus != POS.Shared.Constants.AdvanceOrderConstants.ConflictSyncStatus)
+                            .Select(p => new AdvanceOrderPaymentDto { Kind = p.Kind, Amount = p.Amount })
+                            .ToListAsync();
+                        var settlements = hasSplits
+                            ? createDto.Splits!.Select(s => (s.PaymentMethod?.Trim() ?? string.Empty, s.Amount)).ToList()
+                            : new List<(string, decimal)> { (paymentMethod, totalAmount) };
+                        decimal depositApplied = settlements.Where(s => string.Equals(s.Item1, POS.Shared.Constants.AdvanceOrderConstants.DepositPaymentMethod, StringComparison.OrdinalIgnoreCase)).Sum(s => s.Item2);
+                        decimal otherTenders = settlements.Where(s => !string.Equals(s.Item1, POS.Shared.Constants.AdvanceOrderConstants.DepositPaymentMethod, StringComparison.OrdinalIgnoreCase)).Sum(s => s.Item2);
+                        releaseError = AdvanceOrderLedger.ValidateRelease(releasedAdvanceOrder.FulfillmentStatus, releasedAdvanceOrder.TotalAmount,
+                            AdvanceOrderLedger.NetPaid(advanceLedger), totalAmount, depositApplied, otherTenders);
+                    }
+                    if (releaseError != null)
+                    {
+                        await transaction.RollbackAsync();
+                        return new OfflineCheckoutResultDto { Success = false, ErrorMessage = releaseError };
+                    }
+                }
+
                 // 3. Acquire and increment invoice sequence and order sequence atomically inside the SQLite transaction
                 var sequence = await db.InvoiceSequences
                     .FirstOrDefaultAsync(s => s.TerminalId == createDto.TerminalId && s.IsActive);
@@ -380,6 +416,16 @@ public class OfflineCheckoutService : IOfflineCheckoutService
                 };
 
                 db.Orders.Add(localOrder);
+
+                if (releasedAdvanceOrder != null)
+                {
+                    releasedAdvanceOrder.FulfillmentStatus = POS.Shared.Constants.FulfillmentStatuses.Fulfilled;
+                    releasedAdvanceOrder.FulfilledAt = occurredAtLocal;
+                    releasedAdvanceOrder.FulfilledBy = cashierId;
+                    releasedAdvanceOrder.SaleTransactionId = localTransactionId;
+                    releasedAdvanceOrder.SaleInvoiceNumber = invoiceNumber;
+                    releasedAdvanceOrder.UpdatedAt = occurredAtLocal;
+                }
 
                 // 5. Persist Order Items (matched by index to preserve exact decimal totals across duplicate ProductIds)
                 var receiptItems = new List<OrderItemResponseDto>();

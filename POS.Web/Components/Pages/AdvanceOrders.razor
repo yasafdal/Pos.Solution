@@ -1,0 +1,202 @@
+@page "/advance-orders"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = POS.Shared.Constants.PosPermissions.TransactionHistoryPolicy)]
+@using System.Security.Claims
+@using POS.Shared.Constants
+@using POS.Shared.Models
+@using POS.Shared.Interfaces
+@inject HttpClient Http
+@inject IBranchService BranchService
+@inject Microsoft.AspNetCore.Components.Authorization.AuthenticationStateProvider AuthStateProvider
+
+<PageTitle>Advance Orders — AGRES</PageTitle>
+
+<div>
+    <div class="agres-page-header">
+        <div>
+            <h1 class="agres-page-title">Advance Orders &amp; Deposits</h1>
+            <p class="agres-page-subtitle">Downpayments are customer deposits, not sales. The sale is recognized once, when the order is released.</p>
+        </div>
+        <div class="agres-page-actions">
+            <button type="button" class="btn btn-outline-secondary btn-sm text-nowrap" @onclick="LoadAsync">
+                <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+            </button>
+        </div>
+    </div>
+
+    <div class="agres-filter-bar">
+        <div class="row g-3 align-items-end">
+            <div class="col-12 col-md-3">
+                <label class="form-label" for="ao-branch">Branch</label>
+                <select id="ao-branch" class="form-select form-select-sm" value="@(filterBranchId?.ToString() ?? "")" @onchange="e => filterBranchId = int.TryParse(e.Value?.ToString(), out int id) ? id : lockedBranchId" disabled="@lockedBranchId.HasValue">
+                    @if (!lockedBranchId.HasValue)
+                    {
+                        <option value="">All Branches</option>
+                    }
+                    @foreach (var b in allBranches.Where(b => !lockedBranchId.HasValue || b.BranchId == lockedBranchId))
+                    {
+                        <option value="@b.BranchId">@b.Name (@b.Code)</option>
+                    }
+                </select>
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label" for="ao-from">From</label>
+                <input id="ao-from" type="date" class="form-control form-control-sm" @bind="fromDate" />
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label" for="ao-to">To</label>
+                <input id="ao-to" type="date" class="form-control form-control-sm" @bind="toDate" />
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label" for="ao-pay">Payment status</label>
+                <select id="ao-pay" class="form-select form-select-sm" @bind="paymentFilter">
+                    <option value="">Any</option>
+                    @foreach (var s in new[] { PaymentStatuses.Unpaid, PaymentStatuses.PartiallyPaid, PaymentStatuses.Paid, PaymentStatuses.Refunded })
+                    {
+                        <option value="@s">@s</option>
+                    }
+                </select>
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label" for="ao-ful">Fulfillment</label>
+                <select id="ao-ful" class="form-select form-select-sm" @bind="fulfillmentFilter">
+                    <option value="">Any</option>
+                    @foreach (var s in FulfillmentStatuses.All)
+                    {
+                        <option value="@s">@s</option>
+                    }
+                </select>
+            </div>
+            <div class="col-12 col-md-1">
+                <button type="button" class="btn btn-primary btn-sm w-100" @onclick="LoadAsync"><i class="bi bi-funnel"></i></button>
+            </div>
+        </div>
+    </div>
+
+    <ul class="nav nav-tabs mb-3">
+        @foreach (var t in new[] { "Collections", "Outstanding", "Advance orders" })
+        {
+            var tabName = t;
+            <li class="nav-item"><button type="button" class="nav-link @(tab == tabName ? "active" : "")" @onclick="() => tab = tabName">@tabName</button></li>
+        }
+    </ul>
+
+    @if (error != null)
+    {
+        <div class="alert alert-danger">@error</div>
+    }
+    else if (orders == null || collections == null)
+    {
+        <div class="agres-loading-state"><div class="spinner-border spinner-border-sm text-primary me-2"></div>Loading...</div>
+    }
+    else if (tab == "Collections")
+    {
+        <p class="mb-2">
+            Collected <strong>₱@collections.Where(p => p.Kind == AdvanceOrderPaymentKinds.Payment).Sum(p => p.Amount).ToString("N2")</strong>,
+            refunded <strong>₱@collections.Where(p => p.Kind == AdvanceOrderPaymentKinds.Refund).Sum(p => p.Amount).ToString("N2")</strong>,
+            net <strong>₱@collections.Sum(p => p.Kind == AdvanceOrderPaymentKinds.Refund ? -p.Amount : p.Amount).ToString("N2")</strong>
+        </p>
+        <div class="agres-table-card table-responsive">
+            <table class="table agres-table align-middle mb-0" style="min-width: 860px;">
+                <thead><tr><th>Date</th><th>Order no.</th><th>Customer</th><th>Type</th><th>Method</th><th>Ref</th><th class="text-end">Amount</th><th>Cashier</th><th>Approved by</th><th>Terminal</th></tr></thead>
+                <tbody>
+                    @foreach (var p in collections)
+                    {
+                        <tr>
+                            <td>@p.PaidAt.ToString("MMM dd, yyyy HH:mm")</td>
+                            <td class="agres-mono">@p.OrderReferenceNumber</td>
+                            <td>@p.CustomerName</td>
+                            <td>@p.Kind</td>
+                            <td>@p.PaymentMethod</td>
+                            <td class="agres-mono">@p.ReferenceNumber</td>
+                            <td class="text-end">@(p.Kind == AdvanceOrderPaymentKinds.Refund ? "−" : "")₱@p.Amount.ToString("N2")</td>
+                            <td>@p.CashierId</td>
+                            <td>@p.ApprovedBy</td>
+                            <td>#@p.TerminalId</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    else
+    {
+        var rows = tab == "Outstanding" ? outstanding ?? new() : orders;
+        <p class="mb-2">
+            @rows.Count orders • Total <strong>₱@rows.Sum(o => o.TotalAmount).ToString("N2")</strong>
+            • Paid <strong>₱@rows.Sum(o => o.AmountPaid).ToString("N2")</strong>
+            • Outstanding <strong>₱@rows.Where(o => FulfillmentStatuses.IsOpen(o.FulfillmentStatus)).Sum(o => o.Balance).ToString("N2")</strong>
+            @if (tab == "Advance orders")
+            {
+                <span>• Released as sales <strong>₱@rows.Where(o => o.FulfillmentStatus == FulfillmentStatuses.Fulfilled).Sum(o => o.TotalAmount).ToString("N2")</strong></span>
+            }
+        </p>
+        <div class="agres-table-card table-responsive">
+            <table class="table agres-table align-middle mb-0" style="min-width: 960px;">
+                <thead><tr><th>Order no.</th><th>Created</th><th>Customer</th><th>Pickup</th><th class="text-end">Total</th><th class="text-end">Paid</th><th class="text-end">Balance</th><th>Payment</th><th>Fulfillment</th><th>Sale invoice</th></tr></thead>
+                <tbody>
+                    @foreach (var o in rows)
+                    {
+                        <tr>
+                            <td class="agres-mono">@o.ReferenceNumber</td>
+                            <td>@o.CreatedAt.ToString("MMM dd, yyyy")</td>
+                            <td>@o.CustomerName<div class="small text-secondary">@o.CustomerPhone</div></td>
+                            <td>@(o.PickupDate?.ToString("MMM dd, yyyy") ?? "—")</td>
+                            <td class="text-end">₱@o.TotalAmount.ToString("N2")</td>
+                            <td class="text-end">₱@o.AmountPaid.ToString("N2")</td>
+                            <td class="text-end">₱@o.Balance.ToString("N2")</td>
+                            <td>@o.PaymentStatus</td>
+                            <td>@o.FulfillmentStatus</td>
+                            <td class="agres-mono">@o.SaleInvoiceNumber</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@code {
+    private List<BranchDto> allBranches = new();
+    private int? filterBranchId;
+    private int? lockedBranchId;
+    private DateTime fromDate = POS.Shared.Services.BusinessDayClock.GetCurrentBusinessDate().ToDateTime(TimeOnly.MinValue).AddDays(-30);
+    private DateTime toDate = POS.Shared.Services.BusinessDayClock.GetCurrentBusinessDate().ToDateTime(TimeOnly.MinValue);
+    private string paymentFilter = "";
+    private string fulfillmentFilter = "";
+    private string tab = "Collections";
+    private List<AdvanceOrderDto>? orders;
+    private List<AdvanceOrderPaymentDto>? collections;
+    private List<AdvanceOrderDto>? outstanding; // all open orders with a balance, regardless of date range
+    private string? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = (await AuthStateProvider.GetAuthenticationStateAsync()).User;
+        var role = user.FindFirst(ClaimTypes.Role)?.Value ?? user.FindFirst("role")?.Value ?? "";
+        if (!role.Equals("Admin", StringComparison.OrdinalIgnoreCase) && int.TryParse(user.FindFirst("branch_id")?.Value, out int bId))
+            lockedBranchId = filterBranchId = bId;
+        try { allBranches = await BranchService.GetBranchesAsync(); } catch { }
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        error = null;
+        orders = null;
+        collections = null;
+        string from = fromDate.Date.ToString("yyyy-MM-dd");
+        string to = toDate.Date.AddDays(1).ToString("yyyy-MM-dd");
+        string branch = filterBranchId.HasValue ? $"&branchId={filterBranchId}" : "";
+        try
+        {
+            outstanding = await Http.GetFromJsonAsync<List<AdvanceOrderDto>>($"api/advance-orders?take=500&outstandingOnly=true{branch}") ?? new();
+            collections = await Http.GetFromJsonAsync<List<AdvanceOrderPaymentDto>>($"api/advance-orders/collections?from={from}&to={to}{branch}") ?? new();
+            orders = await Http.GetFromJsonAsync<List<AdvanceOrderDto>>(
+                $"api/advance-orders?take=500&from={from}&to={to}{branch}&paymentStatus={Uri.EscapeDataString(paymentFilter)}&fulfillmentStatus={Uri.EscapeDataString(fulfillmentFilter)}") ?? new();
+        }
+        catch (Exception ex)
+        {
+            error = $"Unable to load advance orders: {ex.Message}";
+        }
+    }
+}

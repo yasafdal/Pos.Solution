@@ -2944,7 +2944,7 @@
     {
         try
         {
-            await SyncManager.TriggerManualSyncAsync();
+            await SyncManager.TriggerManualSyncAsync(resetFailedItems: true);
         }
         catch { }
         try

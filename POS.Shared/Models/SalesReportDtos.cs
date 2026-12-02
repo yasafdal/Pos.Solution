@@ -120,7 +120,10 @@ public class DashboardSalesSummaryDto
     public int ThisMonthOrdersCount { get; set; }
     public decimal ThisYearSales { get; set; }
     public int ThisYearOrdersCount { get; set; }
-    public decimal AverageOrderValue { get; set; }
+    // Average ticket per period: that period's paid sales / its paid orders (0 when none).
+    public decimal TodayAverageOrderValue { get; set; }
+    public decimal ThisMonthAverageOrderValue { get; set; }
+    public decimal ThisYearAverageOrderValue { get; set; }
     public int ActiveProductsCount { get; set; }
     public int ActiveCategoriesCount { get; set; }
     public List<SalesReportGroupItemDto> DailySalesTrend { get; set; } = new();

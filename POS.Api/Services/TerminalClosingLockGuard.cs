@@ -236,56 +236,6 @@ public static class TerminalClosingLockGuard
     }
 
     /// <summary>
-    /// Called ONLY when Z-Reading is successfully saved and finalized (inside the same DB transaction).
-    /// Locks the entire terminal for the finalized Business Date (TerminalId + BusinessDate) until 4:00 AM next Business Date.
-    /// </summary>
-    public static async Task<TerminalClosingLockDto> LockTerminalOnZReadingAsync(
-        PosDbContext db,
-        int terminalId,
-        DateOnly businessDate,
-        string finalizedBy,
-        DateTime finalizedAtUtc,
-        CancellationToken ct = default)
-    {
-        var utcFinalized = BusinessDayClock.NormalizeUtc(finalizedAtUtc);
-        var serverNowUtc = BusinessDayClock.UtcNow();
-        string finalizedDateStr = businessDate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
-        string currentBusinessDateStr = BusinessDayClock.GetBusinessDateString(serverNowUtc);
-        DateTime unlockAtUtc = BusinessDayClock.GetNextBusinessDayStartUtc(businessDate);
-
-        var terminal = await db.Terminals.FirstOrDefaultAsync(t => t.TerminalId == terminalId, ct);
-        if (terminal != null &&
-            string.CompareOrdinal(finalizedDateStr, currentBusinessDateStr) >= 0 &&
-            serverNowUtc < unlockAtUtc)
-        {
-            terminal.ClosedBusinessDate = finalizedDateStr;
-            terminal.ClosingLockedByCashier = finalizedBy;
-            terminal.ClosingLockedAtUtc = utcFinalized;
-            terminal.ClosingUnlockAtUtc = unlockAtUtc;
-            terminal.UpdatedAt = serverNowUtc;
-
-            var activeSessions = await db.CashierSessions
-                .Where(s => s.TerminalId == terminalId && s.Status == "ACTIVE")
-                .ToListAsync(ct);
-            foreach (var session in activeSessions)
-            {
-                session.Status = "LOGGED_OUT";
-                session.LogoutAt = utcFinalized;
-                session.LogoutReason = $"Z-Reading finalized for business date {finalizedDateStr}; terminal locked until 4:00 AM";
-            }
-        }
-
-        return BusinessDayClock.EvaluateLock(
-            terminalId: terminalId,
-            closedBusinessDate: terminal?.ClosedBusinessDate,
-            lockedByCashier: terminal?.ClosingLockedByCashier,
-            lockedAtUtc: terminal?.ClosingLockedAtUtc,
-            unlockAtUtc: terminal?.ClosingUnlockAtUtc,
-            candidateCashierUsername: finalizedBy,
-            authoritativeServerUtc: serverNowUtc);
-    }
-
-    /// <summary>
     /// Authorized supervisor correction/reopening workflow for a cashier restricted by Close Cashier.
     /// Preserves all historical CashDrawerShift accountability records immutably and records full reopen audit trail.
     /// </summary>

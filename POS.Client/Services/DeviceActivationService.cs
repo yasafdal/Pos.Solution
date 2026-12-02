@@ -326,6 +326,40 @@ public class DeviceActivationService : IDeviceActivationService
         return TryValidateTokenIdentity(token, expectedUsername) ? token : null;
     }
 
+    /// <summary>
+    /// Terminal-scoped token with no cashier identity, for replaying queued sales. The server accepts a "Terminal" role token
+    /// for any cashier's sale on its own terminal, so a sale still uploads after its cashier logs out. Returns null on failure.
+    /// Never touches the session or the shared ActiveTerminalToken.
+    /// </summary>
+    public static async Task<string?> RequestTerminalSyncTokenAsync(HttpClient httpClient, int? terminalId = null)
+    {
+        try
+        {
+            LocalTerminalConfig? cfg;
+            using (var db = new LocalPosDbContext())
+            {
+                db.InitializeDatabase();
+                cfg = terminalId > 0
+                    ? await db.TerminalConfigs.AsNoTracking().FirstOrDefaultAsync(t => t.TerminalId == terminalId)
+                    : await db.TerminalConfigs.AsNoTracking().FirstOrDefaultAsync();
+            }
+            string? deviceUuid = !string.IsNullOrWhiteSpace(cfg?.DeviceUuid) ? cfg!.DeviceUuid : cfg?.TerminalIdentifier;
+            if (cfg == null || string.IsNullOrWhiteSpace(deviceUuid))
+                return null;
+
+            using var resp = await System.Net.Http.Json.HttpClientJsonExtensions.PostAsJsonAsync(httpClient, "api/terminals/session-token",
+                new TerminalSessionTokenRequestDto { TerminalId = cfg.TerminalId, DeviceUuid = deviceUuid });
+            if (!resp.IsSuccessStatusCode)
+                return null;
+            var dto = await System.Net.Http.Json.HttpContentJsonExtensions.ReadFromJsonAsync<TerminalSessionTokenResponseDto>(resp.Content);
+            return string.IsNullOrWhiteSpace(dto?.Token) ? null : dto.Token;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     public static async Task<bool> EnsureOnlineBearerTokenAsync(HttpClient httpClient, PosSessionService? session = null, bool forceRefresh = false)
     {
         var result = await EnsureOnlineBearerTokenWithStatusAsync(httpClient, session, forceRefresh);

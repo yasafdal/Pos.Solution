@@ -163,6 +163,14 @@
             </button>
 
             <button type="button"
+                    class="workspace-nav-btn @(CurrentRelativePath.Equals("advance-orders", StringComparison.OrdinalIgnoreCase) ? "active" : "")"
+                    @onclick='() => NavigateWorkspace("/advance-orders")'
+                    title="Advance orders (downpayments)">
+                <i class="bi bi-calendar-check workspace-nav-icon"></i>
+                <span class="workspace-nav-label">Advance orders</span>
+            </button>
+
+            <button type="button"
                     class="workspace-nav-btn @(IsCashierActive ? "active" : "")"
                     @onclick='() => NavigateWorkspace("/cash-drawer")'
                     title="Cashier session and blind closing">

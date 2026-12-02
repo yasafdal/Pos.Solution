@@ -81,6 +81,11 @@
             <main class="app-main">
                 <div class="app-content py-4 px-3 px-lg-4">
                     <div class="agres-page">
+                        <AuthorizeView Roles="Admin,Manager" Context="closeDayCtx">
+                            <Authorized>
+                                <CloseDayBanner />
+                            </Authorized>
+                        </AuthorizeView>
                         @Body
                     </div>
                 </div>

@@ -20,6 +20,8 @@
 @inject POS.Client.Services.IReferenceDataSyncService ReferenceDataSync
 @inject POS.Client.Services.ICashDrawerHardwareService CashDrawerHardware
 @inject IJSRuntime Js
+@inject POS.Client.Services.AdvanceOrderService AdvanceOrders
+@inject POS.Client.Services.IPrinterService Printer
 @implements IDisposable
 
 @if (!Session.IsAuthenticated)
@@ -1308,6 +1310,19 @@ else
                         </button>
 
                         <button type="button"
+                                class="pos-split-pill-toggle @(isAdvanceMode ? "active" : "")"
+                                @onclick="() => ToggleAdvanceMode(!isAdvanceMode)"
+                                disabled="@isProcessingPayment"
+                                role="switch"
+                                aria-checked="@(isAdvanceMode ? "true" : "false")"
+                                title="Take a downpayment now and collect the balance at pickup">
+                            <span class="pos-split-pill-track" aria-hidden="true">
+                                <span class="pos-split-pill-thumb"></span>
+                            </span>
+                            <span class="pos-split-pill-text">Advance order</span>
+                        </button>
+
+                        <button type="button"
                                 class="pos-modal-close-btn"
                                 @onclick="ClosePaymentModal"
                                 disabled="@isProcessingPayment"
@@ -1358,6 +1373,13 @@ else
                                         }
                                     </div>
                                     <div class="pos-due-amount">₱@currentOrderResponse.TotalAmount.ToString("N2")</div>
+                                    @if (isAdvanceMode)
+                                    {
+                                        <div class="d-flex justify-content-between pos-split-progress-meta mt-2 pos-tabular">
+                                            <span>Downpayment: ₱@advanceDownpayment.ToString("N2")</span>
+                                            <span class="text-warning fw-semibold">Balance at pickup: ₱@(Math.Max(0m, currentOrderResponse.TotalAmount - advanceDownpayment).ToString("N2"))</span>
+                                        </div>
+                                    }
                                     @if (isSplitPaymentMode)
                                     {
                                         var paid = paymentSplits.Sum(s => s.Amount);
@@ -1498,7 +1520,66 @@ else
 
                             <!-- RIGHT COLUMN -->
                             <div class="pos-payment-right-col">
-                                @if (isSplitPaymentMode)
+                                @if (isAdvanceMode)
+                                {
+                                    var advanceBalance = Math.Max(0m, currentOrderResponse.TotalAmount - advanceDownpayment);
+                                    <div class="pos-action-panel">
+                                        <label class="pos-section-label">Advance order (downpayment)</label>
+                                        <div class="mb-3">
+                                            <label for="advance-downpayment" class="pos-section-label">Downpayment amount</label>
+                                            <div class="pos-tender-input-wrap @(advanceDownpayment <= 0m || advanceDownpayment > currentOrderResponse.TotalAmount ? "is-warning" : "")">
+                                                <span class="pos-currency-symbol" aria-hidden="true">₱</span>
+                                                <input id="advance-downpayment" type="number" min="0.01" step="0.01" inputmode="decimal"
+                                                       class="pos-tender-input" @bind="advanceDownpayment" @bind:event="oninput" @bind:after="ClearPaymentError" placeholder="0.00" />
+                                                <button type="button" class="pos-input-pill-btn" @onclick="() => advanceDownpayment = Math.Round(currentOrderResponse.TotalAmount / 2m, 2)">50%</button>
+                                                <button type="button" class="pos-input-pill-btn" @onclick="() => advanceDownpayment = currentOrderResponse.TotalAmount">Full</button>
+                                            </div>
+                                            <div class="pos-field-validation-msg is-info mt-2">
+                                                <i class="bi bi-info-circle" aria-hidden="true"></i>
+                                                <span>Remaining balance ₱@advanceBalance.ToString("N2") is collected at pickup. The official invoice is issued on release.</span>
+                                            </div>
+                                        </div>
+                                        @if (IsCashMethod(selectedPaymentMethod))
+                                        {
+                                            <div class="mb-3">
+                                                <label for="advance-cash-tendered" class="pos-section-label">Cash tendered</label>
+                                                <div class="pos-tender-input-wrap @(cashTendered < advanceDownpayment ? "is-warning" : "")">
+                                                    <span class="pos-currency-symbol" aria-hidden="true">₱</span>
+                                                    <input id="advance-cash-tendered" type="number" min="0" step="0.01" inputmode="decimal"
+                                                           class="pos-tender-input" @bind="cashTendered" @bind:event="oninput" @bind:after="ClearPaymentError" placeholder="0.00" />
+                                                    <button type="button" class="pos-input-pill-btn" @onclick="() => cashTendered = advanceDownpayment">Exact</button>
+                                                </div>
+                                                <div class="pos-change-sub mt-1 pos-tabular">Change: ₱@(Math.Max(0m, cashTendered - advanceDownpayment).ToString("N2"))</div>
+                                            </div>
+                                        }
+                                        else if (selectedPaymentMethod?.RequiresReference == true)
+                                        {
+                                            <div class="mb-3">
+                                                <label for="advance-ref" class="pos-section-label">Reference or approval code <span class="text-danger">*</span></label>
+                                                <input id="advance-ref" type="text" class="form-control pos-payment-ref-input font-monospace" @bind="referenceNumber" @bind:event="oninput" @bind:after="ClearPaymentError" />
+                                            </div>
+                                        }
+                                        <div class="row g-2">
+                                            <div class="col-12">
+                                                <label class="form-label" for="advance-customer">Customer name <span class="text-danger">*</span></label>
+                                                <input id="advance-customer" type="text" class="form-control pos-payment-text-input" @bind="customerName" @bind:event="oninput" />
+                                            </div>
+                                            <div class="col-sm-6">
+                                                <label class="form-label" for="advance-phone">Contact number</label>
+                                                <input id="advance-phone" type="tel" class="form-control pos-payment-text-input" @bind="advancePhone" @bind:event="oninput" />
+                                            </div>
+                                            <div class="col-sm-6">
+                                                <label class="form-label" for="advance-pickup">Pickup date</label>
+                                                <input id="advance-pickup" type="date" class="form-control pos-payment-text-input" @bind="advancePickupDate" />
+                                            </div>
+                                            <div class="col-12">
+                                                <label class="form-label" for="advance-notes">Notes</label>
+                                                <input id="advance-notes" type="text" class="form-control pos-payment-text-input" @bind="advanceNotes" @bind:event="oninput" placeholder="e.g. pickup time, special instructions" />
+                                            </div>
+                                        </div>
+                                    </div>
+                                }
+                                else if (isSplitPaymentMode)
                                 {
                                     var remaining = currentOrderResponse.TotalAmount - paymentSplits.Sum(s => s.Amount);
                                     var splitNeedsRef = !IsCashMethod(currentSplitMethod) && currentSplitMethod?.RequiresReference == true;
@@ -1802,11 +1883,17 @@ else
                         <button type="button"
                                 class="btn btn-success pos-confirm-btn"
                                 disabled="@IsConfirmDisabled()"
-                                @onclick="ConfirmPayment">
+                                @onclick="OnConfirmClicked">
                             @if (isProcessingPayment)
                             {
                                 <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
                                 <span>Processing payment...</span>
+                            }
+                            else if (isAdvanceMode)
+                            {
+                                <i class="bi bi-calendar-check" aria-hidden="true"></i>
+                                <span>Save advance order</span>
+                                <span class="pos-confirm-amount pos-tabular">₱@advanceDownpayment.ToString("N2")</span>
                             }
                             else
                             {
@@ -1821,6 +1908,36 @@ else
         </div>
     </div>
 }
+
+<PosModalShell IsOpen="@(savedAdvanceOrder != null)"
+               Title="Advance order saved"
+               Size="md"
+               OnClose="() => savedAdvanceOrder = null">
+    <ChildContent>
+        @if (savedAdvanceOrder != null)
+        {
+            <dl class="row mb-0 pos-tabular">
+                <dt class="col-5">Order no.</dt><dd class="col-7 font-monospace">@savedAdvanceOrder.ReferenceNumber</dd>
+                <dt class="col-5">Customer</dt><dd class="col-7">@savedAdvanceOrder.CustomerName</dd>
+                <dt class="col-5">Total</dt><dd class="col-7">₱@savedAdvanceOrder.TotalAmount.ToString("N2")</dd>
+                <dt class="col-5">Paid</dt><dd class="col-7">₱@savedAdvanceOrder.AmountPaid.ToString("N2")</dd>
+                <dt class="col-5">Balance</dt><dd class="col-7 fw-semibold">₱@savedAdvanceOrder.Balance.ToString("N2")</dd>
+                <dt class="col-5">Payment status</dt><dd class="col-7">@savedAdvanceOrder.PaymentStatus</dd>
+                <dt class="col-5">Fulfillment</dt><dd class="col-7">@savedAdvanceOrder.FulfillmentStatus</dd>
+            </dl>
+            @if (savedAdvanceChange > 0m)
+            {
+                <div class="alert alert-success mt-3 mb-0">Change due: ₱@savedAdvanceChange.ToString("N2")</div>
+            }
+        }
+    </ChildContent>
+    <FooterContent>
+        <button type="button" class="btn btn-outline-secondary" @onclick="PrintAdvanceAcknowledgement">
+            <i class="bi bi-printer" aria-hidden="true"></i> Print acknowledgement
+        </button>
+        <button type="button" class="btn btn-success" @onclick="() => savedAdvanceOrder = null">Done</button>
+    </FooterContent>
+</PosModalShell>
 
 <!-- Open Shift Modal (Shared DenominationCounterGrid inside PosModalShell) -->
 <PosModalShell IsOpen="@openingShiftModal"
@@ -3298,8 +3415,149 @@ else
     private static bool IsCashMethodCode(string? code) =>
         string.Equals(code?.Trim(), "CASH", StringComparison.OrdinalIgnoreCase);
 
+    // ---- Advance order (downpayment now, balance at pickup) ----
+    private bool isAdvanceMode;
+    private decimal advanceDownpayment;
+    private string? advancePhone;
+    private DateTime? advancePickupDate;
+    private string? advanceNotes;
+    private AdvanceOrderDto? savedAdvanceOrder;
+    private decimal savedAdvanceChange;
+
+    private void ToggleAdvanceMode(bool enable)
+    {
+        if (enable && isSplitPaymentMode) ToggleSplitPayment(false);
+        isAdvanceMode = enable;
+        paymentError = null;
+        if (enable && currentOrderResponse != null)
+        {
+            advanceDownpayment = Math.Round(currentOrderResponse.TotalAmount / 2m, 2);
+            cashTendered = advanceDownpayment;
+        }
+        else if (!enable && currentOrderResponse != null)
+        {
+            cashTendered = currentOrderResponse.TotalAmount;
+        }
+    }
+
+    private void ResetAdvanceFields()
+    {
+        isAdvanceMode = false;
+        advanceDownpayment = 0m;
+        advancePhone = advanceNotes = null;
+        advancePickupDate = null;
+    }
+
+    private Task OnConfirmClicked() => isAdvanceMode ? ConfirmAdvanceOrder() : ConfirmPayment();
+
+    private string? GetAdvanceBlockedHint()
+    {
+        if (currentOrderResponse == null) return null;
+        string? amountError = POS.Shared.Services.AdvanceOrderLedger.ValidateCollection(advanceDownpayment, currentOrderResponse.TotalAmount, 0m);
+        if (amountError != null) return amountError;
+        if (selectedPaymentMethod == null) return "Select a payment method";
+        if (IsCashMethod(selectedPaymentMethod) && cashTendered < advanceDownpayment) return $"Short by ₱{(advanceDownpayment - cashTendered):N2}";
+        if (!IsCashMethod(selectedPaymentMethod) && selectedPaymentMethod.RequiresReference && string.IsNullOrWhiteSpace(referenceNumber)) return "Reference code required";
+        if (string.IsNullOrWhiteSpace(customerName)) return "Customer name required";
+        return null;
+    }
+
+    private async Task ConfirmAdvanceOrder()
+    {
+        if (isProcessingPayment || currentOrderResponse == null) return;
+        string? blocked = GetAdvanceBlockedHint();
+        if (blocked != null) { paymentError = blocked; return; }
+        isProcessingPayment = true;
+        paymentError = null;
+        StateHasChanged();
+        try
+        {
+            if (!await VerifyPaymentShift()) { isPaymentModalOpen = false; return; }
+            var terminal = Session.Terminal!;
+            var cart = new OrderCreateDto
+            {
+                BranchId = terminal.BranchId,
+                OutletId = terminal.OutletId,
+                TerminalId = terminal.TerminalId,
+                CashierId = Session.Username!.Trim(),
+                OrderType = IsRetail ? "RETAIL" : selectedServiceMode,
+                DiscountAmount = Cart.ActiveDiscountAmount,
+                DiscountTypeId = Cart.ActiveDiscountCode != "NONE" ? Cart.ActiveDiscountTypeId : null,
+                DiscountCode = Cart.ActiveDiscountCode != "NONE" ? Cart.ActiveDiscountCode : null,
+                DiscountMethod = Cart.ActiveDiscountMethod,
+                DiscountValue = Cart.ActiveDiscountValue,
+                ManualDiscountPercentage = Cart.ManualDiscountPercentage,
+                ManualDiscountAmount = Cart.ManualDiscountAmount,
+                PromoDiscountAmount = Cart.PromoDiscountAmount,
+                CustomerCardNumber = Cart.CustomerCardNumber,
+                CustomerName = customerName?.Trim(),
+                CustomerAddress = string.IsNullOrWhiteSpace(customerAddress) ? null : customerAddress.Trim(),
+                CustomerTin = string.IsNullOrWhiteSpace(customerTin) ? null : customerTin.Trim(),
+                CustomerBusinessStyle = string.IsNullOrWhiteSpace(customerBusinessStyle) ? null : customerBusinessStyle.Trim(),
+                Items = Cart.Items.Select(ci => new OrderItemCreateDto
+                {
+                    ProductId = ci.ProductId,
+                    ProductName = ci.ProductName,
+                    ProductShortCode = ci.ProductShortCode,
+                    Quantity = ci.Quantity,
+                    BasePrice = ci.BasePrice,
+                    PricingMethod = ci.PricingMethod,
+                    UnitOfMeasure = ci.UnitOfMeasure,
+                    TargetAmount = ci.TargetAmount,
+                    IsComplimentary = ci.IsComplimentary,
+                    ParentProductId = ci.ParentProductId,
+                    TaxName = ci.TaxName ?? "VATable",
+                    IsKitchenItem = ci.IsKitchenItem,
+                    IsBarItem = ci.IsBarItem,
+                    SpecialInstructions = ci.SpecialInstructions,
+                    Modifiers = ci.SelectedModifiers?.Select(m => new OrderItemModifierCreateDto
+                    {
+                        ModifierOptionId = m.ModifierOptionId,
+                        ProductId = m.ProductId,
+                        ModifierName = m.Name,
+                        AdditionalPrice = m.Price,
+                        Quantity = m.EffectiveQuantity
+                    }).ToList() ?? new()
+                }).ToList()
+            };
+
+            var result = await AdvanceOrders.CreateAsync(cart, currentOrderResponse.TotalAmount, advanceDownpayment,
+                selectedPaymentMethod!.Code, cashTendered, referenceNumber, customerName!, advancePhone, advancePickupDate, advanceNotes);
+            if (!result.Success)
+            {
+                paymentError = result.Error;
+                Toast.Error(result.Error ?? "Could not save the advance order.", "Advance order");
+                return;
+            }
+
+            savedAdvanceChange = IsCashMethod(selectedPaymentMethod) ? Math.Max(0m, cashTendered - advanceDownpayment) : 0m;
+            isPaymentModalOpen = false;
+            currentOrderResponse = null;
+            Cart.Clear();
+            tableNumber = string.Empty;
+            headCount = 1;
+            customerName = customerAddress = customerTin = customerBusinessStyle = string.Empty;
+            ResetAdvanceFields();
+            savedAdvanceOrder = result.Order;
+            _ = BackgroundSyncService.TriggerManualSyncAsync();
+        }
+        finally
+        {
+            isProcessingPayment = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task PrintAdvanceAcknowledgement()
+    {
+        if (savedAdvanceOrder == null) return;
+        var result = await Printer.PrintTextAsync(AdvanceOrderService.FormatAcknowledgement(savedAdvanceOrder, Session.Terminal?.BranchName, savedAdvanceOrder.Payments.LastOrDefault()));
+        if (!result.Success) Toast.Error(result.Message ?? "Printing failed.", "Printer");
+    }
+
     private void ToggleSplitPayment(bool enable)
     {
+        if (enable && isAdvanceMode) ResetAdvanceFields();
         isSplitPaymentMode = enable;
         paymentError = null;
         if (enable && currentOrderResponse != null)
@@ -4113,6 +4371,7 @@ else
         customerTin = null;
         customerBusinessStyle = null;
         showCustomerDetailsAccordion = false;
+        ResetAdvanceFields();
         StateHasChanged();
     }
 
@@ -4199,6 +4458,7 @@ else
     private string? GetConfirmBlockedHint()
     {
         if (isProcessingPayment || currentOrderResponse == null) return null;
+        if (isAdvanceMode) return GetAdvanceBlockedHint();
         if (isSplitPaymentMode)
         {
             if (!paymentSplits.Any()) return "Add at least one payment split";
@@ -4222,6 +4482,7 @@ else
     private bool IsConfirmDisabled()
     {
         if (isProcessingPayment || currentOrderResponse == null) return true;
+        if (isAdvanceMode) return GetAdvanceBlockedHint() != null;
         if (isSplitPaymentMode)
         {
             return Math.Abs(paymentSplits.Sum(s => s.Amount) - currentOrderResponse.TotalAmount) > 0.01m;

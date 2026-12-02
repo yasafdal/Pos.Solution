@@ -125,7 +125,7 @@ public static partial class Program
         await RunTestAsync("MENU04. Supervisor attributes, manager branch isolation and cashier terminal isolation", TestMenuDisplayModeAuthorization);
         await RunTestAsync("MENU05. PostgreSQL integer default, allowed values and discoverable migration", TestMenuDisplayModeDatabaseModel);
         await RunTestAsync("FUND01. Initial Cash Fund Outlet default inheritance, Terminal override, denomination opening count, discrepancy tracking, and active shift isolation", TestInitialCashFundManagementAndOpeningProcess);
-        await RunTestAsync("LOCK01. Cashier account restriction and POS terminal locking after closing until 4:00 AM Asia/Manila", TestCashierAndTerminalClosingLockUntil4Am);
+        await RunTestAsync("LOCK01. Close Cashier restriction until 4:00 AM; Z-Reading only after the day ends and never locks the terminal", TestCashierAndTerminalClosingLockUntil4Am);
         await RunTestAsync("PHASE1A-01. Session-token endpoint strictly issues Terminal role (never Admin/Cashier) and validates lock", TestPhase1A_SessionTokenNeverMintsAdmin);
         await RunTestAsync("PHASE1A-02. BIR InvoiceSequence block preservation (zero number burning on sync/re-login)", TestPhase1A_OfflineReferenceDataPreservesInvoiceSequenceBlock);
         await RunTestAsync("PAYMENT-01. Standardize payment status to PAID (offline/online/sync/void/receipt/migration)", TestPaymentStatusStandardization);
@@ -236,7 +236,7 @@ public static partial class Program
         await RunTestAsync("DISC-SYNC-01. Discount Type IsActive Sync (PG->SQLite): Incremental sync, activation/deactivation, StateHash self-heal, restart/offline persistence, historical preservation & API guards", TestDiscSync01_IsActiveSyncIncrementalFilteringOfflineAndApiValidation);
         await RunTestAsync("WF-01. Close Cashier Separation: Restricts ONLY CashierId+TerminalId+BusinessDate (Cashier A works on T2; Cashier B works on T1; failed close never restricts)", TestWorkflow01_CloseCashierScopeAndMultiTerminalIsolation);
         await RunTestAsync("WF-02. Anytime Read-Only X-Reading: Runs repeatedly while shifts are OPEN across multiple cashiers with zero mutations & Supervisor role/PIN auth", TestWorkflow02_AnytimeReadOnlyXReadingWhileShiftsOpenAndRepeatable);
-        await RunTestAsync("WF-03. Z-Reading End-of-Day Finalization: Role/open-shift/accountability guards, atomic Terminal+BusinessDate lock (T2 stays open), failed Z never locks & 4:00 AM reset", TestWorkflow03_ZReadingGuardsAtomicTerminalLockMultiTerminalAnd4AmReset);
+        await RunTestAsync("WF-03. Z-Reading End-of-Day Finalization: Role/open-shift/accountability guards, only after the 4:00 AM cutoff, never locks the terminal (T1 and T2 stay usable)", TestWorkflow03_ZReadingGuardsAtomicTerminalLockMultiTerminalAnd4AmReset);
         await RunTestAsync("WF-04. Offline Close Cashier, Offline X-Reading, Supervisor Reopen Audit & Idempotent Reconnect Sync", TestWorkflow04_OfflineCloseCashierAnytimeXReadingSupervisorReopenAndIdempotentSync);
         await RunTestAsync("OWN-01. Logout vs Close Cashier & Single Shift Ownership (Online): Logout preserves shift, blocks Cashier B across all endpoints, Cashier A resumes without duplicates, Close releases ownership", TestShiftOwnership01_OnlineLogoutResumeCloseReleaseMultiTerminalAndReadings);
         await RunTestAsync("OWN-02. Logout & Shift Ownership (Offline E2E): Offline blocked login, restart persistence, network-fail safety, offline X-Reading, Close release & idempotent reconnect sync", TestShiftOwnership02_OfflineLogoutBlockedLoginRestartPersistenceAndReconnectSync);
@@ -252,6 +252,9 @@ public static partial class Program
         await RunTestAsync("ACK-RCPT-02. Acknowledgement Receipt Complex Cases: Multi-Item, Modifiers, Long Names 58mm/80mm Wrapping & USB/Ethernet Byte Parity", TestAckReceipt02_MultipleItemsModifiersLongNamesAndUsbEthernetParity);
         await RunTestAsync("PREP-RCPT-01. Kitchen & Bar Preparation Receipts: Unified Sales Receipt Design, Logo/Font B, Order/Date Split, No Cashier, Routing, Modifiers, Notes & USB/Ethernet Parity", TestPrepTicket01_UnifiedSalesDesignRoutingModifiersNotesAndUsbEthernetParity);
         await RunTestAsync("PREP-RCPT-02. Kitchen Receipt Weight-Based Matrix: By Amount (Php500/Php1,000), By Weight (0.5/1/2/1.25/5 kg), No Total Weight & Cart->SQLite->Sync->API Parity", TestPrepTicket02_WeightByAmountVsByWeightMatrixAndEndToEndPipeline);
+        await RunAdvanceOrderTestsAsync();
+        await RunBusinessDayTestsAsync();
+        await RunSalesReportTimezoneTestsAsync();
 
         Console.WriteLine($"\n=== Summary: {_passed} passed, {_failed} failed ===");
         return _failed == 0 ? 0 : 1;
@@ -1417,11 +1420,11 @@ public static partial class Program
             var activateRes2BeforeZ = await sessionsController2.ActivateSession(new CashierSessionActivateDto { BranchId = 1, TerminalId = 1 });
             Assert(activateRes2BeforeZ is OkObjectResult, "ActivateSession for cashier2 must succeed before Z-Reading finalization.");
 
-            // Now finalize Z-Reading for 2026-10-20 -> atomically locks Terminal 1 for ALL cashiers until 4:00 AM!
+            // Z-Reading for 2026-10-20 is refused while that business day is still running (before 4:00 AM Manila).
             db.ZReadingTerminalStates.Add(new ZReadingTerminalState { TerminalId = 1, FirstBusinessDate = new DateOnly(2026, 10, 20), ConfiguredBy = "verified" });
             await db.SaveChangesAsync();
             var zSvc = new ZReadingService(db, BuildWorkflowJwtConfig());
-            await zSvc.GenerateAsync(new GenerateZReadingRequest
+            var zRequest = new GenerateZReadingRequest
             {
                 TerminalId = 1,
                 BusinessDate = new DateOnly(2026, 10, 20),
@@ -1430,43 +1433,40 @@ public static partial class Program
                 AllLocalOutboxesDrained = true,
                 NoUnresolvedLocalTransactions = true,
                 SoleDeviceCompletenessConfirmed = true
-            }, "manager1");
+            };
+            bool refusedBeforeCutoff = false;
+            try { await zSvc.GenerateAsync(zRequest, "manager1"); }
+            catch (ZReadingException ex) when (ex.Message.Contains("has not ended")) { refusedBeforeCutoff = true; }
+            Assert(refusedBeforeCutoff, "Z-Reading for a business day that has not ended (before 4:00 AM) must be refused.");
 
-            var terminalAfterZ = await db.Terminals.FindAsync(1);
-            Assert(terminalAfterZ!.ClosedBusinessDate == "2026-10-20" && terminalAfterZ.ClosingLockedByCashier == "manager1",
-                "Z-Reading finalization must lock Terminal.ClosedBusinessDate for the finalized Business Date.");
-
-            var pinLoginCashier2AfterZ = await authController.PinLogin(new PinLoginDto { PinCode = "2222", TerminalId = 1, BranchId = 1 });
-            var pinRes2 = pinLoginCashier2AfterZ as ObjectResult;
-            Assert(pinRes2 != null && pinRes2.StatusCode == 423, $"After Z-Reading, all cashiers on locked terminal must get 423 Locked, got {pinRes2?.StatusCode}");
-
-            var activateRes2 = await sessionsController2.ActivateSession(new CashierSessionActivateDto { BranchId = 1, TerminalId = 1 });
-            Assert((activateRes2 as ObjectResult)?.StatusCode == 423, "ActivateSession for other cashier on Z-Reading-locked terminal must return 423.");
-
-            var openWhileLocked = await cashDrawerCashier2.OpenShift(new OpenShiftDto
-            {
-                BranchId = 1,
-                TerminalId = 1,
-                CashierId = "cashier2",
-                OpeningFloat = 2000.00m
-            });
-            Assert(openWhileLocked is ConflictObjectResult, "OpenShift on locked terminal must return ConflictObjectResult.");
-
-            // 5. At 3:59:59 AM Asia/Manila (19:59:59 UTC), terminal and cashier remain locked
+            // 5. At 3:59:59 AM Asia/Manila (19:59:59 UTC): cashier1 is still restricted; the terminal itself is never locked.
             POS.Shared.Services.BusinessDayClock.UtcNowProvider = () => new DateTime(2026, 10, 20, 19, 59, 59, DateTimeKind.Utc);
             var lockStatusBefore4Am = (TerminalClosingLockDto)((OkObjectResult)(await cashDrawerCashier1.GetTerminalLockStatus(1, "cashier1")).Result!).Value!;
-            Assert(lockStatusBefore4Am.IsTerminalLocked && lockStatusBefore4Am.IsCashierRestricted,
-                "At 3:59:59 AM Manila, both terminal lock and cashier restriction must still be active.");
+            Assert(!lockStatusBefore4Am.IsTerminalLocked && lockStatusBefore4Am.IsCashierRestricted,
+                "At 3:59:59 AM Manila, only the Close Cashier restriction applies; the terminal must not be locked.");
 
-            // 6. At exactly 4:00:00 AM Asia/Manila (20:00:00 UTC), both restrictions automatically reset
-            POS.Shared.Services.BusinessDayClock.UtcNowProvider = () => new DateTime(2026, 10, 20, 20, 0, 0, DateTimeKind.Utc);
-            var lockStatusAt4Am = (TerminalClosingLockDto)((OkObjectResult)(await cashDrawerCashier1.GetTerminalLockStatus(1, "cashier1")).Result!).Value!;
-            Assert(!lockStatusAt4Am.IsTerminalLocked && !lockStatusAt4Am.IsCashierRestricted,
-                "At 4:00:00 AM Manila, both terminal lock and cashier restriction must automatically unlock.");
+            // 6. At 4:30 AM Asia/Manila the restriction has reset and the Z-Reading for 2026-10-20 succeeds without locking anything.
+            POS.Shared.Services.BusinessDayClock.UtcNowProvider = () => new DateTime(2026, 10, 20, 20, 30, 0, DateTimeKind.Utc);
+            var zReport = await zSvc.GenerateAsync(zRequest, "manager1");
+            Assert(zReport.ZNumber == 1 && zReport.BusinessDate == new DateOnly(2026, 10, 20), "Z-Reading must succeed once the business day has ended.");
 
-            var unlockedTerminalInDb = await db.Terminals.FindAsync(1);
-            Assert(unlockedTerminalInDb!.ClosedBusinessDate == null && unlockedTerminalInDb.ClosingLockedByCashier == null,
-                "Auto-unlock at 4:00 AM must clear terminal lock columns in DB.");
+            var terminalAfterZ = await db.Terminals.FindAsync(1);
+            Assert(terminalAfterZ!.ClosedBusinessDate == null && terminalAfterZ.ClosingLockedByCashier == null && terminalAfterZ.ClosingUnlockAtUtc == null,
+                "Z-Reading must not write any terminal lock.");
+            Assert(await db.CashierSessions.CountAsync(s => s.TerminalId == 1 && s.CashierId == "cashier2" && s.Status == "ACTIVE") == 1,
+                "Z-Reading must not log out the cashier session active on the terminal.");
+
+            var pinLoginCashier2AfterZ = await authController.PinLogin(new PinLoginDto { PinCode = "2222", TerminalId = 1, BranchId = 1 });
+            Assert(pinLoginCashier2AfterZ is OkObjectResult, "After Z-Reading, another cashier must still be able to log in on the terminal.");
+            var activateRes2 = await sessionsController2.ActivateSession(new CashierSessionActivateDto { BranchId = 1, TerminalId = 1 });
+            Assert(activateRes2 is OkObjectResult, "After Z-Reading, ActivateSession for another cashier must succeed.");
+
+            var lockStatusAfterZ = (TerminalClosingLockDto)((OkObjectResult)(await cashDrawerCashier1.GetTerminalLockStatus(1, "cashier1")).Result!).Value!;
+            Assert(!lockStatusAfterZ.IsTerminalLocked && !lockStatusAfterZ.IsCashierRestricted,
+                "After 4:00 AM and the Z-Reading, neither a terminal lock nor the Close Cashier restriction may remain.");
+
+            var retryZ = await zSvc.GenerateAsync(zRequest, "manager1");
+            Assert(retryZ.Id == zReport.Id && await db.ZReadings.CountAsync() == 1, "Repeating the Z-Reading request must return the same report, never a duplicate.");
 
             // 7. Authorized cashier can now log in and open a new session after Initial Cash Fund confirmation
             var pinAfter4Am = await authController.PinLogin(new PinLoginDto { PinCode = "1111", TerminalId = 1, BranchId = 1 });

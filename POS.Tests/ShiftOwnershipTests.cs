@@ -324,7 +324,8 @@ public static partial class Program
                 Denominations = new List<CashDenominationLineDto> { new() { Type = "BILL", Denomination = 1000m, Quantity = 1 } }
             })) is OkObjectResult, "Cashier B close on T1 must succeed.");
 
-            // Scenario 14: Z-Reading finalizes and locks Terminal 1 (423), while Terminal 2 stays operational!
+            // Scenario 14: after the 4:00 AM cutoff the Z-Reading finalizes Terminal 1 without locking it; Terminal 2 is unaffected.
+            BusinessDayClock.UtcNowProvider = () => BusinessDayClock.GetPeriodUtc(bizDate).EndUtc.AddMinutes(30);
             var zSenior = CreateTerminalScopedZController(db, cfg, "senior1", "Senior Cashier", terminalId: 1);
             var zRes = await zSenior.Generate(new GenerateZReadingRequest
             {
@@ -338,11 +339,14 @@ public static partial class Program
             });
             Assert(zRes is OkObjectResult, "Scenario 14: Z-Reading on T1 must succeed once all shifts are closed.");
 
-            var t1LockedLogin = await auth.PinLogin(new PinLoginDto { PinCode = "4444", TerminalId = 1, BranchId = 1 }) as ObjectResult;
-            Assert(t1LockedLogin?.StatusCode == 423, $"Scenario 14: T1 must return 423 Locked after Z-Reading, got {t1LockedLogin?.StatusCode}");
+            var t1LoginAfterZ = await auth.PinLogin(new PinLoginDto { PinCode = "4444", TerminalId = 1, BranchId = 1 });
+            Assert(t1LoginAfterZ is OkObjectResult, $"Scenario 14: T1 must stay usable after its Z-Reading, got {(t1LoginAfterZ as ObjectResult)?.StatusCode}");
 
-            var t2StillOpenLogin = await auth.PinLogin(new PinLoginDto { PinCode = "1111", TerminalId = 2, BranchId = 1 });
-            Assert(t2StillOpenLogin is OkObjectResult, "Scenario 14: Terminal 2 must remain operational while Terminal 1 is Z-locked.");
+            // After 4:00 AM Cashier A's still-open T2 shift is an unresolved previous-day shift (existing overnight rule, 409) - never a Z lock (423).
+            var t2CashierLogin = await auth.PinLogin(new PinLoginDto { PinCode = "1111", TerminalId = 2, BranchId = 1 }) as ObjectResult;
+            Assert(t2CashierLogin?.StatusCode != 423, "Scenario 14: Terminal 2 must never be locked by Terminal 1's Z-Reading.");
+            Assert((await auth.PinLogin(new PinLoginDto { PinCode = "4444", TerminalId = 2, BranchId = 1 })) is OkObjectResult,
+                "Scenario 14: Terminal 2 must remain operational after Terminal 1's Z-Reading.");
         }
         finally
         {

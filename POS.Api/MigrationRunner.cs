@@ -326,8 +326,213 @@ public class MigrationRunner
         ApplyLicensingSchema(conn);
         ApplyAgresIdentitySchema(conn);
         ApplyDiscountSyncSchema(conn);
+        ApplyAdvanceOrderSchema(conn);
 
         Console.WriteLine("All migration scripts applied successfully to pos_db!");
+    }
+
+    // Keep in sync with Migrations/AdvanceOrders.sql. Additive only: no existing table or row is modified.
+    public const string AdvanceOrderSchemaSql = @"
+        CREATE TABLE IF NOT EXISTS ""AdvanceOrders"" (
+            ""AdvanceOrderId"" VARCHAR(100) PRIMARY KEY,
+            ""ReferenceNumber"" VARCHAR(40) NOT NULL,
+            ""BranchId"" INTEGER NOT NULL,
+            ""OutletId"" INTEGER NOT NULL,
+            ""TerminalId"" INTEGER NOT NULL,
+            ""CashierId"" VARCHAR(450) NOT NULL,
+            ""CustomerName"" VARCHAR(200) NULL,
+            ""CustomerPhone"" VARCHAR(50) NULL,
+            ""Notes"" VARCHAR(500) NULL,
+            ""PickupDate"" TIMESTAMP WITHOUT TIME ZONE NULL,
+            ""TotalAmount"" NUMERIC(18,2) NOT NULL CHECK (""TotalAmount"" > 0),
+            ""AmountPaid"" NUMERIC(18,2) NOT NULL DEFAULT 0 CHECK (""AmountPaid"" >= 0 AND ""AmountPaid"" <= ""TotalAmount""),
+            ""PaymentStatus"" VARCHAR(20) NOT NULL,
+            ""FulfillmentStatus"" VARCHAR(30) NOT NULL,
+            ""CreatedAt"" TIMESTAMP WITHOUT TIME ZONE NOT NULL,
+            ""ServerReceivedAtUtc"" TIMESTAMP WITHOUT TIME ZONE NOT NULL,
+            ""UpdatedAt"" TIMESTAMP WITHOUT TIME ZONE NOT NULL,
+            ""FulfilledAt"" TIMESTAMP WITHOUT TIME ZONE NULL,
+            ""FulfilledBy"" VARCHAR(450) NULL,
+            ""SaleTransactionId"" VARCHAR(100) NULL,
+            ""SaleInvoiceNumber"" VARCHAR(50) NULL,
+            ""SaleOrderId"" BIGINT NULL,
+            ""CancelledAt"" TIMESTAMP WITHOUT TIME ZONE NULL,
+            ""CancelledBy"" VARCHAR(450) NULL,
+            ""CancelReason"" VARCHAR(500) NULL,
+            ""CartJson"" TEXT NOT NULL
+        );
+        CREATE UNIQUE INDEX IF NOT EXISTS ""IX_AdvanceOrders_ReferenceNumber"" ON ""AdvanceOrders"" (""ReferenceNumber"");
+        CREATE UNIQUE INDEX IF NOT EXISTS ""IX_AdvanceOrders_SaleTransactionId"" ON ""AdvanceOrders"" (""SaleTransactionId"") WHERE ""SaleTransactionId"" IS NOT NULL;
+        CREATE INDEX IF NOT EXISTS ""IX_AdvanceOrders_BranchId_PaymentStatus_FulfillmentStatus"" ON ""AdvanceOrders"" (""BranchId"", ""PaymentStatus"", ""FulfillmentStatus"");
+
+        CREATE TABLE IF NOT EXISTS ""AdvanceOrderPayments"" (
+            ""PaymentId"" VARCHAR(100) PRIMARY KEY,
+            ""AdvanceOrderId"" VARCHAR(100) NOT NULL REFERENCES ""AdvanceOrders"" (""AdvanceOrderId"") ON DELETE RESTRICT,
+            ""Kind"" VARCHAR(10) NOT NULL CHECK (""Kind"" IN ('PAYMENT', 'REFUND')),
+            ""RefundOfPaymentId"" VARCHAR(100) NULL,
+            ""Amount"" NUMERIC(18,2) NOT NULL CHECK (""Amount"" > 0),
+            ""TenderedAmount"" NUMERIC(18,2) NOT NULL DEFAULT 0,
+            ""ChangeAmount"" NUMERIC(18,2) NOT NULL DEFAULT 0,
+            ""PaymentMethod"" VARCHAR(30) NOT NULL,
+            ""ReferenceNumber"" VARCHAR(100) NULL,
+            ""PaidAt"" TIMESTAMP WITHOUT TIME ZONE NOT NULL,
+            ""CashierId"" VARCHAR(450) NOT NULL,
+            ""TerminalId"" INTEGER NOT NULL,
+            ""ShiftId"" BIGINT NULL,
+            ""ClientShiftId"" VARCHAR(100) NULL,
+            ""ApprovedBy"" VARCHAR(450) NULL,
+            ""Reason"" VARCHAR(255) NULL,
+            ""ServerReceivedAtUtc"" TIMESTAMP WITHOUT TIME ZONE NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ""IX_AdvanceOrderPayments_AdvanceOrderId_PaidAt"" ON ""AdvanceOrderPayments"" (""AdvanceOrderId"", ""PaidAt"");
+        CREATE INDEX IF NOT EXISTS ""IX_AdvanceOrderPayments_PaidAt_TerminalId"" ON ""AdvanceOrderPayments"" (""PaidAt"", ""TerminalId"");
+        CREATE INDEX IF NOT EXISTS ""IX_AdvanceOrderPayments_ShiftId"" ON ""AdvanceOrderPayments"" (""ShiftId"");
+
+        CREATE TABLE IF NOT EXISTS ""AdvanceOrderAuditLogs"" (
+            ""AuditId"" BIGSERIAL PRIMARY KEY,
+            ""AdvanceOrderId"" VARCHAR(100) NOT NULL,
+            ""Action"" VARCHAR(40) NOT NULL,
+            ""Detail"" VARCHAR(500) NULL,
+            ""PerformedBy"" VARCHAR(450) NOT NULL,
+            ""ApprovedBy"" VARCHAR(450) NULL,
+            ""TerminalId"" INTEGER NOT NULL,
+            ""CreatedAt"" TIMESTAMP WITHOUT TIME ZONE NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ""IX_AdvanceOrderAuditLogs_AdvanceOrderId_CreatedAt"" ON ""AdvanceOrderAuditLogs"" (""AdvanceOrderId"", ""CreatedAt"");
+    ";
+
+    public static void ApplyAdvanceOrderSchema(NpgsqlConnection conn)
+    {
+        using var cmd = new NpgsqlCommand(AdvanceOrderSchemaSql, conn);
+        cmd.ExecuteNonQuery();
+    }
+
+    // Columns mapped by the EF model that previously lived only in Run() (off by default); missing ones fail every sale sync.
+    // Keep in sync with Migrations/OrderItemPricingColumns.sql (applied manually in production).
+    // Only additive nullable/defaulted columns; the legacy FK constraints and Quantity precision changes stay in Run().
+    public static readonly string[] OrderItemPricingSchemaStatements =
+    {
+        @"ALTER TABLE ""OrderItems"" ADD COLUMN IF NOT EXISTS ""PricingMethod"" VARCHAR(20) NULL",
+        @"ALTER TABLE ""OrderItems"" ADD COLUMN IF NOT EXISTS ""TargetAmount"" NUMERIC(18, 2) NULL",
+        @"ALTER TABLE ""OrderItems"" ADD COLUMN IF NOT EXISTS ""IsComplimentary"" BOOLEAN NOT NULL DEFAULT FALSE",
+        @"ALTER TABLE ""OrderItems"" ADD COLUMN IF NOT EXISTS ""ParentProductId"" INT NULL",
+        @"ALTER TABLE ""OrderItemModifiers"" ADD COLUMN IF NOT EXISTS ""ProductId"" INT NULL",
+        @"ALTER TABLE ""OrderItemModifiers"" ADD COLUMN IF NOT EXISTS ""Quantity"" INT NOT NULL DEFAULT 1",
+        @"ALTER TABLE ""HeldSaleItems"" ADD COLUMN IF NOT EXISTS ""PricingMethod"" VARCHAR(20) NULL",
+        @"ALTER TABLE ""HeldSaleItems"" ADD COLUMN IF NOT EXISTS ""TargetAmount"" NUMERIC(18, 2) NULL",
+        @"ALTER TABLE ""HeldSaleItems"" ADD COLUMN IF NOT EXISTS ""IsComplimentary"" BOOLEAN NOT NULL DEFAULT FALSE",
+        @"ALTER TABLE ""HeldSaleItems"" ADD COLUMN IF NOT EXISTS ""ParentProductId"" INT NULL",
+        @"ALTER TABLE ""HeldSaleItemModifiers"" ADD COLUMN IF NOT EXISTS ""ProductId"" INT NULL",
+        @"ALTER TABLE ""HeldSaleItemModifiers"" ADD COLUMN IF NOT EXISTS ""Quantity"" INT NOT NULL DEFAULT 1",
+    };
+
+    // One command per statement so a missing table cannot roll back the others (a multi-statement batch is one implicit transaction).
+    public static void ApplyOrderItemPricingSchema(NpgsqlConnection conn)
+    {
+        foreach (var sql in OrderItemPricingSchemaStatements)
+        {
+            try
+            {
+                using var cmd = new NpgsqlCommand(sql, conn);
+                cmd.ExecuteNonQuery();
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine($"[MigrationRunner] Order item schema statement failed: {sql} :: {ex.Message}");
+            }
+        }
+    }
+
+    // Outlet business days, their append-only audit, and terminal-reported sync status. Additive and idempotent.
+    // Keep in sync with Migrations/BusinessDays.sql (applied manually in production).
+    public static readonly string[] BusinessDaySchemaStatements =
+    {
+        @"CREATE TABLE IF NOT EXISTS ""OutletBusinessDays"" (
+            ""BusinessDayId"" BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+            ""OutletId"" INTEGER NOT NULL REFERENCES ""Outlets""(""OutletId"") ON DELETE RESTRICT,
+            ""BranchId"" INTEGER NOT NULL,
+            ""BusinessDate"" DATE NOT NULL,
+            ""Status"" VARCHAR(20) NOT NULL,
+            ""OpenedAtUtc"" TIMESTAMP WITHOUT TIME ZONE NOT NULL,
+            ""PendingCloseAtUtc"" TIMESTAMP WITHOUT TIME ZONE NULL,
+            ""ClosedAtUtc"" TIMESTAMP WITHOUT TIME ZONE NULL,
+            ""ClosedBy"" VARCHAR(450) NULL,
+            ""CloseExceptionReason"" VARCHAR(1000) NULL,
+            ""CloseSummaryJson"" TEXT NULL,
+            ""CreatedAtUtc"" TIMESTAMP WITHOUT TIME ZONE NOT NULL,
+            CONSTRAINT ""CK_OutletBusinessDays_Status"" CHECK (""Status"" IN ('OPEN', 'PENDING_CLOSE', 'CLOSED')),
+            CONSTRAINT ""CK_OutletBusinessDays_ClosedFields"" CHECK ((""Status"" = 'CLOSED' AND ""ClosedAtUtc"" IS NOT NULL AND ""ClosedBy"" IS NOT NULL) OR (""Status"" <> 'CLOSED' AND ""ClosedAtUtc"" IS NULL AND ""ClosedBy"" IS NULL))
+        )",
+        @"CREATE UNIQUE INDEX IF NOT EXISTS ""UX_OutletBusinessDays_Outlet_Date"" ON ""OutletBusinessDays"" (""OutletId"", ""BusinessDate"")",
+        @"CREATE UNIQUE INDEX IF NOT EXISTS ""UX_OutletBusinessDays_OneOpenPerOutlet"" ON ""OutletBusinessDays"" (""OutletId"") WHERE ""Status"" = 'OPEN'",
+        @"CREATE INDEX IF NOT EXISTS ""IX_OutletBusinessDays_Status"" ON ""OutletBusinessDays"" (""Status"")",
+        @"CREATE TABLE IF NOT EXISTS ""OutletBusinessDayAuditLogs"" (
+            ""AuditId"" BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+            ""BusinessDayId"" BIGINT NOT NULL REFERENCES ""OutletBusinessDays""(""BusinessDayId"") ON DELETE RESTRICT,
+            ""OutletId"" INTEGER NOT NULL,
+            ""BusinessDate"" DATE NOT NULL,
+            ""Action"" VARCHAR(30) NOT NULL,
+            ""PerformedBy"" VARCHAR(450) NOT NULL,
+            ""Detail"" VARCHAR(2000) NULL,
+            ""CreatedAtUtc"" TIMESTAMP WITHOUT TIME ZONE NOT NULL
+        )",
+        @"CREATE INDEX IF NOT EXISTS ""IX_OutletBusinessDayAuditLogs_Day"" ON ""OutletBusinessDayAuditLogs"" (""BusinessDayId"", ""CreatedAtUtc"")",
+        @"CREATE TABLE IF NOT EXISTS ""TerminalSyncStatuses"" (
+            ""TerminalId"" INTEGER PRIMARY KEY REFERENCES ""Terminals""(""TerminalId"") ON DELETE CASCADE,
+            ""UnsyncedCount"" INTEGER NOT NULL CHECK (""UnsyncedCount"" >= 0),
+            ""FailedCount"" INTEGER NOT NULL CHECK (""FailedCount"" >= 0),
+            ""OldestUnsyncedAtUtc"" TIMESTAMP WITHOUT TIME ZONE NULL,
+            ""ReportedAtUtc"" TIMESTAMP WITHOUT TIME ZONE NOT NULL
+        )",
+        @"CREATE OR REPLACE FUNCTION public.pos_bd_guard_business_day() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+            IF TG_OP = 'TRUNCATE' THEN
+                RAISE EXCEPTION 'Business days cannot be truncated' USING ERRCODE = '23514';
+            END IF;
+            IF TG_OP = 'DELETE' THEN
+                RAISE EXCEPTION 'Business day % for outlet % cannot be deleted', OLD.""BusinessDate"", OLD.""OutletId"" USING ERRCODE = '23514';
+            END IF;
+            IF OLD.""Status"" = 'CLOSED' THEN
+                RAISE EXCEPTION 'Business day % for outlet % is CLOSED and immutable', OLD.""BusinessDate"", OLD.""OutletId"" USING ERRCODE = '23514';
+            END IF;
+            IF NEW.""OutletId"" <> OLD.""OutletId"" OR NEW.""BusinessDate"" <> OLD.""BusinessDate"" OR NEW.""BranchId"" <> OLD.""BranchId"" THEN
+                RAISE EXCEPTION 'Business day outlet, branch and date are immutable' USING ERRCODE = '23514';
+            END IF;
+            IF NEW.""OpenedAtUtc"" <> OLD.""OpenedAtUtc"" OR NEW.""CreatedAtUtc"" <> OLD.""CreatedAtUtc"" THEN
+                RAISE EXCEPTION 'Business day opening and creation timestamps are immutable' USING ERRCODE = '23514';
+            END IF;
+            IF OLD.""Status"" = 'OPEN' AND NEW.""Status"" = 'CLOSED' THEN
+                RAISE EXCEPTION 'An OPEN business day must reach PENDING_CLOSE at its cutoff before it can be closed' USING ERRCODE = '23514';
+            END IF;
+            IF OLD.""Status"" = 'PENDING_CLOSE' AND NEW.""Status"" = 'OPEN' THEN
+                RAISE EXCEPTION 'A PENDING_CLOSE business day cannot be reopened' USING ERRCODE = '23514';
+            END IF;
+            RETURN NEW;
+        END $$",
+        @"CREATE OR REPLACE TRIGGER pos_bd_guard_business_day BEFORE UPDATE OR DELETE ON ""OutletBusinessDays"" FOR EACH ROW EXECUTE FUNCTION public.pos_bd_guard_business_day()",
+        @"CREATE OR REPLACE TRIGGER pos_bd_guard_business_day_truncate BEFORE TRUNCATE ON ""OutletBusinessDays"" FOR EACH STATEMENT EXECUTE FUNCTION public.pos_bd_guard_business_day()",
+        @"CREATE OR REPLACE FUNCTION public.pos_bd_guard_audit() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+            RAISE EXCEPTION 'Business day audit entries are append-only' USING ERRCODE = '23514';
+        END $$",
+        @"CREATE OR REPLACE TRIGGER pos_bd_guard_audit BEFORE UPDATE OR DELETE ON ""OutletBusinessDayAuditLogs"" FOR EACH ROW EXECUTE FUNCTION public.pos_bd_guard_audit()",
+        @"CREATE OR REPLACE TRIGGER pos_bd_guard_audit_truncate BEFORE TRUNCATE ON ""OutletBusinessDayAuditLogs"" FOR EACH STATEMENT EXECUTE FUNCTION public.pos_bd_guard_audit()",
+    };
+
+    public static void ApplyBusinessDaySchema(NpgsqlConnection conn)
+    {
+        foreach (var sql in BusinessDaySchemaStatements)
+        {
+            try
+            {
+                using var cmd = new NpgsqlCommand(sql, conn);
+                cmd.ExecuteNonQuery();
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine($"[MigrationRunner] Business day schema statement failed: {sql} :: {ex.Message}");
+            }
+        }
     }
 
     public static void ApplyLicensingSchema(NpgsqlConnection conn)

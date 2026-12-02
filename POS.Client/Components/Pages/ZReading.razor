@@ -130,7 +130,7 @@ else
         <div class="z-reading-notice">
             <strong>Finalize on the original terminal only.</strong>
             Business dates run from 04:00 to next 04:00, Philippine time. X-reading printing is not a prerequisite.
-            Finalizing Z-reading permanently saves an immutable report and <strong>locks this terminal until 4:00 AM</strong> for the finalized business date.
+            A business date can be finalized only after it ends at 04:00. Finalizing permanently saves an immutable report; the terminal stays available for the current business date.
         </div>
         <div class="z-reading-controls">
             <div>
@@ -160,7 +160,7 @@ else
             </div>
             <label class="z-reading-confirm">
                 <input type="checkbox" @bind="confirmed" disabled="@busy" />
-                <span>I have closed all cashier shifts, verified cash accountability, resolved pending payments/orders, and synchronized every device using this terminal identity. Finalizing this Z-reading will lock this terminal until 4:00 AM and cannot be undone.</span>
+                <span>I have closed all cashier shifts of this business date, verified cash accountability, resolved pending payments/orders, and synchronized every device using this terminal identity. Finalizing this Z-reading cannot be undone.</span>
             </label>
             <div class="z-reading-actions">
                 <button type="button" class="btn btn-primary" disabled="@(busy || !confirmed || blockers.Count > 0 || !readiness.CanGenerate)" @onclick="GenerateAsync">
@@ -171,7 +171,7 @@ else
         @if (report != null)
         {
             <div class="z-reading-notice" role="status">
-                <strong>Finalized report — Z @report.ZNumber</strong>. Terminal is locked for business date <span class="font-monospace">@report.BusinessDate.ToString("yyyy-MM-dd")</span> until 4:00 AM. Printing does not create another report.
+                <strong>Finalized report — Z @report.ZNumber</strong> for business date <span class="font-monospace">@report.BusinessDate.ToString("yyyy-MM-dd")</span>. Printing does not create another report.
                 @if (unknownPrint) { <span class="text-warning">A previous print outcome is unknown. Check the printer before requesting another copy.</span> }
             </div>
             @if (unknownPrint)
@@ -184,9 +184,9 @@ else
                     <input id="z-print-reason" class="form-control" @bind="printReason" @bind:event="oninput" maxlength="255" disabled="@busy" placeholder="e.g. Original copy, paper jam, supervisor copy" />
                 </div>
                 <button type="button" class="btn btn-primary" disabled="@(busy || string.IsNullOrWhiteSpace(printReason) || (unknownPrint && !pendingPrintAcknowledged))" @onclick="PrintAsync">@(busy ? "Working…" : "Print saved report / Reprint")</button>
-                <button type="button" class="btn btn-danger" disabled="@busy" @onclick="LockAndSignOut">
-                    <i class="bi bi-shield-lock"></i>
-                    <span>Lock terminal &amp; sign out</span>
+                <button type="button" class="btn btn-outline-secondary" disabled="@busy" @onclick="SignOut">
+                    <i class="bi bi-box-arrow-right"></i>
+                    <span>Sign out</span>
                 </button>
             </div>
             <details class="z-reading-audit"><summary>Print audit (@printAudit.Count attempts)</summary>
@@ -227,7 +227,8 @@ else
 
 @code {
     private string activeTab = "z";
-    private DateOnly businessDate = POS.Shared.Services.BusinessDayClock.GetCurrentBusinessDate();
+    // Only an ended business date can be finalized, so default to the previous one.
+    private DateOnly businessDate = POS.Shared.Services.BusinessDayClock.GetCurrentBusinessDate().AddDays(-1);
     private DateOnly xBusinessDate = POS.Shared.Services.BusinessDayClock.GetCurrentBusinessDate();
     private XReadingReportDto? xReport;
     private bool xBusy;
@@ -378,11 +379,11 @@ else
         finally { reopenBusy = false; }
     }
 
-    private void LockAndSignOut()
+    private void SignOut()
     {
         Session.ClearSession();
         Http.DefaultRequestHeaders.Authorization = null;
-        Navigation.NavigateTo("/terminal-locked", replace: true);
+        Navigation.NavigateTo("/login", replace: true);
     }
 
     private async Task ChangeDate(ChangeEventArgs e)
@@ -477,18 +478,10 @@ else
                 await CheckResponseAsync(response);
                 report = await response.Content.ReadFromJsonAsync<ZReadingReportDto>() ?? throw new InvalidOperationException("Empty response. Load the saved report before retrying; the operation ID has been retained.");
                 confirmed = false;
-                notice = $"Z-Reading #{report.ZNumber} finalized. Terminal locked for {businessDate:yyyy-MM-dd} until 4:00 AM.";
+                notice = $"Z-Reading #{report.ZNumber} finalized for {businessDate:yyyy-MM-dd}.";
                 Toast.Success(notice, "Z-Reading finalized");
             }
             finally { LocalPosDbContext.WriteLock.Release(); }
-            if (report != null && Session.Terminal != null)
-            {
-                await ShiftSession.ApplyLocalTerminalZLockAsync(
-                    Session.Terminal.TerminalId,
-                    businessDate,
-                    Session.Username ?? "Supervisor",
-                    report.GeneratedAt);
-            }
             await LoadPrintAuditAsync();
         }
         catch (Exception ex)
